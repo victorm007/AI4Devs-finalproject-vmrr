@@ -7,12 +7,6 @@ Hallazgos de las revisiones y comprobaciones que un ticket dejó para otro. Ning
 - **Al cerrarlo,** quita los pendientes que atendió y agrega los que deja, con su destino. Si el destino tiene guía, copia también ahí la nota.
 - **Si un pendiente no tiene destino claro,** va en "Al tocar el archivo".
 
-## TK-02 · Servicio de movimientos
-
-| Pendiente | Origen | Qué hacer |
-|---|---|---|
-| `corregir` debe generar el inverso exacto del original: mismo medicamento, misma cantidad y entidades intercambiadas. `tg_movimiento_validar_destino` exime a cualquier Movimiento con `corrige_a` sin comprobarlo | Revisión de TK-01 (PR #3), hallazgo 9 | Un test en `test_services.py`. Ya está en la guía de TK-02, paso 6 |
-
 ## TK-03 · Pantalla de existencias
 
 | Pendiente | Origen | Qué hacer |
@@ -21,6 +15,15 @@ Hallazgos de las revisiones y comprobaciones que un ticket dejó para otro. Ning
 | En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, "Comprobaciones pendientes" | Revisarlo en el primer PR de TK-03 (guía de HB-03, sección 7.1) |
 
 Las 2 están también en la guía de TK-03, sección 0.4.
+
+## TK-04 · Formularios de movimientos (sin guía todavía)
+
+| Pendiente | Origen | Qué hacer |
+|---|---|---|
+| `services.registrar_entrada` no valida el largo de `entregado_por`: con más de 150 caracteres (`max_length` de `movimiento.entregado_por`) llega a la base y sale un `DataError` | Cierre de TK-02 | El formulario de entrada limita el campo a 150 caracteres. Si la API V2 o el conteo (TK-06) llaman al servicio sin formulario, mover la validación a `services.py` con `DatoInvalido("entregado_por", …)` y su test |
+| `DatoInvalido.campo` dice qué campo marcar: `cantidad`, `origen_entrada`, `entregado_por` o `motivo_baja`. `motivo=None` ya lanza `DatoInvalido("motivo_baja")` en el servicio, y el formulario debe marcar "Motivo" como obligatorio antes de llamarlo (Scenario "Baja sin motivo" de HU-01) | Cierre de TK-02 (punto de integración 10) | Usar esos nombres de campo en los formularios, o traducirlos en la vista |
+
+TK-04 todavía no tiene guía, y en el readme es solo una fila del backlog (sección 6). Cuando se escriba `docs/tickets/TK-04-*.md`, las 2 van también en su sección 0, como en la guía de TK-03.
 
 ## TK-06 · Servicio de conteos (sin guía todavía)
 
@@ -61,3 +64,4 @@ Los 8 pendientes de las 2 revisiones de HB-07 están en la guía de HB-07, en la
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
 | `openspec validate --specs --strict` falla en `catalogo`: un requisito pasa de 500 caracteres (aviso que `--strict` vuelve error). Ya fallaba antes de TK-01 | Cierre de la segunda revisión de TK-01 (PR #3) | Al volver a tocar la spec de `catalogo`, partir ese requisito o pasar sus ejemplos a escenarios |
+| `apps/inventario/tests/test_esquema.py::test_los_valores_por_omision_los_pone_la_base` (TK-01) falló una vez, en una corrida con cobertura durante TK-02, y después pasó en todas las demás. No se guardó el detalle. La hipótesis, sin confirmar, es que un ajuste del reloj de la máquina virtual de Docker Desktop deja `clock_timestamp()` por debajo de `now()` | Cierre de TK-02 | Si vuelve a fallar en local o en el CI, guardar la salida y revisar la comparación de fechas del test |

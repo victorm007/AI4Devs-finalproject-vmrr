@@ -2715,7 +2715,7 @@ No agrega dependencias nuevas.
    | Excepción | `code` | Cuándo |
    |---|---|---|
    | `ErrorInventario` | — | Base de todas |
-   | `DatoInvalido` | `VALIDACION` | Falta un dato obligatorio (origen de la entrada, quién entregó) o tiene un valor no permitido (motivo inactivo) |
+   | `DatoInvalido` | `VALIDACION` | Falta un dato obligatorio (origen de la entrada, quién entregó, motivo de la baja) o tiene un valor no permitido (motivo inactivo). `campo` dice cuál |
    | `CantidadInvalida` | `VALIDACION` | Subclase de `DatoInvalido`: cantidad ≤ 0, con más de 2 decimales o fuera de rango |
    | `ExistenciaInsuficiente` | `EXISTENCIA_INSUFICIENTE` | El origen no tiene saldo suficiente. Incluye el disponible |
    | `MismaEntidad` | `MISMA_ENTIDAD` | Transferencia con origen = destino |

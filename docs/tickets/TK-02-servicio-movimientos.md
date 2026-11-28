@@ -796,6 +796,24 @@ apps.inventario.exceptions.MismaEntidad: El origen y el destino deben ser distin
 
 Después de probar a mano, vuelve a dejar la base como estaba: `docker compose down -v && docker compose up -d && ./scripts/migrate.sh` y carga el mock otra vez.
 
+> **Lo implementado difiere de esta guía en estos puntos** (cambio de OpenSpec `tk-02-servicio-movimientos`). Mandan el readme y los tests:
+>
+> | Guía | Repositorio | Por qué |
+> |---|---|---|
+> | `nota: str \| None = None` | `nota: str = ""`, y una nota vacía se guarda como `NULL` | Es la firma de la ficha de TK-02 (readme, sección 6) |
+> | Nota por defecto `Corrige el movimiento #N` | `Corrige el movimiento N` | Es la del mock (Movimiento 23) |
+> | `dar_de_baja` sin `motivo` falla con `AttributeError` | `DatoInvalido("motivo_baja", "Selecciona el motivo de la baja.")` | Es "falta un dato obligatorio", de la tabla de excepciones |
+> | `_bloquear_saldos` sin comprobar la transacción | Lanza `TransactionManagementError` antes del `INSERT` si no hay transacción | En autocommit, el `bulk_create` confirmaba una fila vacía antes de que fallara `select_for_update` |
+> | Filas nuevas en el orden de llegada | Se insertan también en orden de `entidad_id` | Así 2 transacciones que crean las mismas filas no se esperan en orden cruzado en el índice único |
+> | `Existencia(..., saldo=0, actualizado_en=timezone.now())` | `Existencia(entidad=..., medicamento=...)` | Los pone la base (`db_default`), como en el readme |
+> | `refresh_from_db(fields=["fecha_hora"])` | Sin él | Django 5.2 lee `fecha_hora` (`db_default`) del `RETURNING` del `INSERT` |
+> | `"uq_movimiento_corrige" in str(exc)` | `exc.__cause__.diag.constraint_name` | El nombre de la restricción, no el texto del mensaje |
+> | Los tests sin hilos de `test_concurrencia.py` corren como `app_owner` | Corren como `app_user` (*fixture* `principal_como_app_user`), y la conciliación también se comprueba ahí | CLAUDE.md: los tests de los servicios corren como `app_user`; criterio 12 |
+> | El criterio 7 corrige la entrada de 600 del mock | El mock ya la trae corregida (Movimientos 22 y 23): el test registra otra entrada de 600 y la corrige, y usa los Movimientos 22 y 23 para "ya corregido" y "es corrección" | Así el criterio se prueba con sus mismos datos |
+> | Prueba manual en la base de desarrollo y `docker compose down -v` | La misma prueba dentro de una transacción que carga el mock, cambia a `SET LOCAL ROLE app_user` y se revierte | No hace falta borrar la base local |
+>
+> Además se agregaron tests de 2 correcciones simultáneas (`uq_movimiento_corrige` → `MovimientoYaCorregido`), del inverso exacto de los 3 tipos (revisión de TK-01, hallazgo 9), de las exenciones de la corrección, de los egresados que ceden o dan de baja sus sobrantes, del mensaje en plural y del evento de log sin nombres.
+
 ---
 
 ## 6. Lista para el *pull request*

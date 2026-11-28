@@ -1503,6 +1503,54 @@ La guía de TK-01 lleva la nota de cierre. El criterio 11 queda parcial (EXPLAIN
 
 ---
 
+## Prompt 55 — Usuario
+
+¿Cuál es el siguiente ticket para implementar, TK-02? (Tras la respuesta:) Implementar TK-02. (Tras el plan:) Apruebo.
+
+---
+
+## Respuesta 55 — Claude
+
+TK-02 está implementado, en la misma rama y el mismo PR #3. Siguió `implementar-ticket`:
+
+1. Cambio de OpenSpec `tk-02-servicio-movimientos` y plan aprobado.
+2. 50 tests de `test-writer` en `test_services.py` y `test_concurrencia.py`.
+3. Rojo por `ImportError`.
+4. Tests congelados por su huella.
+5. `implementer` hasta el verde.
+6. Huella intacta.
+
+Archivos nuevos: `apps/inventario/exceptions.py` (10 excepciones con el `code` de la sección 4.4) y `apps/inventario/services.py` (`registrar_entrada`, `transferir`, `dar_de_baja` y `corregir`). Las 4 funciones:
+- validan antes de escribir;
+- bloquean `existencia` con `SELECT ... FOR UPDATE` en orden de `entidad_id`, nunca `movimiento`;
+- registran el Movimiento en la misma transacción.
+
+La corrección arma el inverso exacto solo a partir del original, el pendiente que dejó la revisión de TK-01. Si 2 usuarios corrigen a la vez, `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido`.
+
+Diferencias con la guía, anotadas en ella:
+- `nota=""`, como en el readme, que se guarda como `NULL`;
+- `motivo=None` lanza `DatoInvalido("motivo_baja")`. La ficha lo dice ahora en la fila de `DatoInvalido`;
+- `_bloquear_saldos` exige una transacción abierta antes del `INSERT`;
+- sin el `refresh_from_db`: Django 5.2 lee `fecha_hora` del `RETURNING`;
+- los tests sin hilos de `test_concurrencia.py` también corren como `app_user`.
+
+La prueba manual se hizo dentro de una transacción revertida, en lugar de `docker compose down -v`.
+
+Resultados:
+
+| Comprobación | Resultado |
+|---|---|
+| Cobertura de `services.py` | 99 % |
+| Ramas de `exceptions.py` | 100 % |
+| Suite del CI | 98,84 % de cobertura sobre `apps/` |
+| Tests de concurrencia | 20 de 20 corridas seguidas |
+| Sin `select_for_update()` | El test de las bajas simultáneas falla |
+| `git grep` del comando 4 | Solo `services.py` |
+
+Dejan pendientes para TK-04 el largo de `entregado_por` y los nombres de `DatoInvalido.campo`. Para "Al tocar el archivo" queda un fallo intermitente, visto una vez, de un test de esquema de TK-01.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -1855,7 +1903,7 @@ No agrega dependencias nuevas.
    | Excepción | `code` | Cuándo |
    |---|---|---|
    | `ErrorInventario` | — | Base de todas |
-   | `DatoInvalido` | `VALIDACION` | Falta un dato obligatorio (origen de la entrada, quién entregó) o tiene un valor no permitido (motivo inactivo) |
+   | `DatoInvalido` | `VALIDACION` | Falta un dato obligatorio (origen de la entrada, quién entregó, motivo de la baja) o tiene un valor no permitido (motivo inactivo). `campo` dice cuál |
    | `CantidadInvalida` | `VALIDACION` | Subclase de `DatoInvalido`: cantidad ≤ 0, con más de 2 decimales o fuera de rango |
    | `ExistenciaInsuficiente` | `EXISTENCIA_INSUFICIENTE` | El origen no tiene saldo suficiente. Incluye el disponible |
    | `MismaEntidad` | `MISMA_ENTIDAD` | Transferencia con origen = destino |
