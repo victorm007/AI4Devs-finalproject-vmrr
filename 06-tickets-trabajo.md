@@ -1630,6 +1630,34 @@ Se atendieron ahora, en el cambio de OpenSpec `tk-02-ajustes-revision-2`, como l
 
 ---
 
+## Prompt 58 — Usuario
+
+(Tras la revisión acotada de `80a0702`: 0 bloqueantes, 0 mayores, 4 menores y 6 *nits*.) ¿Qué hallazgos hubo? (Tras la recomendación de cerrar TK-02:) Hazlo así.
+
+---
+
+## Respuesta 58 — Claude
+
+TK-02 queda cerrado, según la regla de salida de la última ronda. Se cierra con un commit de solo documentación.
+
+**Se corrigen ahora:**
+- **Menor 2:** la spec viva vuelve a decir que el segundo de 2 usuarios recibe `MovimientoYaCorregido` "aunque el saldo ya no alcance". La frase se había perdido al acortar el requisito.
+- **Menor 3:** la guía de TK-02 ya no dice que ningún test detecta la falta de `order_by`. El Scenario de la configuración del registro ahora habla de propagación.
+
+**Pasan a `pendientes.md`:**
+- **HB-10 (menor 1):** el manejador en la raíz también saca a la salida estándar los registros de Django, cuyas trazas pueden llevar datos de la fila. Nada corre en producción antes de HB-10, y la corrección (el manejador en `apps` y la raíz sin manejadores) queda anotada también en la sección 0.5 de su guía.
+- **TK-04:** el pendiente de `_validar_cantidad` corrige su mitigación, porque el `DecimalField` de Django también acepta `"1_0"`.
+- **Al tocar el archivo:**
+  - el *docstring* de los tests probabilísticos (menor 4);
+  - las pruebas del formateador;
+  - el `finally` de la prueba de espera;
+  - el acoplamiento del SQL a Django 5.2;
+  - 2 *docstrings* imprecisos.
+
+El PR #3 sigue abierto para los tickets siguientes.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

@@ -821,7 +821,7 @@ Después de probar a mano, vuelve a dejar la base como estaba: `docker compose d
 > - **m5:** `float` y `bool` se rechazan, con 3 mensajes de cantidad: "La cantidad debe ser un número.", "La cantidad debe ser mayor a 0 y tener máximo 2 decimales." y "La cantidad no puede pasar de 99999999.99 dosis.".
 > - **Nit 6:** las notas se recortan.
 > - **m1 y m4:** pruebas de 2 entradas, de una corrección y una baja, y de 2 transferencias hacia una fila nueva simultáneas (fallan sin `select_for_update`); `Barrier(20)` en las transferencias cruzadas; pruebas deterministas de la segunda comprobación y de `uq_movimiento_corrige`; `fecha_hora` y `actualizado_en`.
-> - Los mensajes conservan el punto final, como el de `MedicamentoAdmin` (TK-01). Que falte `order_by("entidad_id")` no lo detecta ningún test: `FOR UPDATE` ya recorre `ix_existencia_med_entidad` en ese orden, y lo cubre la revisión de código (ADR-0014).
+> - Los mensajes conservan el punto final, como el de `MedicamentoAdmin` (TK-01). En esta ronda, la falta de `order_by("entidad_id")` quedaba como límite aceptado; la segunda ronda (abajo) la cubre con el test del SQL capturado.
 >
 > **Segunda ronda** (cambio de OpenSpec `tk-02-ajustes-revision-2`, revisión de `fc747a9`):
 >
@@ -829,6 +829,14 @@ Después de probar a mano, vuelve a dejar la base como estaba: `docker compose d
 > - **Registro:** `config/registro.py` (`FormatoConDatos`) muestra en la salida `movimiento_id`, `tipo` y `usuario_id`. El manejador está en la raíz, y `apps` propaga.
 > - **Pruebas nuevas:** la relectura en `transferir`; las notas recortadas en `transferir` y `corregir`, y la nota por defecto cuando la nota está en blanco; `fecha_hora` y `actualizado_en` estrictamente posteriores al inicio de la transacción (`STATEMENT_TIMESTAMP()`).
 > - **La rama del `IntegrityError` de `uq_movimiento_corrige`** queda como última barrera para escrituras fuera del servicio. Con 2 correcciones simultáneas no se alcanza: las 2 bloquean las mismas filas, así que la segunda comprobación siempre ve la otra corrección.
+>
+> **Cierre de TK-02 (2026-11-28, decisión del usuario).** La revisión acotada de `80a0702` no encontró bloqueantes ni mayores. De sus 4 menores, 2 se corrigieron en el cierre: la spec viva vuelve a decir que el segundo usuario recibe `MovimientoYaCorregido` "aunque el saldo ya no alcance", y se corrigió esta nota y el Scenario de la configuración del registro. Los otros 2 menores y los *nits* pasan a [`pendientes.md`](pendientes.md):
+>
+> - **HB-10:** el manejador del registro en la raíz también saca a la salida los registros de Django.
+> - **TK-04:** el `DecimalField` también acepta `"1_0"`.
+> - **Al tocar el archivo:** el *docstring* de los tests probabilísticos, las pruebas del formateador, el `finally` de la prueba de espera, el acoplamiento del SQL a Django 5.2 y 2 *docstrings*.
+>
+> El PR #3 sigue abierto para los tickets siguientes.
 >
 > Además se agregaron tests de 2 correcciones simultáneas (`uq_movimiento_corrige` → `MovimientoYaCorregido`), del inverso exacto de los 3 tipos (revisión de TK-01, hallazgo 9), de las exenciones de la corrección, de los egresados que ceden o dan de baja sus sobrantes, del mensaje en plural y del evento de log sin nombres.
 

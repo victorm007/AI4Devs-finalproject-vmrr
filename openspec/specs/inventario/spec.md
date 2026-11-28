@@ -513,7 +513,7 @@ Toda cantidad DEBE (MUST) llegar como texto, entero o `Decimal`, nunca como `flo
 
 ### Requirement: Saldos sin carreras ni deadlocks
 
-Las 4 operaciones DEBEN (MUST) bloquear las filas de `existencia` con `SELECT ... FOR UPDATE` al leer el saldo, en orden de `entidad_id` (también al crear las filas nuevas), y nunca bloquear `movimiento` (ADR-0014). Con el saldo bloqueado, la corrección DEBE (MUST) comprobar otra vez que el Movimiento no tenga corrección: el segundo de 2 usuarios recibe `MovimientoYaCorregido` y su cambio se revierte. Los tests con hilos corren como `app_user`.
+Las 4 operaciones DEBEN (MUST) bloquear las filas de `existencia` con `SELECT ... FOR UPDATE` al leer el saldo, en orden de `entidad_id` (también al crear filas), y nunca bloquear `movimiento` (ADR-0014). Con el saldo bloqueado, la corrección DEBE (MUST) comprobar otra vez que el Movimiento no tenga corrección: el segundo de 2 usuarios recibe `MovimientoYaCorregido` aunque el saldo ya no alcance, y su cambio se revierte. Los tests con hilos corren como `app_user`.
 
 #### Scenario: Dos bajas simultáneas de la última dosis (HU-01; TK-02, criterio 9)
 
@@ -638,7 +638,7 @@ Cada Movimiento registrado DEBE (MUST) emitir `logger.info("movimiento_registrad
 
 - **GIVEN** la configuración de desarrollo y la de producción
 - **WHEN** se carga
-- **THEN** el logger `apps.inventario.services` tiene habilitado el nivel `INFO` y un manejador que escribe en la salida estándar
+- **THEN** el logger `apps.inventario.services` tiene habilitado el nivel `INFO`, y sus registros llegan, por propagación, a un manejador que escribe en la salida estándar
 
 #### Scenario: La salida muestra los identificadores del evento (revisión de fc747a9, menor 3)
 
