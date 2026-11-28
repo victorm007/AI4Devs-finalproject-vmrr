@@ -2780,7 +2780,7 @@ No agrega dependencias nuevas.
 - [ ] `dar_de_baja` de 5 Atorvastatina de María (saldo 1) lanza `ExistenciaInsuficiente` con `disponible = 1`, y no se crea nada.
 - [ ] `dar_de_baja` con motivo `CORRECCION` lanza `MotivoReservado`.
 - [ ] `transferir` del Hogar al Hogar lanza `MismaEntidad`.
-- [ ] `corregir` la entrada errónea de 600 de Metformina de María crea una baja `CORRECCION` de 600 que la referencia. Si se intenta de nuevo, lanza `MovimientoYaCorregido`, y corregir esa baja lanza `MovimientoEsCorreccion`.
+- [ ] `corregir` una entrada errónea de 600 de Metformina de María crea una baja `CORRECCION` de 600 que la referencia. El mock ya trae esa pareja (Movimientos 22 y 23): corregir de nuevo la entrada 22 lanza `MovimientoYaCorregido`, y corregir la baja 23 lanza `MovimientoEsCorreccion`; la corrección se prueba con otra entrada de 600 registrada en el test.
 - [ ] Una cantidad de `0.5` se acepta; `0.555` lanza `CantidadInvalida`.
 - [ ] **Concurrencia:** 2 bajas simultáneas de 1 Atorvastatina (saldo 1), en hilos con conexiones separadas: una se aplica, la otra lanza `ExistenciaInsuficiente`, y el saldo final es 0.
 - [ ] **Sin *deadlocks*:** 20 transferencias cruzadas simultáneas Hogar ↔ Carmen terminan todas, y los saldos finales cuadran.

@@ -15,12 +15,27 @@ ejecutar_sql(..., rol="app_owner"), porque es preparación y no la aplicación (
 
 Rojo esperado: apps.inventario.services y apps.inventario.exceptions no existen, así que falla la
 importación del módulo y ninguno de estos tests llega a correr.
+
+Ronda de la revisión adversarial de TK-02 (openspec/changes/tk-02-ajustes-revision/specs/
+inventario/spec.md). Rojo esperado de los tests nuevos:
+- quién entregó de 151 caracteres y el saldo fuera de rango: DataError de la base;
+- un mensaje por cantidad: "abc", "NaN", "Infinity" y "100000000" dan el mensaje anterior, y
+  0.5 (float) y True se aceptan;
+- la segunda comprobación y la restricción única: AttributeError, porque services no tiene
+  _tiene_correccion;
+- destino y Medicamento cambiados después de leerlos: error de tg_movimiento_validar_destino; el
+  motivo desactivado después de leerlo: la baja se guarda;
+- notas: la nota no se recorta;
+- Movimiento revertido: el evento se registra antes del commit.
+El de las fechas puede nacer en verde (fija la decisión 9 del design), y el del evento con
+identificadores es de regresión.
 """
 
 import logging
 from decimal import Decimal
 
 import pytest
+from django.db import transaction
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
@@ -141,6 +156,8 @@ def test_cantidad_invalida_es_un_dato_invalido():
 
 def test_entrada_suma_al_destino_y_guarda_quien_entrego(demo):
     # Scenario: Entrada entregada por un familiar (HU-01; TK-02, criterio 1)
+    # now() es la hora de inicio de la transacción del test
+    inicio = ejecutar_sql("SELECT now()")[0][0]
     mov = services.registrar_entrada(
         usuario=demo.operador,
         destino=demo.carmen,
@@ -152,13 +169,13 @@ def test_entrada_suma_al_destino_y_guarda_quien_entrego(demo):
     assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("63")
     assert mov.tipo == Movimiento.Tipo.ENTRADA
     assert mov.usuario == demo.operador
-    assert mov.fecha_hora is not None
     assert mov.entregado_por == "Rosa Torres"  # sin espacios sobrantes
     # Lo guardado en la base, no solo el objeto devuelto
     guardado = Movimiento.objects.get(pk=mov.pk)
     assert guardado.tipo == Movimiento.Tipo.ENTRADA
     assert guardado.usuario_id == demo.operador.pk
-    assert guardado.fecha_hora is not None
+    # La hora de la operación, no una cualquiera (revisión de TK-02, m4)
+    assert guardado.fecha_hora >= inicio
     assert guardado.medicamento_id == demo.med["Eutirox"].pk
     assert guardado.cantidad == Decimal("30")
     assert guardado.entidad_destino_id == demo.carmen.pk
@@ -186,6 +203,36 @@ def test_entrada_sin_quien_entrego_se_rechaza(demo):
     assert error.value.code == "VALIDACION"
     assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_quien_entrego_con_mas_de_150_caracteres_se_rechaza(demo):
+    # Scenario: Quién entregó con más de 150 caracteres (revisión de TK-02, M1)
+    eutirox = demo.med["Eutirox"]
+    with pytest.raises(DatoInvalido) as error:
+        services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.carmen,
+            medicamento=eutirox,
+            cantidad="30",
+            origen_entrada="FAMILIAR",
+            entregado_por="R" * 151,
+        )
+    assert error.value.campo == "entregado_por"
+    assert str(error.value) == "Quién entregó no puede pasar de 150 caracteres."
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+    # Control: el límite admite exactamente 150, así que arriba falla solo por el carácter de más
+    mov = services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=eutirox,
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="R" * 150,
+    )
+    assert Movimiento.objects.get(pk=mov.pk).entregado_por == "R" * 150
+    assert saldo(demo.carmen, eutirox) == Decimal("63")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
 
 
 def test_entrada_con_origen_no_permitido_se_rechaza(demo):
@@ -237,6 +284,78 @@ def test_entrada_de_medicamento_dado_de_baja(demo):
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
     # Sin escribir nada: tampoco queda una fila de saldo vacía
     assert not Existencia.objects.filter(medicamento=ventolin).exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# Validación contra el estado actual de la base (revisión de TK-02, m3)
+#
+# Cada test lee la instancia mientras está activa, fuerza su caché, cambia la base como
+# app_owner y llama al servicio con la instancia vieja, como una pantalla abierta antes del
+# cambio. Los helpers de preparación devuelven una instancia nueva, que aquí no se usa.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_destino_que_egreso_despues_de_cargar_la_pantalla(demo):
+    # Scenario: Destino que egresó después de cargar la pantalla (revisión de TK-02, m3)
+    carmen = Entidad.objects.get(pk=103)
+    assert carmen.residente.estado == "ACTIVO"  # el Residente queda en la caché de la instancia
+    assert carmen.activa is True
+    egresar_a_carmen()
+    # Control: la instancia vieja no se enteró del egreso
+    assert carmen.residente.estado == "ACTIVO"
+    with pytest.raises(EntidadInactiva):
+        services.registrar_entrada(
+            usuario=demo.operador,
+            destino=carmen,
+            medicamento=demo.med["Eutirox"],
+            cantidad="30",
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_medicamento_dado_de_baja_despues_de_cargar_la_pantalla(demo):
+    # Scenario: Medicamento dado de baja después de cargar la pantalla (revisión de TK-02, m3)
+    # Control: Ventolin no tiene Existencias, por eso tg_medicamento_baja deja darlo de baja
+    assert not Existencia.objects.filter(medicamento__nombre_comercial="Ventolin").exists()
+    ventolin = Medicamento.objects.get(nombre_comercial="Ventolin")
+    assert ventolin.activo is True
+    dar_de_baja_del_catalogo("Ventolin")
+    # Control: la instancia vieja no se enteró de la baja
+    assert ventolin.activo is True
+    with pytest.raises(MedicamentoInactivo):
+        services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.carmen,
+            medicamento=ventolin,
+            cantidad="2",
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+    assert not Existencia.objects.filter(medicamento=ventolin).exists()
+
+
+def test_motivo_desactivado_despues_de_cargar_la_pantalla(demo):
+    # Scenario: Motivo desactivado después de cargar la pantalla (revisión de TK-02, m3)
+    merma = MotivoBaja.objects.get(clave="MERMA")
+    assert merma.activo is True
+    desactivar_motivo("MERMA")
+    # Control: la instancia vieja no se enteró de la desactivación
+    assert merma.activo is True
+    with pytest.raises(DatoInvalido) as error:
+        services.dar_de_baja(
+            usuario=demo.operador,
+            origen=demo.hogar,
+            medicamento=demo.med["Omeprazol"],
+            cantidad=1,
+            motivo=merma,
+        )
+    assert error.value.campo == "motivo_baja"
+    assert saldo(demo.hogar, demo.med["Omeprazol"]) == Decimal("59")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
 
 
 # ---------------------------------------------------------------------------------------------
@@ -467,6 +586,130 @@ def test_cantidades_invalidas(demo, cantidad):
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
 
 
+NO_ES_NUMERO = "La cantidad debe ser un número."
+FUERA_DE_RANGO = "La cantidad debe ser mayor a 0 y tener máximo 2 decimales."
+DEMASIADO_GRANDE = "La cantidad no puede pasar de 99999999.99 dosis."
+
+
+# 0.5 y True van como objetos de Python, no como texto: son los únicos float y bool de estos
+# tests, a propósito (design, decisión 5)
+@pytest.mark.parametrize(
+    ("cantidad", "mensaje"),
+    [
+        ("abc", NO_ES_NUMERO),
+        ("NaN", NO_ES_NUMERO),
+        ("Infinity", NO_ES_NUMERO),
+        (0.5, NO_ES_NUMERO),
+        (True, NO_ES_NUMERO),
+        ("0", FUERA_DE_RANGO),
+        ("-1", FUERA_DE_RANGO),
+        ("0.555", FUERA_DE_RANGO),
+        ("100000000", DEMASIADO_GRANDE),
+    ],
+    ids=["abc", "NaN", "Infinity", "float-0.5", "bool-True", "0", "-1", "0.555", "100000000"],
+)
+def test_cada_cantidad_no_valida_tiene_su_mensaje(demo, cantidad, mensaje):
+    # Scenario: Cada cantidad no válida tiene su mensaje (revisión de TK-02, m5)
+    with pytest.raises(CantidadInvalida) as error:
+        services.dar_de_baja(
+            usuario=demo.operador,
+            origen=demo.hogar,
+            medicamento=demo.med["Omeprazol"],
+            cantidad=cantidad,
+            motivo=demo.motivo["MERMA"],
+        )
+    assert str(error.value) == mensaje
+    assert error.value.campo == "cantidad"
+    assert saldo(demo.hogar, demo.med["Omeprazol"]) == Decimal("59")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_una_entrada_que_deja_el_saldo_fuera_de_rango(demo):
+    # Scenario: Una entrada que deja el saldo fuera de rango (revisión de TK-02, M1)
+    eutirox = demo.med["Eutirox"]
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+    with pytest.raises(CantidadInvalida) as error:
+        services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.carmen,
+            medicamento=eutirox,
+            cantidad="99999999.99",  # cabe en numeric(10,2); el saldo de 33 + esto, no
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+    assert str(error.value) == "La cantidad deja el saldo por encima de 99999999.99 dosis."
+    assert error.value.campo == "cantidad"
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+# ---------------------------------------------------------------------------------------------
+# Notas, fecha y hora
+# ---------------------------------------------------------------------------------------------
+
+
+def test_nota_con_espacios_en_una_entrada_y_en_una_baja(demo):
+    # Scenario: Nota con espacios en una entrada y en una baja (revisión de TK-02, m4 y nit 6)
+    entrada = services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+        nota="  Caja nueva  ",
+    )
+    baja = services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        medicamento=demo.med["Omeprazol"],
+        cantidad=1,
+        motivo=demo.motivo["MERMA"],
+        nota="   ",
+    )
+    # Lo guardado en la base, no solo el objeto devuelto
+    assert Movimiento.objects.get(pk=entrada.pk).nota == "Caja nueva"
+    assert Movimiento.objects.get(pk=baja.pk).nota is None
+    # Control: las 2 operaciones sí se registraron
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("63")
+    assert saldo(demo.hogar, demo.med["Omeprazol"]) == Decimal("58")
+
+
+def test_el_movimiento_y_el_saldo_llevan_la_hora_de_la_operacion(demo):
+    # Scenario: El movimiento y el saldo llevan la hora de la operación (revisión de TK-02, m4)
+    # Puede nacer en verde: fija que fecha_hora y actualizado_en salen de la hora de la
+    # sentencia (Now() es STATEMENT_TIMESTAMP(); design, decisión 9). Si el servicio usara el
+    # now() del inicio de la transacción, actualizado_en no cambiaría respecto al del mock
+    # cuando este también lo toma de now().
+    paracetamol = demo.med["Paracetamol"]
+    inicio = ejecutar_sql("SELECT now()")[0][0]  # inicio de la transacción del test
+
+    def actualizados():
+        filas = Existencia.objects.filter(
+            medicamento=paracetamol, entidad__in=[demo.hogar, demo.carmen]
+        ).values_list("entidad_id", "actualizado_en")
+        return dict(filas)
+
+    antes = actualizados()
+    # Control: los 2 saldos existen antes de la operación
+    assert set(antes) == {demo.hogar.pk, demo.carmen.pk}
+    mov = services.transferir(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        destino=demo.carmen,
+        medicamento=paracetamol,
+        cantidad=10,
+    )
+    assert Movimiento.objects.get(pk=mov.pk).fecha_hora >= inicio
+    despues = actualizados()
+    assert set(despues) == set(antes)
+    for entidad_id, actualizado_en in despues.items():
+        assert actualizado_en != antes[entidad_id], entidad_id
+        assert actualizado_en >= inicio, entidad_id
+    assert saldo(demo.hogar, paracetamol) == Decimal("70")
+    assert saldo(demo.carmen, paracetamol) == Decimal("24")
+
+
 # ---------------------------------------------------------------------------------------------
 # Corrección
 # ---------------------------------------------------------------------------------------------
@@ -526,6 +769,68 @@ def test_una_correccion_no_se_corrige(demo, entrada_erronea):
     assert correcciones_de(correccion) == 0
     assert saldo(demo.maria, demo.med["Metformina"]) == Decimal("62")
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_la_segunda_comprobacion_ve_la_correccion_confirmada(demo, entrada_erronea, monkeypatch):
+    # Scenario: La segunda comprobación ve la corrección confirmada (revisión de TK-02, M2)
+    # La comprobación previa al bloqueo no ve la corrección del mock (Movimiento 23); la
+    # segunda, después de _bloquear_saldos, es la real.
+    original = services._tiene_correccion
+    llamadas = []
+
+    def no_la_ve_la_primera_vez(movimiento):
+        llamadas.append(movimiento.pk)
+        if len(llamadas) == 1:
+            return False
+        return original(movimiento)
+
+    monkeypatch.setattr(services, "_tiene_correccion", no_la_ve_la_primera_vez)
+    metformina = demo.med["Metformina"]
+    # Control: el saldo no alcanza para devolver las 600 dosis, así que sin la segunda
+    # comprobación el error sería ExistenciaInsuficiente
+    assert saldo(demo.maria, metformina) == Decimal("62")
+    with pytest.raises(MovimientoYaCorregido):
+        services.corregir(usuario=demo.operador, movimiento=entrada_erronea)
+    # Control: corregir pasó por las 2 comprobaciones del helper
+    assert len(llamadas) >= 2, llamadas
+    assert saldo(demo.maria, metformina) == Decimal("62")
+    assert correcciones_de(entrada_erronea) == 1
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_la_restriccion_unica_frena_una_correccion_que_paso_las_2_comprobaciones(
+    demo, entrada_erronea, monkeypatch
+):
+    # Scenario: La restricción única frena una corrección que pasó las 2 comprobaciones
+    # (revisión de TK-02, m1)
+    metformina = demo.med["Metformina"]
+    # Con otras 600 dosis, el saldo de María alcanza para devolver las del Movimiento 22
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.maria,
+        medicamento=metformina,
+        cantidad="600",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Hernández López",
+    )
+    assert saldo(demo.maria, metformina) == Decimal("662")
+    llamadas = []
+
+    def nunca_la_ve(movimiento):
+        llamadas.append(movimiento.pk)
+        return False
+
+    monkeypatch.setattr(services, "_tiene_correccion", nunca_la_ve)
+    # Solo queda uq_movimiento_corrige: su IntegrityError se traduce a MovimientoYaCorregido
+    with pytest.raises(MovimientoYaCorregido):
+        services.corregir(usuario=demo.operador, movimiento=entrada_erronea)
+    # Control: las 2 comprobaciones pasaron por el helper sustituido, que nunca ve la corrección
+    assert len(llamadas) >= 2, llamadas
+    # El cambio de saldo se revirtió con el savepoint del servicio, y la transacción del test
+    # sigue utilizable
+    assert saldo(demo.maria, metformina) == Decimal("662")
+    assert correcciones_de(entrada_erronea) == 1
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
 
 
 def _entrada_de_eutirox_a_carmen(demo):
@@ -725,21 +1030,25 @@ class _Registros(logging.Handler):
         self.registros.append(record)
 
 
-def test_el_evento_lleva_solo_identificadores(demo, caplog):
+def test_el_evento_lleva_solo_identificadores(demo, caplog, django_capture_on_commit_callbacks):
     # Scenario: El evento lleva solo identificadores (TK-02, descripción técnica 6)
+    # Regresión: nace en verde. El evento sale con transaction.on_commit (design, decisión 4) y
+    # la transacción del test nunca se confirma: django_capture_on_commit_callbacks ejecuta los
+    # callbacks al salir del bloque, como lo haría el commit.
     caplog.set_level(logging.INFO, logger="apps.inventario.services")
     logger = logging.getLogger("apps.inventario.services")
     manejador = _Registros()
     logger.addHandler(manejador)
     try:
-        mov = services.registrar_entrada(
-            usuario=demo.operador,
-            destino=demo.carmen,
-            medicamento=demo.med["Eutirox"],
-            cantidad="30",
-            origen_entrada="FAMILIAR",
-            entregado_por="Rosa Torres",
-        )
+        with django_capture_on_commit_callbacks(execute=True):
+            mov = services.registrar_entrada(
+                usuario=demo.operador,
+                destino=demo.carmen,
+                medicamento=demo.med["Eutirox"],
+                cantidad="30",
+                origen_entrada="FAMILIAR",
+                entregado_por="Rosa Torres",
+            )
     finally:
         logger.removeHandler(manejador)
     eventos = [r for r in manejador.registros if r.getMessage() == "movimiento_registrado"]
@@ -753,3 +1062,48 @@ def test_el_evento_lleva_solo_identificadores(demo, caplog):
     texto = evento.getMessage() + " " + " ".join(repr(v) for v in vars(evento).values())
     assert "Carmen" not in texto
     assert "Torres" not in texto
+
+
+class _Revertir(Exception):
+    """Revierte a propósito la transacción del bloque que la lanza."""
+
+
+def test_un_movimiento_revertido_no_deja_evento(demo, caplog, django_capture_on_commit_callbacks):
+    # Scenario: Un Movimiento revertido no deja evento (revisión de TK-02, m2)
+    caplog.set_level(logging.INFO, logger="apps.inventario.services")
+    logger = logging.getLogger("apps.inventario.services")
+    manejador = _Registros()
+    logger.addHandler(manejador)
+    eutirox = demo.med["Eutirox"]
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            with pytest.raises(_Revertir), transaction.atomic():
+                revertido = services.registrar_entrada(
+                    usuario=demo.operador,
+                    destino=demo.carmen,
+                    medicamento=eutirox,
+                    cantidad="30",
+                    origen_entrada="FAMILIAR",
+                    entregado_por="Rosa Torres",
+                )
+                raise _Revertir
+            # Control: una entrada que sí se confirma deja su evento, así que el manejador y
+            # el nivel INFO funcionan
+            confirmado = services.registrar_entrada(
+                usuario=demo.operador,
+                destino=demo.carmen,
+                medicamento=eutirox,
+                cantidad="2",
+                origen_entrada="FAMILIAR",
+                entregado_por="Rosa Torres",
+            )
+    finally:
+        logger.removeHandler(manejador)
+    eventos = [r for r in manejador.registros if r.getMessage() == "movimiento_registrado"]
+    # Solo el confirmado: el revertido no deja ningún "movimiento_registrado"
+    assert [r.movimiento_id for r in eventos] == [confirmado.pk]
+    # Control: el revertido sí llegó a registrarse antes de que su savepoint se revirtiera
+    assert revertido.pk is not None
+    assert not Movimiento.objects.filter(pk=revertido.pk).exists()
+    assert saldo(demo.carmen, eutirox) == Decimal("35")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1

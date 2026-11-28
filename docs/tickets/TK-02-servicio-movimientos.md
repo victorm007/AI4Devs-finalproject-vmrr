@@ -812,6 +812,17 @@ Después de probar a mano, vuelve a dejar la base como estaba: `docker compose d
 > | El criterio 7 corrige la entrada de 600 del mock | El mock ya la trae corregida (Movimientos 22 y 23): el test registra otra entrada de 600 y la corrige, y usa los Movimientos 22 y 23 para "ya corregido" y "es corrección" | Así el criterio se prueba con sus mismos datos |
 > | Prueba manual en la base de desarrollo y `docker compose down -v` | La misma prueba dentro de una transacción que carga el mock, cambia a `SET LOCAL ROLE app_user` y se revierte | No hace falta borrar la base local |
 >
+> **Ajustes de la revisión adversarial del PR #3** (cambio de OpenSpec `tk-02-ajustes-revision`). En el repositorio cambia esto:
+>
+> - **M1:** `registrar_entrada` rechaza un `entregado_por` de más de 150 caracteres ("Quién entregó no puede pasar de 150 caracteres."), y `_aplicar`, un saldo que pasaría de 99999999.99 ("La cantidad deja el saldo por encima de 99999999.99 dosis."). Antes llegaban a la base como `DataError`.
+> - **M2:** `corregir` vuelve a mirar si ya hay corrección (`_tiene_correccion`) después de bloquear los saldos: el segundo de 2 usuarios recibe `MovimientoYaCorregido` aunque el saldo ya no alcance. `uq_movimiento_corrige` sigue como última barrera.
+> - **m3:** el destino, el Medicamento y el motivo se vuelven a leer dentro de la transacción, para que un formulario abierto antes de un egreso reciba `EntidadInactiva` y no el error del *trigger*.
+> - **m2:** `movimiento_registrado` se emite con `transaction.on_commit`, y `config/settings/base.py` define `LOGGING`.
+> - **m5:** `float` y `bool` se rechazan, con 3 mensajes de cantidad: "La cantidad debe ser un número.", "La cantidad debe ser mayor a 0 y tener máximo 2 decimales." y "La cantidad no puede pasar de 99999999.99 dosis.".
+> - **Nit 6:** las notas se recortan.
+> - **m1 y m4:** pruebas de 2 entradas, de una corrección y una baja, y de 2 transferencias hacia una fila nueva simultáneas (fallan sin `select_for_update`); `Barrier(20)` en las transferencias cruzadas; pruebas deterministas de la segunda comprobación y de `uq_movimiento_corrige`; `fecha_hora` y `actualizado_en`.
+> - Los mensajes conservan el punto final, como el de `MedicamentoAdmin` (TK-01). Que falte `order_by("entidad_id")` no lo detecta ningún test: `FOR UPDATE` ya recorre `ix_existencia_med_entidad` en ese orden, y lo cubre la revisión de código (ADR-0014).
+>
 > Además se agregaron tests de 2 correcciones simultáneas (`uq_movimiento_corrige` → `MovimientoYaCorregido`), del inverso exacto de los 3 tipos (revisión de TK-01, hallazgo 9), de las exenciones de la corrección, de los egresados que ceden o dan de baja sus sobrantes, del mensaje en plural y del evento de log sin nombres.
 
 ---

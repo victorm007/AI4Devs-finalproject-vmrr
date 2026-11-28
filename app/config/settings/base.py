@@ -154,6 +154,30 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Registro de eventos (revisión de TK-02, m2): los INFO de las apps del proyecto (por ejemplo,
+# "movimiento_registrado" de apps.inventario.services) van a la salida estándar, que es la
+# salida del contenedor (docker compose logs web). Sin esto, el logger heredaría el WARNING de
+# la raíz y el evento no se vería. propagate=False: la raíz no los repite. Los loggers de
+# Django conservan su configuración (disable_existing_loggers=False). local.py y prod.py lo
+# heredan.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "salida_estandar": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
+        },
+    },
+    "loggers": {
+        "apps": {
+            "handlers": ["salida_estandar"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
 # Detrás de nginx (readme, sección 2.4.1). web no publica puertos: solo nginx puede
 # poner X-Forwarded-Proto, así que es seguro confiar en esa cabecera.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

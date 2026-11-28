@@ -1551,6 +1551,52 @@ Dejan pendientes para TK-04 el largo de `entregado_por` y los nombres de `DatoIn
 
 ---
 
+## Prompt 56 — Usuario
+
+(Tras la revisión adversarial de `aa2dcee`: sin bloqueantes, 2 mayores, 6 menores y 6 *nits*.) ¿Hay hallazgos en esta revisión? (Tras la respuesta:) Si haces M1, M2 y m1 a m6, ¿qué pasaría a `pendientes.md`? ¿Cómo recomiendas? Sí, hazlo así. ¿Puedes elaborar un poco más el punto 5? Del 5.5, ¿cuándo atenderíamos lo anotado en `tk-02-ajustes-revision`? Apruebo el plan; déjalo solo como nota, como habías propuesto originalmente.
+
+---
+
+## Respuesta 56 — Claude
+
+Los hallazgos se atendieron en el cambio de OpenSpec `tk-02-ajustes-revision`, con `implementar-ticket`: tests nuevos de `test-writer`, rojo comprobado (la carrera de M2 se reprodujo: `['ok', 'insuficiente']`), tests congelados por su huella e `implementer` hasta el verde.
+
+**Mayores:**
+- **M1:** `registrar_entrada` rechaza un `entregado_por` de más de 150 caracteres y `_aplicar` un saldo que pasaría de 99999999.99. Antes los 2 llegaban a la base como `DataError`.
+- **M2:** `corregir` vuelve a mirar si ya hay corrección después de bloquear los saldos (`_tiene_correccion`). Así, el segundo de 2 usuarios recibe `MovimientoYaCorregido` aunque el saldo ya no alcance.
+
+**Menores:**
+- **m1:** pruebas concurrentes que fallan sin `select_for_update`, pruebas deterministas de la segunda comprobación y de `uq_movimiento_corrige`, y `Barrier(20)` en las transferencias cruzadas.
+- **m2:** el evento se emite con `on_commit`, y `LOGGING` en `base.py`.
+- **m3:** el destino, el Medicamento y el motivo se vuelven a leer dentro de la transacción.
+- **m4:** pruebas de `fecha_hora`, `actualizado_en` y notas.
+- **m5:** cada causa de una cantidad inválida tiene su mensaje, y se rechazan `float` y `bool`.
+- **m6:** documentación.
+
+**Nits:**
+- **Nit 6:** las notas se recortan.
+- **Nit 1:** los mensajes conservan el punto final, como el del panel en TK-01.
+- **Nit 5:** no aplica, porque `Now()` es `STATEMENT_TIMESTAMP()`.
+
+Lo que dice el cambio archivado de TK-02 sobre marcar las casillas del readme queda solo como nota en la propuesta nueva.
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 416 pasan y 1 se omite; cobertura de 98,91 % en `apps/` |
+| `services.py` | 99 % de cobertura |
+| `exceptions.py` | 100 % de las ramas |
+| `test_concurrencia.py` | 20 de 20 corridas seguidas |
+
+**Pasan a `pendientes.md`:**
+- **TK-05 y V2:** el `detail` y `pickle`.
+- **TK-06:** varias llamadas dentro de una sola `atomic`.
+- **HB-10:** un formateador de logs que muestre los `extra`.
+- **Al tocar el archivo:** `MOVIMIENTOS_DEL_MOCK` y la carrera de `tg_medicamento_baja`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -1968,7 +2014,7 @@ No agrega dependencias nuevas.
 - [ ] `dar_de_baja` de 5 Atorvastatina de María (saldo 1) lanza `ExistenciaInsuficiente` con `disponible = 1`, y no se crea nada.
 - [ ] `dar_de_baja` con motivo `CORRECCION` lanza `MotivoReservado`.
 - [ ] `transferir` del Hogar al Hogar lanza `MismaEntidad`.
-- [ ] `corregir` la entrada errónea de 600 de Metformina de María crea una baja `CORRECCION` de 600 que la referencia. Si se intenta de nuevo, lanza `MovimientoYaCorregido`, y corregir esa baja lanza `MovimientoEsCorreccion`.
+- [ ] `corregir` una entrada errónea de 600 de Metformina de María crea una baja `CORRECCION` de 600 que la referencia. El mock ya trae esa pareja (Movimientos 22 y 23): corregir de nuevo la entrada 22 lanza `MovimientoYaCorregido`, y corregir la baja 23 lanza `MovimientoEsCorreccion`; la corrección se prueba con otra entrada de 600 registrada en el test.
 - [ ] Una cantidad de `0.5` se acepta; `0.555` lanza `CantidadInvalida`.
 - [ ] **Concurrencia:** 2 bajas simultáneas de 1 Atorvastatina (saldo 1), en hilos con conexiones separadas: una se aplica, la otra lanza `ExistenciaInsuficiente`, y el saldo final es 0.
 - [ ] **Sin *deadlocks*:** 20 transferencias cruzadas simultáneas Hogar ↔ Carmen terminan todas, y los saldos finales cuadran.
