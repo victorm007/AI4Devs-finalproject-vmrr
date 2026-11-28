@@ -823,6 +823,13 @@ Después de probar a mano, vuelve a dejar la base como estaba: `docker compose d
 > - **m1 y m4:** pruebas de 2 entradas, de una corrección y una baja, y de 2 transferencias hacia una fila nueva simultáneas (fallan sin `select_for_update`); `Barrier(20)` en las transferencias cruzadas; pruebas deterministas de la segunda comprobación y de `uq_movimiento_corrige`; `fecha_hora` y `actualizado_en`.
 > - Los mensajes conservan el punto final, como el de `MedicamentoAdmin` (TK-01). Que falte `order_by("entidad_id")` no lo detecta ningún test: `FOR UPDATE` ya recorre `ix_existencia_med_entidad` en ese orden, y lo cubre la revisión de código (ADR-0014).
 >
+> **Segunda ronda** (cambio de OpenSpec `tk-02-ajustes-revision-2`, revisión de `fc747a9`):
+>
+> - **Bloqueo, con pruebas deterministas:** otra conexión bloquea la fila de saldo, y `pg_stat_activity` muestra que cada una de las 4 operaciones espera en el `SELECT ... FOR UPDATE`. Sin `select_for_update()`, la espera queda en el `UPDATE` y el test falla. El SQL capturado exige `ORDER BY` por `entidad_id`, y el `INSERT` crea las filas en ese orden. Por eso, en `corregir`, el motivo `CORRECCION` vuelve a leerse antes del bloqueo.
+> - **Registro:** `config/registro.py` (`FormatoConDatos`) muestra en la salida `movimiento_id`, `tipo` y `usuario_id`. El manejador está en la raíz, y `apps` propaga.
+> - **Pruebas nuevas:** la relectura en `transferir`; las notas recortadas en `transferir` y `corregir`, y la nota por defecto cuando la nota está en blanco; `fecha_hora` y `actualizado_en` estrictamente posteriores al inicio de la transacción (`STATEMENT_TIMESTAMP()`).
+> - **La rama del `IntegrityError` de `uq_movimiento_corrige`** queda como última barrera para escrituras fuera del servicio. Con 2 correcciones simultáneas no se alcanza: las 2 bloquean las mismas filas, así que la segunda comprobación siempre ve la otra corrección.
+>
 > Además se agregaron tests de 2 correcciones simultáneas (`uq_movimiento_corrige` → `MovimientoYaCorregido`), del inverso exacto de los 3 tipos (revisión de TK-01, hallazgo 9), de las exenciones de la corrección, de los egresados que ceden o dan de baja sus sobrantes, del mensaje en plural y del evento de log sin nombres.
 
 ---

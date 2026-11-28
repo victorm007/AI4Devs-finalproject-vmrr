@@ -21,14 +21,15 @@ Las 2 están también en la guía de TK-03, sección 0.4.
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
 | `DatoInvalido.campo` dice qué campo marcar: `cantidad`, `origen_entrada`, `entregado_por` o `motivo_baja`. `motivo=None` ya lanza `DatoInvalido("motivo_baja")` en el servicio, y el formulario debe marcar "Motivo" como obligatorio antes de llamarlo (Scenario "Baja sin motivo" de HU-01). El servicio ya rechaza un `entregado_por` de más de 150 caracteres: el formulario usa el mismo largo | Cierre de TK-02 (punto de integración 10) | Usar esos nombres de campo en los formularios, o traducirlos en la vista |
+| `services._validar_cantidad` acepta `" 5 "`, `"1_0"` (se lee como 10) y dígitos Unicode, porque `Decimal` los admite; y un `\x00` en `entregado_por` o en `nota` llega a la base y da un error sin traducir | Revisión de TK-02 (`fc747a9`, PR #3), *nits* | El formulario de TK-04 es la primera barrera: `DecimalField` y `CharField` de Django ya rechazan `\x00` y normalizan los números. Si la API V2 llama al servicio sin formulario, mover las 2 reglas a `services.py` con su test |
 
-TK-04 todavía no tiene guía, y en el readme es solo una fila del backlog (sección 6). Cuando se escriba `docs/tickets/TK-04-*.md`, este pendiente va también en su sección 0, como en la guía de TK-03.
+TK-04 todavía no tiene guía, y en el readme es solo una fila del backlog (sección 6). Cuando se escriba `docs/tickets/TK-04-*.md`, estos 2 pendientes van también en su sección 0, como en la guía de TK-03.
 
 ## TK-05 · API de existencias y V2
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
-| El `detail` de los errores de las operaciones V2 de `openapi.yaml` (líneas 1925, 1935 y 1943) lleva el nombre del Residente, del Medicamento y los ids del Movimiento corregido, y las excepciones de `apps/inventario/exceptions.py` no los traen. Además, las excepciones con argumentos propios (`DatoInvalido`, `ExistenciaInsuficiente`) no se pueden copiar ni serializar con `pickle` | Revisión de TK-02 (`aa2dcee`, PR #3), *nits* 3 y 4 | Al escribir el manejador de Problem Details de V2: decidir si el `detail` se arma en la vista con los datos de la petición o si las excepciones llevan los ids, y agregar `__reduce__` si alguna se va a serializar |
+| El `detail` de los errores de las operaciones V2 de `openapi.yaml` lleva el nombre del Residente y del Medicamento (líneas 1925, 1935 y 1943) y los ids del Movimiento corregido (líneas 1242 y 1251), y las excepciones de `apps/inventario/exceptions.py` no los traen. Además, las excepciones con argumentos propios (`DatoInvalido`, `ExistenciaInsuficiente`) no se pueden copiar ni serializar con `pickle` | Revisión de TK-02 (`aa2dcee`, PR #3), *nits* 3 y 4 | Al escribir el manejador de Problem Details de V2: decidir si el `detail` se arma en la vista con los datos de la petición o si las excepciones llevan los ids, y agregar `__reduce__` si alguna se va a serializar |
 
 ## TK-06 · Servicio de conteos (sin guía todavía)
 
@@ -51,7 +52,6 @@ TK-04 todavía no tiene guía, y en el readme es solo una fila del backlog (secc
 | `tests/test_makefile.py::test_docker_compose_recibe_la_contrasena_completa` se omite (`skip`) si no existe `clave.txt`, antes de mirar el código de salida: un fallo de la receta que impida llegar a `docker` se vuelve un *skip*, también en el CI de Ubuntu | Revisión acotada de TK-01 (`1e55324`, PR #3), menor 2 | Omitirlo solo en Windows o si `make` no encuentra `/bin/bash`; en el resto, exigir `returncode == 0` antes de mirar `clave.txt` |
 | Ningún test comprueba que `docker compose exec -e DB_PASSWORD` (sin valor) reenvíe la variable al contenedor: el `docker` falso la lee de su propio entorno. Solo se comprobó a mano con `make test T=apps/conteos` | Revisión acotada de TK-01 (`1e55324`, PR #3), menor 3 | Un test `infra` que corra `printenv DB_PASSWORD` dentro de `web` con esa forma, o anotarlo como límite aceptado en el *docstring* |
 | El *docstring* de `tests/test_makefile.py` (línea 17) todavía dice "Rojo esperado" para los 3 casos del `docker` falso, que ya se comprobaron. Es el último que queda de los tests de TK-01 | Revisión acotada de TK-01 (`1e55324`, PR #3), *nit* 1 | Pasarlo a "Rojo comprobado" al tocar el archivo por los pendientes de arriba |
-| `LOGGING` (`config/settings/base.py`, TK-02) deja pasar los `INFO` de `apps` a la salida estándar sin formateador, así que en los logs del contenedor `movimiento_registrado` sale sin `movimiento_id`, `tipo` ni `usuario_id` (van en `extra`) | Ajustes de la revisión de TK-02 (`tk-02-ajustes-revision`) | Al preparar los logs del servidor del hogar: un formateador que imprima esos campos (por ejemplo, en JSON), sin nombres de Residentes |
 
 Están también en la guía de HB-10, sección 0.5, que tiene además los pendientes propios de su ejecución.
 

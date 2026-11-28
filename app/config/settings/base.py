@@ -154,27 +154,37 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Registro de eventos (revisión de TK-02, m2): los INFO de las apps del proyecto (por ejemplo,
-# "movimiento_registrado" de apps.inventario.services) van a la salida estándar, que es la
-# salida del contenedor (docker compose logs web). Sin esto, el logger heredaría el WARNING de
-# la raíz y el evento no se vería. propagate=False: la raíz no los repite. Los loggers de
-# Django conservan su configuración (disable_existing_loggers=False). local.py y prod.py lo
-# heredan.
+# Registro de eventos (revisión de TK-02, m2, y de fc747a9, menor 3): los INFO de las apps del
+# proyecto (por ejemplo, "movimiento_registrado" de apps.inventario.services) van a la salida
+# estándar, que es la salida del contenedor (docker compose logs web).
+# - El manejador "consola" cuelga de la raíz, en WARNING: de las demás bibliotecas solo salen
+#   los avisos y errores.
+# - El logger "apps" queda en INFO y propaga, sin manejador propio (así no se duplica). Python
+#   pasa lo propagado a los manejadores de la raíz sin mirar el nivel de la raíz, así que los
+#   INFO de apps sí salen, y caplog, que cuelga de la raíz, los ve en los tests.
+# - FormatoConDatos (config/registro.py) agrega los extra del registro como clave=valor: los
+#   identificadores del evento, nunca nombres de Residentes.
+# Los loggers de Django conservan su configuración (disable_existing_loggers=False). local.py
+# y prod.py lo heredan.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "handlers": {
-        "salida_estandar": {
-            "class": "logging.StreamHandler",
-            "stream": "ext://sys.stdout",
+    "formatters": {
+        "con_datos": {
+            "()": "config.registro.FormatoConDatos",
+            "format": "%(levelname)s %(name)s %(message)s",
         },
     },
-    "loggers": {
-        "apps": {
-            "handlers": ["salida_estandar"],
-            "level": "INFO",
-            "propagate": False,
+    "handlers": {
+        "consola": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
+            "formatter": "con_datos",
         },
+    },
+    "root": {"handlers": ["consola"], "level": "WARNING"},
+    "loggers": {
+        "apps": {"level": "INFO", "propagate": True},
     },
 }
 

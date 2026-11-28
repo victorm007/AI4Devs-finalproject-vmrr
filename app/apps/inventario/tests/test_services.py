@@ -1,41 +1,53 @@
 """Reglas de HU-01 en el servicio de Movimientos, sobre el dataset mock (TK-02).
 
 Capa de servicio y base de datos, contra PostgreSQL real y como app_user (como_app_user), igual
-que la aplicación. Un test por Scenario de openspec/changes/tk-02-servicio-movimientos/specs/
-inventario/spec.md, salvo los de concurrencia y atomicidad, que viven en test_concurrencia.py.
+que la aplicación. Un test por Scenario de los requisitos de inventario (openspec/specs/
+inventario/spec.md, y para la última ronda, su delta en openspec/changes/
+tk-02-ajustes-revision-2/specs/inventario/spec.md), salvo los de concurrencia y atomicidad, que
+viven en test_concurrencia.py.
 
 Saldos iniciales del mock que usan estos tests: Carmen (103) tiene Eutirox 33, Paracetamol 14 y
-Exelon 3; el Hogar, Paracetamol 80 y Omeprazol 59; María (101), Atorvastatina 1 y Metformina 62,
-sin fila de Omeprazol. Ventolin no tiene Existencias. El Movimiento 22 es la entrada errónea de
-600 Metformina a María, y el 23, su baja CORRECCION.
+Exelon 3; el Hogar (1), Paracetamol 80 y Omeprazol 59, sin fila de Exelon; María (101),
+Atorvastatina 1 y Metformina 62, sin fila de Omeprazol. Ventolin no tiene Existencias. El
+Movimiento 22 es la entrada errónea de 600 Metformina a María, y el 23, su baja CORRECCION.
 
 La preparación de los datos (egresar a Carmen, dar de baja un Medicamento o un motivo) va con
-ejecutar_sql(..., rol="app_owner"), porque es preparación y no la aplicación (design, decisión
-8). Después se vuelven a leer las instancias para no usar las que el fixture demo dejó en caché.
+ejecutar_sql(..., rol="app_owner"), porque es preparación y no la aplicación (design de TK-02,
+decisión 8). Después se vuelven a leer las instancias para no usar las que el fixture demo dejó
+en caché.
 
-Rojo esperado: apps.inventario.services y apps.inventario.exceptions no existen, así que falla la
-importación del módulo y ninguno de estos tests llega a correr.
-
-Ronda de la revisión adversarial de TK-02 (openspec/changes/tk-02-ajustes-revision/specs/
-inventario/spec.md). Rojo esperado de los tests nuevos:
-- quién entregó de 151 caracteres y el saldo fuera de rango: DataError de la base;
-- un mensaje por cantidad: "abc", "NaN", "Infinity" y "100000000" dan el mensaje anterior, y
-  0.5 (float) y True se aceptan;
-- la segunda comprobación y la restricción única: AttributeError, porque services no tiene
-  _tiene_correccion;
-- destino y Medicamento cambiados después de leerlos: error de tg_movimiento_validar_destino; el
-  motivo desactivado después de leerlo: la baja se guarda;
-- notas: la nota no se recorta;
-- Movimiento revertido: el evento se registra antes del commit.
-El de las fechas puede nacer en verde (fija la decisión 9 del design), y el del evento con
-identificadores es de regresión.
+Rondas (las 2 primeras, archivadas en openspec/changes/archive/):
+- TK-02 (2026-11-28-tk-02-servicio-movimientos). Rojo comprobado: sin apps.inventario.services
+  ni apps.inventario.exceptions fallaba la importación del módulo.
+- Revisión adversarial de TK-02 (2026-11-28-tk-02-ajustes-revision). Rojo comprobado:
+  - quién entregó de 151 caracteres y el saldo fuera de rango: DataError de la base;
+  - un mensaje por cantidad: "abc", "NaN", "Infinity" y "100000000" daban el mensaje
+    anterior, y 0.5 (float) y True se aceptaban;
+  - la segunda comprobación y la restricción única: AttributeError, porque services no tenía
+    _tiene_correccion;
+  - destino y Medicamento cambiados después de leerlos: error de
+    tg_movimiento_validar_destino; el motivo desactivado después de leerlo: la baja se
+    guardaba;
+  - notas: la nota no se recortaba;
+  - Movimiento revertido: el evento se registraba antes del commit.
+  El de las fechas y el del evento con identificadores eran de regresión.
+- Revisión de fc747a9 (openspec/changes/tk-02-ajustes-revision-2/; design, decisiones 2, 4, 5
+  y 6):
+  - nacen en verde, de regresión: el SQL del bloqueo y el orden del INSERT (menor 2; se
+    validan rompiendo el orden en services.py), las transferencias con la instancia vieja
+    del destino y del Medicamento, las notas de la transferencia y de la corrección, la nota
+    por defecto (menor 4) y la hora con ">" estricto (menor 5);
+  - fallan antes de la implementación: el evento con identificadores y el Movimiento
+    revertido, que ahora leen caplog, porque el logger "apps" no propaga a la raíz.
 """
 
 import logging
+import re
 from decimal import Decimal
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
@@ -287,7 +299,8 @@ def test_entrada_de_medicamento_dado_de_baja(demo):
 
 
 # ---------------------------------------------------------------------------------------------
-# Validación contra el estado actual de la base (revisión de TK-02, m3)
+# Validación contra el estado actual de la base (revisión de TK-02, m3; en transferir,
+# revisión de fc747a9, menor 4)
 #
 # Cada test lee la instancia mientras está activa, fuerza su caché, cambia la base como
 # app_owner y llama al servicio con la instancia vieja, como una pantalla abierta antes del
@@ -356,6 +369,66 @@ def test_motivo_desactivado_despues_de_cargar_la_pantalla(demo):
     assert error.value.campo == "motivo_baja"
     assert saldo(demo.hogar, demo.med["Omeprazol"]) == Decimal("59")
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_transferencia_a_destino_que_egreso_despues_de_cargar_la_pantalla(demo):
+    # Scenario: Transferencia a un destino que egresó después de cargar la pantalla (revisión de
+    # fc747a9, menor 4)
+    # Regresión: nace en verde, porque fc747a9 ya vuelve a leer el destino en transferir
+    paracetamol = demo.med["Paracetamol"]
+    carmen = Entidad.objects.get(pk=103)
+    assert carmen.residente.estado == "ACTIVO"  # el Residente queda en la caché de la instancia
+    assert carmen.activa is True
+    egresar_a_carmen()
+    # Control: la instancia vieja no se enteró del egreso
+    assert carmen.residente.estado == "ACTIVO"
+    with pytest.raises(EntidadInactiva):
+        services.transferir(
+            usuario=demo.operador,
+            origen=demo.hogar,
+            destino=carmen,
+            medicamento=paracetamol,
+            cantidad=Decimal("1"),
+        )
+    assert saldo(demo.hogar, paracetamol) == Decimal("80")
+    assert saldo(demo.carmen, paracetamol) == Decimal("14")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_transferencia_de_medicamento_dado_de_baja_despues_de_cargar_la_pantalla(demo):
+    # Scenario: Transferencia de un medicamento dado de baja después de cargar la pantalla
+    # (revisión de fc747a9, menor 4)
+    # Regresión: nace en verde, porque fc747a9 ya vuelve a leer el Medicamento en transferir
+    exelon = Medicamento.objects.get(nombre_comercial="Exelon")
+    assert exelon.activo is True  # queda en la instancia, como en una pantalla ya cargada
+    # Carmen da de baja sus 3 dosis: sin saldo, tg_medicamento_baja deja dar de baja a Exelon
+    services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.carmen,
+        medicamento=exelon,
+        cantidad=Decimal("3"),
+        motivo=demo.motivo["CONSUMO"],
+    )
+    assert saldo(demo.carmen, exelon) == Decimal("0")
+    dar_de_baja_del_catalogo("Exelon")
+    # Control: la instancia vieja no se enteró de la baja del catálogo
+    assert exelon.activo is True
+    with pytest.raises(MedicamentoInactivo):
+        services.transferir(
+            usuario=demo.operador,
+            origen=demo.hogar,
+            destino=demo.carmen,
+            medicamento=exelon,
+            cantidad=Decimal("1"),
+        )
+    # Solo la baja de la preparación: ninguna transferencia nueva
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
+    assert not Movimiento.objects.filter(
+        tipo=Movimiento.Tipo.TRANSFERENCIA, medicamento=exelon
+    ).exists()
+    assert saldo(demo.carmen, exelon) == Decimal("0")
+    # El Hogar no tenía Exelon y sigue sin fila de saldo
+    assert not Existencia.objects.filter(entidad=demo.hogar, medicamento=exelon).exists()
 
 
 # ---------------------------------------------------------------------------------------------
@@ -675,12 +748,67 @@ def test_nota_con_espacios_en_una_entrada_y_en_una_baja(demo):
     assert saldo(demo.hogar, demo.med["Omeprazol"]) == Decimal("58")
 
 
+def test_nota_con_espacios_en_una_transferencia_y_en_una_correccion(demo):
+    # Scenario: Nota con espacios en una transferencia y en una corrección (revisión de
+    # fc747a9, menor 4)
+    # Regresión: nace en verde, porque fc747a9 ya recorta la nota en las 4 operaciones
+    transferencia = services.transferir(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        destino=demo.carmen,
+        medicamento=demo.med["Paracetamol"],
+        cantidad=Decimal("1"),
+        nota="  Préstamo  ",
+    )
+    original = services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad=Decimal("5"),
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    correccion = services.corregir(
+        usuario=demo.operador, movimiento=original, nota="  Captura errónea  "
+    )
+    # Lo guardado en la base, no solo el objeto devuelto
+    assert Movimiento.objects.get(pk=transferencia.pk).nota == "Préstamo"
+    assert Movimiento.objects.get(pk=correccion.pk).nota == "Captura errónea"
+    # Control: las 3 operaciones sí se registraron
+    assert saldo(demo.carmen, demo.med["Paracetamol"]) == Decimal("15")
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
+    assert correcciones_de(original) == 1
+
+
+def test_una_correccion_con_nota_en_blanco_lleva_la_nota_por_defecto(demo):
+    # Scenario: Una corrección con nota en blanco lleva la nota por defecto (revisión de
+    # fc747a9, menor 4)
+    # Regresión: nace en verde. Una nota solo con espacios no se guarda como NULL en la
+    # corrección: lleva la nota por defecto, como el Movimiento 23 del mock
+    original = services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad=Decimal("5"),
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    correccion = services.corregir(usuario=demo.operador, movimiento=original, nota="   ")
+    assert Movimiento.objects.get(pk=correccion.pk).nota == f"Corrige el movimiento {original.pk}"
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
+
+
 def test_el_movimiento_y_el_saldo_llevan_la_hora_de_la_operacion(demo):
-    # Scenario: El movimiento y el saldo llevan la hora de la operación (revisión de TK-02, m4)
-    # Puede nacer en verde: fija que fecha_hora y actualizado_en salen de la hora de la
-    # sentencia (Now() es STATEMENT_TIMESTAMP(); design, decisión 9). Si el servicio usara el
-    # now() del inicio de la transacción, actualizado_en no cambiaría respecto al del mock
-    # cuando este también lo toma de now().
+    # Scenario: El movimiento y el saldo llevan la hora de la operación (revisión de TK-02, m4;
+    # revisión de fc747a9, menor 5)
+    # Regresión: nace en verde. Fija que fecha_hora y actualizado_en salen de la hora de la
+    # sentencia (Now() es STATEMENT_TIMESTAMP(); design de tk-02-ajustes-revision, decisión 9).
+    # inicio es el now() de la transacción del test, que empezó antes de cargar el mock: una
+    # sentencia posterior tiene una hora estrictamente mayor (design, decisión 6). Si el
+    # servicio usara now(), fecha_hora y actualizado_en serían iguales a inicio y el ">"
+    # fallaría. El "!=" contra el valor anterior no basta: cargar_mock.sql pone en
+    # actualizado_en el max(fecha_hora) de los Movimientos de cada saldo (de 2026-09 y
+    # 2026-10), no now(), así que cualquier hora nueva lo cumple.
     paracetamol = demo.med["Paracetamol"]
     inicio = ejecutar_sql("SELECT now()")[0][0]  # inicio de la transacción del test
 
@@ -700,12 +828,12 @@ def test_el_movimiento_y_el_saldo_llevan_la_hora_de_la_operacion(demo):
         medicamento=paracetamol,
         cantidad=10,
     )
-    assert Movimiento.objects.get(pk=mov.pk).fecha_hora >= inicio
+    assert Movimiento.objects.get(pk=mov.pk).fecha_hora > inicio
     despues = actualizados()
     assert set(despues) == set(antes)
     for entidad_id, actualizado_en in despues.items():
         assert actualizado_en != antes[entidad_id], entidad_id
-        assert actualizado_en >= inicio, entidad_id
+        assert actualizado_en > inicio, entidad_id
     assert saldo(demo.hogar, paracetamol) == Decimal("70")
     assert saldo(demo.carmen, paracetamol) == Decimal("24")
 
@@ -1015,44 +1143,179 @@ def test_las_correcciones_quedan_exentas_de_destino_y_medicamento_activos(demo):
 
 
 # ---------------------------------------------------------------------------------------------
+# SQL del bloqueo (revisión de fc747a9, menor 2; design, decisión 2)
+#
+# CaptureQueriesContext guarda cada sentencia ya compuesta, con sus valores. Cierra el límite
+# aceptado de la decisión 8 de tk-02-ajustes-revision: las transferencias cruzadas de
+# test_concurrencia.py no distinguen si falta el orden por entidad_id.
+# ---------------------------------------------------------------------------------------------
+
+
+def _grupos(texto: str) -> list[list[str]]:
+    """Los grupos entre paréntesis o corchetes de primer nivel, cada uno partido por sus comas.
+
+    Respeta las cadenas entre comillas simples y los paréntesis anidados (por ejemplo, el
+    numeric(10, 2) de un cast). "(1, 13, DEFAULT), (103, 13, DEFAULT)" da
+    [["1", "13", "DEFAULT"], ["103", "13", "DEFAULT"]].
+    """
+    grupos, elementos, actual = [], [], ""
+    profundidad, en_cadena = 0, False
+    for caracter in texto:
+        if en_cadena:
+            actual += caracter
+            en_cadena = caracter != "'"
+            continue
+        if caracter == "'":
+            en_cadena = True
+        elif caracter in "([":
+            profundidad += 1
+            if profundidad == 1:
+                continue
+        elif caracter in ")]":
+            profundidad -= 1
+            if profundidad == 0:
+                elementos.append(actual.strip())
+                grupos.append(elementos)
+                elementos, actual = [], ""
+                continue
+        elif caracter == "," and profundidad == 1:
+            elementos.append(actual.strip())
+            actual = ""
+            continue
+        if profundidad >= 1:
+            actual += caracter
+    return grupos
+
+
+def _entero(literal: str) -> int:
+    """Un entero escrito como 1, '1' o '1'::int8."""
+    encontrado = re.fullmatch(r"'?(-?\d+)'?(::\w+)?", literal.strip())
+    assert encontrado, f"No es un entero: {literal!r}"
+    return int(encontrado.group(1))
+
+
+def entidades_del_insert(sql: str) -> list[int]:
+    """Los entidad_id de un INSERT INTO existencia ... ON CONFLICT, en el orden en que entran.
+
+    Lee la lista de columnas y, según la forma de la sentencia, los valores:
+    - VALUES (...), (...): una fila por grupo;
+    - SELECT * FROM UNNEST(arreglo, ...): un arreglo por columna, la forma que Django 5.2 usa
+      en PostgreSQL para bulk_create cuando todos los valores son literales.
+    """
+    encabezado = re.search(r'INSERT INTO "?existencia"?\s*\(([^)]*)\)', sql, re.IGNORECASE)
+    assert encabezado, f"No es un INSERT en existencia: {sql}"
+    columnas = [columna.strip().strip('"') for columna in encabezado.group(1).split(",")]
+    assert "entidad_id" in columnas, columnas
+    posicion = columnas.index("entidad_id")
+    cuerpo = sql[encabezado.end() : sql.upper().index("ON CONFLICT")].strip()
+    if cuerpo.upper().startswith("VALUES"):
+        filas = _grupos(cuerpo)
+        assert filas and all(len(fila) == len(columnas) for fila in filas), (columnas, filas)
+        return [_entero(fila[posicion]) for fila in filas]
+    unnest = re.search(r"UNNEST\s*\(", cuerpo, re.IGNORECASE)
+    assert unnest, f"Forma de INSERT no reconocida: {sql}"
+    argumentos = _grupos(cuerpo[unnest.end() - 1 :])[0]
+    assert len(argumentos) == len(columnas), (columnas, argumentos)
+    arreglo = re.search(r"\{([^}]*)\}|ARRAY\[([^\]]*)\]", argumentos[posicion], re.IGNORECASE)
+    assert arreglo, f"No es un arreglo: {argumentos[posicion]!r}"
+    valores = arreglo.group(1) if arreglo.group(1) is not None else arreglo.group(2)
+    return [_entero(valor) for valor in valores.split(",")]
+
+
+def test_el_bloqueo_lleva_for_update_y_orden_de_entidad(demo):
+    # Scenario: El bloqueo y la inserción van en orden de entidad_id (revisión de fc747a9,
+    # menor 2): la sentencia que bloquea
+    # Regresión: nace en verde. Se valida quitando order_by("entidad_id") de _bloquear_saldos
+    paracetamol = demo.med["Paracetamol"]
+    # De Carmen (103) al Hogar (1): el orden de los argumentos es el inverso del de entidad_id
+    with CaptureQueriesContext(connection) as capturadas:
+        services.transferir(
+            usuario=demo.operador,
+            origen=demo.carmen,
+            destino=demo.hogar,
+            medicamento=paracetamol,
+            cantidad=Decimal("1"),
+        )
+    sentencias = [consulta["sql"] or "" for consulta in capturadas.captured_queries]
+    con_for_update = [sql for sql in sentencias if "FOR UPDATE" in sql]
+    bloqueos = [sql for sql in con_for_update if 'FROM "existencia"' in sql]
+    assert bloqueos, sentencias
+    for sql in bloqueos:
+        assert sql.lstrip().upper().startswith("SELECT"), sql
+        assert 'ORDER BY "existencia"."entidad_id"' in sql, sql
+    # Nunca FOR UPDATE sobre movimiento: app_user no tiene UPDATE ahí (ADR-0014)
+    assert not [sql for sql in con_for_update if 'FROM "movimiento"' in sql]
+    # Control: la transferencia se aplicó
+    assert saldo(demo.carmen, paracetamol) == Decimal("13")
+    assert saldo(demo.hogar, paracetamol) == Decimal("81")
+
+
+def test_las_filas_nuevas_se_insertan_en_orden_de_entidad(demo):
+    # Scenario: El bloqueo y la inserción van en orden de entidad_id (revisión de fc747a9,
+    # menor 2): el INSERT ... ON CONFLICT DO NOTHING
+    # Regresión: nace en verde. Se valida quitando el orden de las filas nuevas
+    ventolin = demo.med["Ventolin"]
+    # Control: Ventolin no tiene filas de saldo, así que las 2 son nuevas; y el Hogar va antes
+    # que Carmen por entidad_id
+    assert not Existencia.objects.filter(medicamento=ventolin).exists()
+    assert (demo.hogar.pk, demo.carmen.pk) == (1, 103)
+    # Dentro de la transacción del test; las entidades, en orden inverso
+    with CaptureQueriesContext(connection) as capturadas:
+        services._bloquear_saldos(ventolin, demo.carmen, demo.hogar)
+    sentencias = [consulta["sql"] or "" for consulta in capturadas.captured_queries]
+    inserciones = [
+        sql
+        for sql in sentencias
+        if sql.lstrip().upper().startswith("INSERT") and "ON CONFLICT" in sql.upper()
+    ]
+    assert inserciones, sentencias
+    # Si las filas fueran en varias sentencias, cuenta también el orden entre ellas
+    entidades = [entidad for sql in inserciones for entidad in entidades_del_insert(sql)]
+    assert entidades == [demo.hogar.pk, demo.carmen.pk], inserciones
+    # Las filas quedan con saldo 0 y sin Movimientos, así que la conciliación sigue vacía
+    assert list(
+        Existencia.objects.filter(medicamento=ventolin)
+        .order_by("entidad_id")
+        .values_list("entidad_id", "saldo")
+    ) == [(demo.hogar.pk, Decimal("0")), (demo.carmen.pk, Decimal("0"))]
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+# ---------------------------------------------------------------------------------------------
 # Registro de eventos
 # ---------------------------------------------------------------------------------------------
 
 
-class _Registros(logging.Handler):
-    """Guarda los registros del logger del servicio, aunque no se propaguen a la raíz."""
+LOGGER_DEL_SERVICIO = "apps.inventario.services"
 
-    def __init__(self):
-        super().__init__(level=logging.INFO)
-        self.registros: list[logging.LogRecord] = []
 
-    def emit(self, record):
-        self.registros.append(record)
+def eventos_registrados(caplog) -> list[logging.LogRecord]:
+    """Los "movimiento_registrado" del logger del servicio que capturó caplog."""
+    return [
+        registro
+        for registro in caplog.records
+        if registro.name == LOGGER_DEL_SERVICIO and registro.getMessage() == "movimiento_registrado"
+    ]
 
 
 def test_el_evento_lleva_solo_identificadores(demo, caplog, django_capture_on_commit_callbacks):
-    # Scenario: El evento lleva solo identificadores (TK-02, descripción técnica 6)
-    # Regresión: nace en verde. El evento sale con transaction.on_commit (design, decisión 4) y
-    # la transacción del test nunca se confirma: django_capture_on_commit_callbacks ejecuta los
-    # callbacks al salir del bloque, como lo haría el commit.
-    caplog.set_level(logging.INFO, logger="apps.inventario.services")
-    logger = logging.getLogger("apps.inventario.services")
-    manejador = _Registros()
-    logger.addHandler(manejador)
-    try:
-        with django_capture_on_commit_callbacks(execute=True):
-            mov = services.registrar_entrada(
-                usuario=demo.operador,
-                destino=demo.carmen,
-                medicamento=demo.med["Eutirox"],
-                cantidad="30",
-                origen_entrada="FAMILIAR",
-                entregado_por="Rosa Torres",
-            )
-    finally:
-        logger.removeHandler(manejador)
-    eventos = [r for r in manejador.registros if r.getMessage() == "movimiento_registrado"]
-    assert len(eventos) == 1, [r.getMessage() for r in manejador.registros]
+    # Scenario: El evento lleva solo identificadores (TK-02, descripción técnica 6) y Los
+    # loggers de apps propagan a la raíz (revisión de fc747a9, riesgo de propagate)
+    # El evento sale con transaction.on_commit y la transacción del test nunca se confirma:
+    # django_capture_on_commit_callbacks ejecuta los callbacks al salir del bloque, como lo
+    # haría el commit. Sin caplog.set_level ni manejadores propios: caplog cuelga de la raíz,
+    # así que solo ve el evento si el logger "apps" (en INFO) propaga (design, decisión 4).
+    with django_capture_on_commit_callbacks(execute=True):
+        mov = services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.carmen,
+            medicamento=demo.med["Eutirox"],
+            cantidad="30",
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+    eventos = eventos_registrados(caplog)
+    assert len(eventos) == 1, [(r.name, r.getMessage()) for r in caplog.records]
     (evento,) = eventos
     assert evento.levelno == logging.INFO
     assert evento.movimiento_id == mov.pk
@@ -1070,36 +1333,31 @@ class _Revertir(Exception):
 
 def test_un_movimiento_revertido_no_deja_evento(demo, caplog, django_capture_on_commit_callbacks):
     # Scenario: Un Movimiento revertido no deja evento (revisión de TK-02, m2)
-    caplog.set_level(logging.INFO, logger="apps.inventario.services")
-    logger = logging.getLogger("apps.inventario.services")
-    manejador = _Registros()
-    logger.addHandler(manejador)
+    # Con caplog, sin caplog.set_level ni manejadores propios (revisión de fc747a9, riesgo de
+    # propagate)
     eutirox = demo.med["Eutirox"]
-    try:
-        with django_capture_on_commit_callbacks(execute=True):
-            with pytest.raises(_Revertir), transaction.atomic():
-                revertido = services.registrar_entrada(
-                    usuario=demo.operador,
-                    destino=demo.carmen,
-                    medicamento=eutirox,
-                    cantidad="30",
-                    origen_entrada="FAMILIAR",
-                    entregado_por="Rosa Torres",
-                )
-                raise _Revertir
-            # Control: una entrada que sí se confirma deja su evento, así que el manejador y
-            # el nivel INFO funcionan
-            confirmado = services.registrar_entrada(
+    with django_capture_on_commit_callbacks(execute=True):
+        with pytest.raises(_Revertir), transaction.atomic():
+            revertido = services.registrar_entrada(
                 usuario=demo.operador,
                 destino=demo.carmen,
                 medicamento=eutirox,
-                cantidad="2",
+                cantidad="30",
                 origen_entrada="FAMILIAR",
                 entregado_por="Rosa Torres",
             )
-    finally:
-        logger.removeHandler(manejador)
-    eventos = [r for r in manejador.registros if r.getMessage() == "movimiento_registrado"]
+            raise _Revertir
+        # Control: una entrada que sí se confirma deja su evento, así que la propagación y el
+        # nivel INFO funcionan
+        confirmado = services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.carmen,
+            medicamento=eutirox,
+            cantidad="2",
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+    eventos = eventos_registrados(caplog)
     # Solo el confirmado: el revertido no deja ningún "movimiento_registrado"
     assert [r.movimiento_id for r in eventos] == [confirmado.pk]
     # Control: el revertido sí llegó a registrarse antes de que su savepoint se revirtiera

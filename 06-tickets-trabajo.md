@@ -1597,6 +1597,39 @@ Lo que dice el cambio archivado de TK-02 sobre marcar las casillas del readme qu
 
 ---
 
+## Prompt 57 — Usuario
+
+(Tras la revisión de `fc747a9`: 0 bloqueantes y 0 mayores; 6 menores y 6 *nits*.) Resumen de hallazgos. Si se van a pendientes, ¿a qué ticket se anotan? ¿Es mejor arreglarlos ahora (1, 2, 4, 5, 6 y el riesgo de `propagate`) o tiene más sentido la segunda propuesta? Sí. (Tras el plan:) Aprobado.
+
+---
+
+## Respuesta 57 — Claude
+
+Se atendieron ahora, en el cambio de OpenSpec `tk-02-ajustes-revision-2`, como la última ronda: si su revisión acotada no encuentra bloqueantes ni mayores, TK-02 se cierra y lo demás va a `pendientes.md`.
+
+**Menores atendidos:**
+- **Menores 1 y 2:** pruebas deterministas del bloqueo. Otra conexión bloquea la fila y `pg_stat_activity` muestra que cada operación espera en el `SELECT ... FOR UPDATE`. El SQL capturado exige `ORDER BY` por `entidad_id`, y el `INSERT` crea las filas en ese orden.
+- **Menor 3 y riesgo de `propagate`:** `FormatoConDatos` muestra los identificadores del evento, el manejador va en la raíz y `apps` propaga.
+- **Menor 4:** pruebas de la relectura en `transferir` y de las notas en `transferir` y en `corregir`.
+- **Menor 5:** `fecha_hora` y `actualizado_en` estrictamente posteriores al inicio de la transacción.
+- **Menor 6:** la ficha de TK-02 y la tabla de archivos del readme, con su anexo.
+
+**Lo que se aprendió:**
+- La mayoría de los tests nuevos nacieron en verde, porque el código ya era correcto. Cada uno se validó rompiendo a propósito lo que protege: sin `select_for_update()`, sin el orden, sin las relecturas y sin el recorte de las notas. Todos fallaron como debían.
+- El riesgo de `propagate` no se daba en este entorno: pytest también cuelga sus manejadores de captura de los loggers que no propagan. El rojo de la propagación lo dio `test_registro.py`.
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 430 pasan y 1 se omite, con 98,90 % de cobertura |
+| Cobertura de `services.py` | 99 % |
+| Corridas seguidas de `test_concurrencia.py` | 20 de 20 |
+
+**Pasan a TK-04 en `pendientes.md`:** los residuos de `_validar_cantidad` y `\x00`. Sale de HB-10 el pendiente del formateador.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -1695,7 +1728,7 @@ flowchart LR
 |---|---|---|---|---|
 | `app/conftest.py`, `app/pruebas.py` | Agrega los *fixtures* y `saldo` | Solo los usa | Solo los usa | Los crea HB-03 (`conftest.py` vacío y `ejecutar_sql`). Después, solo TK-01 los modifica. Un *fixture* nuevo se pide en el PR de TK-01 o en uno propio |
 | `apps/inventario/migrations/` | `0001` a `0004` | — | — | TK-02 y TK-03 no crean migraciones. Si alguno la necesita, se renumera después del *rebase* |
-| `config/settings/base.py` | — | — | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). Cambios en bloques distintos |
+| `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). Cambios en bloques distintos |
 | `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `jsonschema`. Una dependencia por línea, en orden alfabético |
 | `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea. HB-10 solo cambia comentarios de `.env.example` |
 
@@ -1950,7 +1983,7 @@ No agrega dependencias nuevas.
    |---|---|---|
    | `ErrorInventario` | — | Base de todas |
    | `DatoInvalido` | `VALIDACION` | Falta un dato obligatorio (origen de la entrada, quién entregó, motivo de la baja) o tiene un valor no permitido (motivo inactivo). `campo` dice cuál |
-   | `CantidadInvalida` | `VALIDACION` | Subclase de `DatoInvalido`: cantidad ≤ 0, con más de 2 decimales o fuera de rango |
+   | `CantidadInvalida` | `VALIDACION` | Subclase de `DatoInvalido`: cantidad no numérica (o `float`), ≤ 0, con más de 2 decimales, fuera de rango o que deja el saldo por encima de 99999999.99; un mensaje por causa |
    | `ExistenciaInsuficiente` | `EXISTENCIA_INSUFICIENTE` | El origen no tiene saldo suficiente. Incluye el disponible |
    | `MismaEntidad` | `MISMA_ENTIDAD` | Transferencia con origen = destino |
    | `EntidadInactiva` | `ENTIDAD_INACTIVA` | Destino egresado o fallecido (salvo correcciones) |
@@ -1988,7 +2021,7 @@ No agrega dependencias nuevas.
    Después se valida el saldo con la fila ya bloqueada (`ExistenciaInsuficiente` si no alcanza), se actualizan `saldo` y `actualizado_en` con `save(update_fields=[...])` y se inserta el movimiento, todo en la misma transacción.
 
 4. **Reglas por operación:**
-   - **Validaciones previas** (antes de tocar la base, para dar mensajes claros): cantidad `Decimal` > 0 con máximo 2 decimales, entidades y medicamento activos, motivo distinto de `CORRECCION`, origen ≠ destino.
+   - **Validaciones previas** (antes de escribir, para dar mensajes claros): cantidad `Decimal` > 0 con máximo 2 decimales, quién entregó de 1 a 150 caracteres, entidades y medicamento activos, motivo distinto de `CORRECCION`, origen ≠ destino. El destino, el medicamento y el motivo se vuelven a leer de la base dentro de la transacción, para que una pantalla abierta antes de un egreso reciba el mensaje y no el error del *trigger*.
    - **Corrección:**
 
      | Movimiento original | Corrección generada |
@@ -1998,12 +2031,12 @@ No agrega dependencias nuevas.
      | `TRANSFERENCIA` X → Y | `TRANSFERENCIA` Y → X |
 
      La corrección lleva `corrige_a` al original y la misma cantidad y medicamento. Si el saldo ya no alcanza (por ejemplo, la entrada errónea ya se consumió), se lanza `ExistenciaInsuficiente`. Las correcciones quedan exentas de la regla de entidad o medicamento activo.
-   - **Carrera en la corrección:** si dos usuarios corrigen el mismo movimiento a la vez, el `IntegrityError` de `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido`. No se usa `select_for_update` sobre `movimiento`: PostgreSQL exige permiso de `UPDATE` para `FOR UPDATE`, y `app_user` no lo tiene.
+   - **Carrera en la corrección:** si dos usuarios corrigen el mismo movimiento a la vez, los 2 bloquean las mismas filas de saldo; el segundo, al obtener el bloqueo, vuelve a comprobar si ya hay corrección y recibe `MovimientoYaCorregido`, aunque el saldo ya no alcance. `uq_movimiento_corrige` queda como última barrera, y su `IntegrityError` también se traduce a `MovimientoYaCorregido`. No se usa `select_for_update` sobre `movimiento`: PostgreSQL exige permiso de `UPDATE` para `FOR UPDATE`, y `app_user` no lo tiene.
    - **Los tests corren como `app_user`** (`SET LOCAL ROLE app_user`), igual que en producción, para detectar cualquier operación que necesite un permiso que la aplicación no tiene.
 
 5. **Autorización.** El servicio no decide permisos: las vistas usan `PermissionRequiredMixin` con `inventario.add_movimiento` (sección 2.5). El servicio recibe `usuario` solo para registrar quién hizo el movimiento.
 
-6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})`, sin nombres de residentes (LFPDPPP).
+6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})` con `transaction.on_commit` (un movimiento revertido no deja evento), sin nombres de residentes (LFPDPPP). `LOGGING` escribe los `INFO` de `apps` en la salida estándar con esos identificadores (`config/registro.py`).
 
 **Fuera de alcance:** formularios, vistas y plantillas de HU-01 (TK-04), la API V2 y la idempotencia por `Idempotency-Key`. En el MVP el doble envío se resuelve en la pantalla (sección 4.1).
 

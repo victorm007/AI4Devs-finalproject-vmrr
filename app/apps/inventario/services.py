@@ -334,10 +334,11 @@ def corregir(*, usuario: Usuario, movimiento: Movimiento, nota: str = "") -> Mov
     corrección (_tiene_correccion): antes de bloquear los saldos y otra vez con los saldos
     ya bloqueados, antes de cambiarlos. Así, si 2 usuarios corrigen a la vez, el segundo,
     que esperó el bloqueo, recibe MovimientoYaCorregido aunque el saldo ya no alcance
-    (revisión de TK-02, M2). Si las 2 comprobaciones llegan antes del commit del otro,
-    uq_movimiento_corrige deja pasar solo a uno (ADR-0012), y el otro recibe también
-    MovimientoYaCorregido y su cambio de saldo se revierte. La nota se recorta; sin nota (o
-    solo con espacios), se guarda "Corrige el movimiento N".
+    (revisión de TK-02, M2): las 2 correcciones bloquean las mismas filas de saldo, así que la
+    segunda comprobación siempre ve la del otro. uq_movimiento_corrige queda como última
+    barrera (ADR-0012) para una corrección escrita fuera de este servicio: su IntegrityError
+    se traduce también a MovimientoYaCorregido y el cambio de saldo se revierte. La nota se
+    recorta; sin nota (o solo con espacios), se guarda "Corrige el movimiento N".
 
     Lanza: MovimientoEsCorreccion; MovimientoYaCorregido; ExistenciaInsuficiente (por
     ejemplo, la entrada errónea ya se consumió); CantidadInvalida (si devolver una baja deja
@@ -364,7 +365,11 @@ def corregir(*, usuario: Usuario, movimiento: Movimiento, nota: str = "") -> Mov
     if movimiento.tipo == Tipo.ENTRADA:
         entidad = movimiento.entidad_destino
         cambios = [(entidad, -cantidad)]
-        datos |= {"tipo": Tipo.BAJA, "entidad_origen": entidad}
+        datos |= {
+            "tipo": Tipo.BAJA,
+            "entidad_origen": entidad,
+            "motivo_baja": MotivoBaja.objects.get(clave=CLAVE_CORRECCION),
+        }
     elif movimiento.tipo == Tipo.BAJA:
         entidad = movimiento.entidad_origen
         cambios = [(entidad, cantidad)]
@@ -385,17 +390,14 @@ def corregir(*, usuario: Usuario, movimiento: Movimiento, nota: str = "") -> Mov
         raise MovimientoYaCorregido()
     for entidad, delta in cambios:
         _aplicar(saldos[entidad.pk], delta)
-    # El motivo se lee después de bloquear, como antes de esta revisión: leerlo antes alarga
-    # el camino hasta el bloqueo y vuelve casi invisible, en test_concurrencia.py, la pérdida
-    # de una actualización si faltara select_for_update
-    if datos["tipo"] == Tipo.BAJA:
-        datos["motivo_baja"] = MotivoBaja.objects.get(clave=CLAVE_CORRECCION)
 
     try:
         with transaction.atomic():  # savepoint: aísla el posible IntegrityError
             return _crear_movimiento(**datos)
     except IntegrityError as exc:
-        # Otro usuario corrigió el mismo Movimiento entre la segunda comprobación y el INSERT
+        # Última barrera (ADR-0012): una corrección escrita fuera de este servicio entre la
+        # segunda comprobación y el INSERT. 2 correcciones simultáneas por el servicio no
+        # llegan aquí: bloquean las mismas filas, y la segunda comprobación ve la corrección
         if _restriccion_violada(exc) == RESTRICCION_UNA_CORRECCION:
             raise MovimientoYaCorregido() from exc
         raise
