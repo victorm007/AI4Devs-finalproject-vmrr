@@ -367,6 +367,54 @@ Apliqué el campo `incluye_correcciones`:
 
 ---
 
+## Prompt 13 — Usuario
+
+hubo hallazgos?
+
+---
+
+## Respuesta 13 — Claude
+
+Sí, pero ninguno bloqueante ni mayor. La revisión adversarial del commit de `incluye_correcciones` dejó 6 menores y 3 *nits*, y quedaron como comentario en el PR #3.
+
+1. La nota podía ser falsa. Si un movimiento de septiembre se corregía en octubre, el reporte de septiembre decía "Incluye correcciones" aunque solo mostraba el error. Además, el mismo mes daba `false` o `true` según el día en que se generaba.
+2. Ni los escenarios de HU-04 ni la Definición de terminado pedían los casos difíciles: la baja corregida, la transferencia corregida y la corrección en otro mes.
+3. El escenario nuevo dependía de la fecha real.
+4. "Qué muestra cada renglón" no mencionaba el campo.
+5. El contrato no traía ningún ejemplo con `true`.
+6. El `EXPLAIN` no cubría la búsqueda por `uq_movimiento_corrige`.
+
+El 1 cambiaba la definición del campo, y por eso pregunté cómo resolverlo.
+
+---
+
+## Prompt 14 — Usuario
+
+Si, atiendelos. Para el 1. "Separa correcion dentro del mes" "corregido despues"
+
+---
+
+## Respuesta 14 — Claude
+
+Separé el campo en 2 y atendí los demás hallazgos.
+
+- **Contrato (`docs/api/openapi.yaml`):**
+  - `incluye_correcciones` queda solo para las correcciones dentro del mes: algún movimiento del renglón en el mes es una corrección, sea de uno del mismo mes o de uno anterior.
+  - El campo nuevo y obligatorio `correcciones_posteriores` indica que algún movimiento del renglón en el mes se corrigió después del fin del mes. Las cifras todavía lo incluyen sin corregir. Depende de `generado_en`, y en un mes en curso siempre es `false`.
+  - Hay un ejemplo nuevo, `mariaOctubre`, con `incluye_correcciones: true`.
+  - La descripción del campo explica por qué existe.
+- **HU-04:**
+  - Las 2 leyendas se llaman "Incluye correcciones" y "Corregido en un mes posterior". Digo "leyenda" y no "nota" para no confundirla con `Movimiento.nota`.
+  - "Qué muestra cada renglón" las menciona.
+  - El escenario de la baja corregida fija la fecha (15 de noviembre de 2026) y los saldos: 33 + 5 − 5 = 33.
+  - El escenario nuevo, "Un movimiento corregido en un mes posterior", corrige en noviembre la entrada de 30 Eutirox de Carmen del 3 de octubre (movimiento 27). Octubre sigue mostrando 3 + 30 = 33 con "Corregido en un mes posterior", y noviembre muestra 33 − 30 = 3 con "Incluye correcciones".
+  - La Definición de terminado pide tests del selector con las 3 formas de corregir y una corrección en el mes siguiente, y un `EXPLAIN` con `brin_movimiento_fecha` y `uq_movimiento_corrige`, también en los requisitos no funcionales.
+- **Sección 6:** TK-08, TK-09 y el punto de integración 13 nombran los 2 campos y las 2 leyendas.
+- **Anexos:** los de `04`, `05` y `06` quedan iguales al readme, y el caso 13 con curl trae los 2 campos.
+- **Redocly:** 0 errores y las 2 advertencias intencionales.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 5)
 
 ## 5. Historias de Usuario
@@ -838,13 +886,14 @@ Escenario: Usuario de solo lectura
 **Reglas de negocio**
 - **El período es un mes calendario** (año y mes) en la hora del hogar (`America/Mexico_City`): un movimiento de las 23:30 del 30 de septiembre cuenta en septiembre. Por omisión, la pantalla abre el mes anterior, que es el del corte.
 - **Mes en curso y mes futuro.** Un mes en curso se muestra con la marca "Saldo a la fecha" y la fecha y hora de generación, y su saldo final coincide con la existencia actual de HU-02. Un mes que aún no comienza se rechaza con el mensaje "El mes aún no comienza" (`VALOR_FUERA_DE_RANGO`, sección 4.4).
-- **Qué muestra cada renglón.** Por cada entidad y medicamento: saldo inicial, entradas, transferencias recibidas, transferencias enviadas, bajas (total y por motivo) y saldo final. Siempre se cumple: saldo inicial + entradas + recibidas − enviadas − bajas = saldo final.
+- **Qué muestra cada renglón.** Por cada entidad y medicamento: saldo inicial, entradas, transferencias recibidas, transferencias enviadas, bajas (total y por motivo), saldo final y las leyendas de correcciones (regla siguiente). Siempre se cumple: saldo inicial + entradas + recibidas − enviadas − bajas = saldo final.
 - **Qué entidades y en qué orden.** Sin entidad elegida, el reporte incluye todas las que tuvieron saldo o movimientos en el mes: el Hogar primero y después los residentes, en el orden de HU-02. Dentro de cada una, los medicamentos van por nombre comercial. Un medicamento con saldo 0 y sin movimientos en el mes no aparece.
 - **Residentes egresados o fallecidos.** Aparecen si tuvieron saldo o movimientos, con su estado junto al nombre.
-- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas:
-  - Cada renglón con correcciones lleva la nota "Incluye correcciones" (`incluye_correcciones` de la sección 4.5). Un renglón tiene correcciones si algún movimiento suyo del mes es una corrección o ya fue corregido, aunque la corrección caiga en otro mes: un reporte de septiembre generado de nuevo avisa que un movimiento de septiembre se corrigió en octubre.
+- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas, cada renglón puede llevar 2 leyendas, que salen de los campos de la sección 4.5:
+  - **"Incluye correcciones"** (`incluye_correcciones`): algún movimiento del renglón en el mes es una corrección, corrija a uno del mismo mes o de uno anterior. Las cifras del renglón ya incluyen la corrección.
+  - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes se corrigió después del fin del mes. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece.
   - Cuentan las 3 formas de corregir: la baja `CORRECCION` de una entrada, la entrada que corrige una baja (por ejemplo, un consumo mal capturado) y la transferencia inversa, que marca los renglones de las 2 entidades.
-  - Si algún renglón lleva la nota, el encabezado del reporte también la muestra.
+  - Si algún renglón lleva una leyenda, el encabezado del reporte también la muestra.
 - **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
@@ -867,13 +916,22 @@ Escenario: La corrección se ve en el reporte
   Cuando abro el reporte de octubre de 2026 de María
   Entonces Metformina muestra saldo inicial 2, entradas 660, bajas 600 por CORRECCION y saldo final 62
   Y el renglón de Metformina y el encabezado indican "Incluye correcciones"
-  Y el renglón de Atorvastatina no lo indica
+  Y el renglón de Atorvastatina no lleva ninguna leyenda de correcciones
 
 Escenario: Una baja corregida también se marca
-  Dado que hoy registro una baja de 5 Eutirox de Carmen Torres Vega por CONSUMO y la corrijo
-  Cuando abro el reporte del mes en curso de Carmen
-  Entonces Eutirox suma la entrada de 5 de la corrección en entradas y la baja de 5 en CONSUMO
+  Dado que hoy es 15 de noviembre de 2026
+  Y registro una baja de 5 Eutirox de Carmen Torres Vega por CONSUMO y la corrijo
+  Cuando abro el reporte de noviembre de 2026 de Carmen
+  Entonces Eutirox muestra saldo inicial 33, entradas 5, bajas 5 por CONSUMO y saldo final 33
   Y el renglón de Eutirox indica "Incluye correcciones"
+
+Escenario: Un movimiento corregido en un mes posterior
+  Dado que hoy es 15 de noviembre de 2026
+  Y corrijo la entrada de 30 Eutirox de Carmen del 3 de octubre
+  Cuando abro el reporte de octubre de 2026 de Carmen
+  Entonces Eutirox muestra saldo inicial 3, entradas 30 y saldo final 33, como antes de la corrección
+  Y el renglón de Eutirox y el encabezado indican "Corregido en un mes posterior", y no "Incluye correcciones"
+  Y en el reporte de noviembre de 2026, Eutirox muestra 33 − 30 por CORRECCION = 3 e indica "Incluye correcciones"
 
 Escenario: Todas las entidades, con las pérdidas del mes
   Cuando abro el reporte de septiembre de 2026 sin elegir entidad
@@ -919,13 +977,14 @@ Escenario: La API devuelve lo mismo que la pantalla
   Y con entidad_id=999 recibo 404, y sin sesión, 401
 ```
 
-**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha`. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
+**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y `uq_movimiento_corrige` para buscar las correcciones de sus movimientos. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
 
 **Definición de terminado:**
 - Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso igual a `existencia.saldo`.
+- Tests del selector con correcciones registradas con los servicios (`registrar_entrada`, `transferir`, `dar_de_baja` y `corregir`) y la fecha fijada: una entrada, una baja y una transferencia corregidas en el mismo mes (`incluye_correcciones` en los renglones afectados; en la transferencia, en los de las 2 entidades), y una corrección en el mes siguiente (`correcciones_posteriores` en el mes del original, e `incluye_correcciones` en el de la corrección).
 - Test de la frontera del mes en `America/Mexico_City`.
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
-- Un test `lento` con `EXPLAIN` que comprueba que se usa `brin_movimiento_fecha`.
+- Un test `lento` con `EXPLAIN` que comprueba que se usan `brin_movimiento_fecha` y `uq_movimiento_corrige`.
 - Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
 - Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
 - Revisión en la pantalla del celular y de una hoja impresa.

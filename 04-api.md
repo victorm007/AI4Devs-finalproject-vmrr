@@ -421,7 +421,7 @@ Tempra aparece aunque su nombre no coincida, porque su principio activo es parac
       - { name: entidad_id, in: query, description: Si se omite incluye todas las entidades, schema: { type: integer, format: int64, minimum: 1 } }
     responses:
       '200':
-        description: Por entidad y medicamento, saldo_inicial, entradas, transferencias, bajas (total y por motivo), saldo_final e incluye_correcciones.
+        description: Por entidad y medicamento, saldo_inicial, entradas, transferencias, bajas (total y por motivo), saldo_final, incluye_correcciones y correcciones_posteriores.
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ReporteMensual' }
@@ -445,10 +445,12 @@ Cookie: sessionid=<sesión>
       "medicamentos": [
         { "medicamento": { "id": 9, "nombre_comercial": "Atorvastatina", "presentacion": "tableta", "concentracion": "20 mg" },
           "saldo_inicial": 1, "entradas": 0, "transferencias_recibidas": 0, "transferencias_enviadas": 0,
-          "bajas": 0, "bajas_por_motivo": {}, "saldo_final": 1, "incluye_correcciones": false },
+          "bajas": 0, "bajas_por_motivo": {}, "saldo_final": 1,
+          "incluye_correcciones": false, "correcciones_posteriores": false },
         { "medicamento": { "id": 1, "nombre_comercial": "Metformina", "presentacion": "tableta", "concentracion": "850 mg" },
           "saldo_inicial": 2, "entradas": 660, "transferencias_recibidas": 0, "transferencias_enviadas": 0,
-          "bajas": 600, "bajas_por_motivo": { "CORRECCION": 600 }, "saldo_final": 62, "incluye_correcciones": true }
+          "bajas": 600, "bajas_por_motivo": { "CORRECCION": 600 }, "saldo_final": 62,
+          "incluye_correcciones": true, "correcciones_posteriores": false }
       ] }
   ]
 }
@@ -456,7 +458,9 @@ Cookie: sessionid=<sesión>
 
 El reporte de octubre de María muestra la corrección: 660 de entradas (600 capturadas por error y 60 correctas) y 600 de baja `CORRECCION`. El saldo final cuadra: 2 + 660 − 600 = 62.
 
-`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección o ya fue corregido, aunque la corrección caiga en otro mes. Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
+`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección, corrija a uno del mismo mes o de uno anterior. Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
+
+`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes se corrigió después del fin del mes: las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`), y en un mes en curso siempre es `false`.
 
 #### 4.6. Casos de prueba de la API del MVP (sobre el dataset mock)
 
@@ -475,8 +479,8 @@ Con el mock de la sección 3.4 recién cargado. La sesión es la de `operador.de
 | 9 | `GET /medicamentos?q=ACIDO` | `200`: Aspirina Protect, por "Ácido acetilsalicílico" (sin mayúsculas ni acentos) |
 | 10 | `GET /medicamentos?tipo=ORIGINAL` | `200`, `total: 7` |
 | 11 | `GET /medicamentos?por_pagina=500` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
-| 12 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=101` | Metformina 0 + 60 − 58 = 2; Atorvastatina 0 + 30 − 29 = 1; los 2, `incluye_correcciones: false` |
-| 13 | `GET /reportes/mensual?anio=2026&mes=10&entidad_id=101` | Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }`, `incluye_correcciones: true`; Atorvastatina, `false` |
+| 12 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=101` | Metformina 0 + 60 − 58 = 2; Atorvastatina 0 + 30 − 29 = 1; los 2, `incluye_correcciones` y `correcciones_posteriores` en `false` |
+| 13 | `GET /reportes/mensual?anio=2026&mes=10&entidad_id=101` | Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }`, `incluye_correcciones: true` y `correcciones_posteriores: false`; Atorvastatina, los 2 en `false` |
 | 14 | `GET /reportes/mensual?anio=2026&mes=13` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
 | 15 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=999` | `404 NO_ENCONTRADO` |
 | 16 | `POST /existencias` | `405 METODO_NO_PERMITIDO` |
@@ -670,11 +674,11 @@ Metformina: 0 + 60 - 58 = 2
 
 ```bash
 $CURL -b "$JAR" "$API/reportes/mensual?anio=2026&mes=10&entidad_id=101" \
-  | jq -c '.entidades[].medicamentos[] | select(.medicamento.id == 1) | {saldo_inicial, entradas, bajas, bajas_por_motivo, saldo_final, incluye_correcciones}'
+  | jq -c '.entidades[].medicamentos[] | select(.medicamento.id == 1) | {saldo_inicial, entradas, bajas, bajas_por_motivo, saldo_final, incluye_correcciones, correcciones_posteriores}'
 ```
 
 ```json
-{"saldo_inicial":2,"entradas":660,"bajas":600,"bajas_por_motivo":{"CORRECCION":600},"saldo_final":62,"incluye_correcciones":true}
+{"saldo_inicial":2,"entradas":660,"bajas":600,"bajas_por_motivo":{"CORRECCION":600},"saldo_final":62,"incluye_correcciones":true,"correcciones_posteriores":false}
 ```
 
 **Caso 14. Mes inválido → `400`**
