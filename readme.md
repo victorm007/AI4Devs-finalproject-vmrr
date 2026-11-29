@@ -1964,9 +1964,9 @@ Cookie: sessionid=<sesión>
 
 El reporte de octubre de María muestra la corrección: 660 de entradas (600 capturadas por error y 60 correctas) y 600 de baja `CORRECCION`. El saldo final cuadra: 2 + 660 − 600 = 62.
 
-`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección, corrija a uno del mismo mes o de uno anterior. Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
+`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección (`corrige_a_id`). Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
 
-`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes se corrigió después del fin del mes: las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`), y en un mes en curso siempre es `false`.
+`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar (`America/Mexico_City`), no en UTC. Las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`), y en un mes en curso siempre es `false`. Un renglón puede llevar los 2 campos en `true`. El ejemplo `carmenSeptiembreCorregidoDespues` de `openapi.yaml` muestra el caso: el reporte de septiembre de Carmen, generado el 10 de noviembre después de corregir esa mañana su baja de 27 Eutirox del 30 de septiembre.
 
 #### 4.6. Casos de prueba de la API del MVP (sobre el dataset mock)
 
@@ -2478,11 +2478,10 @@ Escenario: Usuario de solo lectura
 - **Qué muestra cada renglón.** Por cada entidad y medicamento: saldo inicial, entradas, transferencias recibidas, transferencias enviadas, bajas (total y por motivo), saldo final y las leyendas de correcciones (regla siguiente). Siempre se cumple: saldo inicial + entradas + recibidas − enviadas − bajas = saldo final.
 - **Qué entidades y en qué orden.** Sin entidad elegida, el reporte incluye todas las que tuvieron saldo o movimientos en el mes: el Hogar primero y después los residentes, en el orden de HU-02. Dentro de cada una, los medicamentos van por nombre comercial. Un medicamento con saldo 0 y sin movimientos en el mes no aparece.
 - **Residentes egresados o fallecidos.** Aparecen si tuvieron saldo o movimientos, con su estado junto al nombre.
-- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas, cada renglón puede llevar 2 leyendas, que salen de los campos de la sección 4.5:
-  - **"Incluye correcciones"** (`incluye_correcciones`): algún movimiento del renglón en el mes es una corrección, corrija a uno del mismo mes o de uno anterior. Las cifras del renglón ya incluyen la corrección.
-  - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes se corrigió después del fin del mes. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece.
-  - Cuentan las 3 formas de corregir: la baja `CORRECCION` de una entrada, la entrada que corrige una baja (por ejemplo, un consumo mal capturado) y la transferencia inversa, que marca los renglones de las 2 entidades.
-  - Si algún renglón lleva una leyenda, el encabezado del reporte también la muestra.
+- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas, cada renglón puede llevar 2 leyendas, que salen de los campos de la sección 4.5. Las 2 cuentan las 3 formas de corregir: la baja `CORRECCION` de una entrada, la entrada que corrige una baja (por ejemplo, un consumo mal capturado) y la transferencia inversa, que marca los renglones de las 2 entidades.
+  - **"Incluye correcciones"** (`incluye_correcciones`): algún movimiento del renglón en el mes es una corrección. Las cifras del renglón ya incluyen la corrección.
+  - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece.
+  - Un renglón puede llevar las 2 leyendas, y el encabezado del reporte muestra por separado cada leyenda que lleve algún renglón.
 - **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
@@ -2509,14 +2508,14 @@ Escenario: La corrección se ve en el reporte
 
 Escenario: Una baja corregida también se marca
   Dado que hoy es 15 de noviembre de 2026
-  Y registro una baja de 5 Eutirox de Carmen Torres Vega por CONSUMO y la corrijo
+  Y que el 10 de noviembre se registró una baja de 5 Eutirox de Carmen Torres Vega por CONSUMO y se corrigió ese mismo día
   Cuando abro el reporte de noviembre de 2026 de Carmen
   Entonces Eutirox muestra saldo inicial 33, entradas 5, bajas 5 por CONSUMO y saldo final 33
   Y el renglón de Eutirox indica "Incluye correcciones"
 
 Escenario: Un movimiento corregido en un mes posterior
   Dado que hoy es 15 de noviembre de 2026
-  Y corrijo la entrada de 30 Eutirox de Carmen del 3 de octubre
+  Y que la entrada de 30 Eutirox de Carmen del 3 de octubre se corrigió el 10 de noviembre
   Cuando abro el reporte de octubre de 2026 de Carmen
   Entonces Eutirox muestra saldo inicial 3, entradas 30 y saldo final 33, como antes de la corrección
   Y el renglón de Eutirox y el encabezado indican "Corregido en un mes posterior", y no "Incluye correcciones"
@@ -2566,14 +2565,19 @@ Escenario: La API devuelve lo mismo que la pantalla
   Y con entidad_id=999 recibo 404, y sin sesión, 401
 ```
 
-**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y `uq_movimiento_corrige` para buscar las correcciones de sus movimientos. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
+**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
 
 **Definición de terminado:**
 - Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso igual a `existencia.saldo`.
-- Tests del selector con correcciones registradas con los servicios (`registrar_entrada`, `transferir`, `dar_de_baja` y `corregir`) y la fecha fijada: una entrada, una baja y una transferencia corregidas en el mismo mes (`incluye_correcciones` en los renglones afectados; en la transferencia, en los de las 2 entidades), y una corrección en el mes siguiente (`correcciones_posteriores` en el mes del original, e `incluye_correcciones` en el de la corrección).
+- El selector recibe la fecha de hoy como argumento opcional (`hoy`; por omisión, la fecha actual en `America/Mexico_City`), y sus tests la fijan: "Mes en curso", "Mes que aún no comienza" y los escenarios del 15 de noviembre se prueban en el selector con `hoy=`. En los tests de vista, el mes en curso es el real y el mes futuro es el del caso 17 (año 2100).
+- `fecha_hora` la asigna PostgreSQL (`db_default=Now()`) y los servicios no la reciben, así que los tests del selector arman el historial con fecha como lo hace `cargar_mock.sql`: con `ejecutar_sql` como `app_owner`, insertan los movimientos con `fecha_hora` explícita y dejan la existencia al día, para que `v_conciliacion_existencia` siga vacía. Vale porque el selector solo lee: ADR-0011 limita lo que escribe la aplicación, no los datos de prueba. Casos:
+  - Una entrada, una baja y una transferencia corregidas en el mismo mes: `incluye_correcciones` en los renglones afectados (en la transferencia, en los de las 2 entidades).
+  - Las mismas 3, corregidas en el mes siguiente: `correcciones_posteriores` en el mes del original (en la transferencia, en las 2 entidades) e `incluye_correcciones` en el de la corrección. Y una corregida 2 meses después.
+  - Un renglón con las 2 leyendas: Metformina de María en octubre (movimientos 22 y 23), con el movimiento 24 corregido en noviembre.
+  - La frontera: una corrección del último día del mes a las 23:30 en la hora del hogar no es posterior, y una del día 1 a las 00:00 sí.
 - Test de la frontera del mes en `America/Mexico_City`.
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
-- Un test `lento` con `EXPLAIN` que comprueba que se usan `brin_movimiento_fecha` y `uq_movimiento_corrige`.
+- Un test `lento` con `EXPLAIN` y `SET LOCAL enable_seqscan = off`, como los de TK-03, porque con el mock PostgreSQL prefiere leer la tabla completa: el período usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`).
 - Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
 - Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
 - Revisión en la pantalla del celular y de una hoja impresa.
@@ -2656,7 +2660,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
 | TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`); migración de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3) |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
-| TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir y una corrección en un mes posterior, tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha` y `uq_movimiento_corrige`) |
+| TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
@@ -2763,7 +2767,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
-| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
+| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
 | 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` de TK-04 |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`) | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL |

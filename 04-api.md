@@ -458,9 +458,9 @@ Cookie: sessionid=<sesión>
 
 El reporte de octubre de María muestra la corrección: 660 de entradas (600 capturadas por error y 60 correctas) y 600 de baja `CORRECCION`. El saldo final cuadra: 2 + 660 − 600 = 62.
 
-`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección, corrija a uno del mismo mes o de uno anterior. Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
+`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección (`corrige_a_id`). Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
 
-`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes se corrigió después del fin del mes: las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`), y en un mes en curso siempre es `false`.
+`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar (`America/Mexico_City`), no en UTC. Las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`), y en un mes en curso siempre es `false`. Un renglón puede llevar los 2 campos en `true`. El ejemplo `carmenSeptiembreCorregidoDespues` de `openapi.yaml` muestra el caso: el reporte de septiembre de Carmen, generado el 10 de noviembre después de corregir esa mañana su baja de 27 Eutirox del 30 de septiembre.
 
 #### 4.6. Casos de prueba de la API del MVP (sobre el dataset mock)
 
