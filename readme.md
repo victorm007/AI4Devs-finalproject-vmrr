@@ -82,10 +82,16 @@ Registro de administración por turno (MAR), alertas de stock mínimo o caducida
 
 > Proporciona imágenes y/o videotutorial mostrando la experiencia del usuario desde que aterriza en la aplicación, pasando por todas las funcionalidades principales.
 
+**Consulta de existencias (HU-02, TK-03).** Es la página de inicio después del login. El usuario escribe "losartan" y, sin recargar la página, ve cuánto queda de cada Medicamento en el Hogar y en cada residente. Las 2 capturas son con el dataset mock y el usuario `consulta.demo`.
+
+| Escritorio (tabla) | Celular, 390 px (tarjetas, sin desplazamiento horizontal) |
+|---|---|
+| ![Consulta de existencias en escritorio: búsqueda "losartan" con 3 renglones](docs/capturas/TK-03/existencias-escritorio.png) | ![Consulta de existencias en el celular: las mismas 3 existencias como tarjetas](docs/capturas/TK-03/existencias-celular.png) |
+
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
 
-> **Estado:** el código está en desarrollo. Estos pasos reúnen lo definido en las secciones 2.4, 3.4 y 6, y se comprobaron con TK-01 (`make reset`, `make migrate`, `make mock` y `make test`). La consulta de existencias que aparece después del login llega con TK-03.
+> **Estado:** el código está en desarrollo. Estos pasos reúnen lo definido en las secciones 2.4, 3.4 y 6, y se comprobaron con TK-01 (`make reset`, `make migrate`, `make mock` y `make test`) y con TK-03, que agrega la consulta de existencias después del login y los e2e con Playwright.
 
 **Requisitos:** Git, Docker con Docker Compose v2, `make` y [`mkcert`](https://github.com/FiloSottile/mkcert) para el HTTPS local.
 - **En Windows:** usa Git Bash, que no trae `make`. Instálalo, por ejemplo con `winget install ezwinports.make` o `choco install make`, o trabaja desde WSL. Los `.sh` deben tener fin de línea LF (HB-01 agrega un `.gitattributes` que lo fuerza).
@@ -123,16 +129,20 @@ Abre <https://localhost>: después del login aparece la consulta de existencias.
 **Pruebas:**
 
 ```bash
-make test            # toda la suite (un solo test: make test T=ruta::nombre_del_test)
+make test            # toda la suite salvo los e2e (un solo test: make test T=ruta::nombre_del_test)
 make test-ci         # lo mismo que corre el CI en cada PR, con cobertura
-make e2e             # pruebas de extremo a extremo con Playwright
+make e2e             # pruebas de extremo a extremo con Playwright (Chromium, en la imagen de desarrollo)
 make lint            # ruff (Python) y djLint (plantillas), sin modificar archivos
 make format          # formatea Python y plantillas
 
 # Sin make, equivale a:
 while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
-docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest -q
+docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest -q -m "not e2e"
+docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
+    -e DJANGO_ALLOW_ASYNC_UNSAFE=true web pytest -m e2e e2e/ -q
 ```
+
+Los e2e corren aparte, como en el CI: Playwright necesita `DJANGO_ALLOW_ASYNC_UNSAFE`, y dentro de sus tests Django usa otra conexión a la que pytest-django no le repone los datos semilla cuando antes corrieron otros tests de base de datos (TK-03).
 
 **Al traer cambios** (`git pull`): `make actualizar` reconstruye `web`, aplica las migraciones y ejecuta `collectstatic` (equivale a `docker compose up -d --build`, `./scripts/migrate.sh` y `collectstatic --noinput`).
 
@@ -2658,7 +2668,7 @@ No agrega dependencias nuevas.
 - [ ] El dueño de todas las tablas es `app_owner`, y `app_user` conserva `SELECT` e `INSERT` sobre `movimiento` y los 4 permisos sobre las demás tablas.
 - [ ] En una instalación nueva (`docker compose down -v` y `up`), los 2 usuarios se crean solos, y `scripts/migrate.sh` deja la base lista para que `web` arranque como `app_user`.
 
-- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c; la 1 queda para TK-03 y la 2b para TK-06 (`docs/tickets/pendientes.md`).
+- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); la 2b queda para TK-06 (`docs/tickets/pendientes.md`).
 
 **Pruebas**
 - `apps/inventario/tests/test_esquema.py` y `apps/conteos/tests/test_esquema.py`: un test por fila de la tabla anterior, con `pytest.raises(IntegrityError)` o `InternalError` y verificación del nombre de la restricción en el mensaje.

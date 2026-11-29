@@ -1658,6 +1658,66 @@ El PR #3 sigue abierto para los tickets siguientes.
 
 ---
 
+## Prompt 59 — Usuario
+
+Implementar TK-03. (Tras el plan:) Apruebo, y también autorizo el `down -v`. (Ante la disputa del EXPLAIN:) Apagar `indexscan`. (Ante el hallazgo de `make test`:) `make test` sin e2e.
+
+---
+
+## Respuesta 59 — Claude
+
+TK-03 se implementó con `implementar-ticket`, en el cambio de OpenSpec `tk-03-pantalla-existencias`. El flujo fue:
+- preparación con `implementer`: `django-htmx` 1.29.0, `playwright` 1.65.2, `pytest-playwright` 0.10.0, HTMX 2.0.11 y Chromium solo en la imagen de desarrollo;
+- tests de `test-writer`, con el rojo comprobado archivo por archivo, y tests congelados por su huella;
+- `implementer` hasta el verde.
+
+**La pantalla** (`/existencias/`, página de inicio tras el login):
+- `buscar_existencias` en `selectors.py`, con `UNION` de las 2 ramas sobre `sin_acentos()` (ADR-0017) y orden sin acentos. En `postgres:17-alpine` la intercalación ordena por bytes y pondría "Álvarez" después de "Torres".
+- La vista responde la página completa o el fragmento de HTMX. Con una búsqueda corta, `HX-Reswap: none` y `HX-Push-Url: false`, sin consultar la base.
+- La restauración del historial recibe la página completa, y todas las respuestas llevan `Vary: HX-Request`.
+- Con la sesión vencida, `HX-Redirect` al login con `next` completo.
+- La CSP sin excepciones: HTMX con `includeIndicatorStyles` apagado y estilos en `app.css`.
+- Tarjetas a 390 px con controles de 44 px.
+
+**Ajustes que salieron al ejecutar** (están en la guía, "Lo implementado difiere"):
+- `novalidate` en el formulario, porque HTMX 2 no enviaba "lo" y el aviso no llegaba.
+- `{% querystring %}` ya escribe el `?` en Django 5.2.
+
+**2 decisiones del usuario:**
+- **El test de los índices trigram** apaga también `enable_indexscan`. Con 15 filas, PostgreSQL prefiere recorrer la clave primaria.
+- **`make test` corre sin los e2e.** Dentro de Playwright, Django usa otra conexión, y con el resto de la suite falta el Hogar desde el segundo e2e. Los e2e van con `make e2e`, como en el CI.
+
+TK-03 deja además la prueba de integración de TK-01, TK-02 y TK-03 (`test_integracion.py`).
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 512 pasan y 1 se omite; 99,05 % de cobertura en `apps/` (100 % en `selectors.py`, `views.py` y `forms.py`) |
+| `lento`, e2e e integración | 5, 8 y 5 en verde |
+| Instalación limpia (`down -v`) | Migraciones, mock (28 movimientos y 13 existencias) y prueba de humo con `curl`: 24 y 70 dosis, `DELETE` rechazado a `app_user` y conciliación en 0 |
+| Fragmento con `q=losartan` | De 32 a 157 ms |
+
+**Pasan a `pendientes.md`:**
+- **TK-03:** el *job* `e2e` del CI, que se ve al subir la rama, y la revisión manual en Firefox y con Lighthouse.
+- **TK-04:** los botones de Movimientos en cada renglón.
+- **TK-05:** validar `q` en la API.
+- **Al tocar el archivo:** los e2e en la misma corrida, la paginación sin datos suficientes y el `role="status"` del indicador.
+
+---
+
+## Prompt 60 — Usuario
+
+(Tras la guía para la revisión manual en el navegador.) Funcionó como se esperaba; lo anoto en un comentario del PR.
+
+---
+
+## Respuesta 60 — Claude
+
+La revisión manual queda hecha: Chrome y Firefox, 390 px, Lighthouse y la consola sin avisos de CSP. Sale de `pendientes.md`. De TK-03 solo queda ver el *job* `e2e` en el CI al subir la rama. Después siguen la revisión adversarial y el archivado del cambio de OpenSpec.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -1953,7 +2013,7 @@ No agrega dependencias nuevas.
 - [ ] El dueño de todas las tablas es `app_owner`, y `app_user` conserva `SELECT` e `INSERT` sobre `movimiento` y los 4 permisos sobre las demás tablas.
 - [ ] En una instalación nueva (`docker compose down -v` y `up`), los 2 usuarios se crean solos, y `scripts/migrate.sh` deja la base lista para que `web` arranque como `app_user`.
 
-- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c; la 1 queda para TK-03 y la 2b para TK-06 (`docs/tickets/pendientes.md`).
+- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); la 2b queda para TK-06 (`docs/tickets/pendientes.md`).
 
 **Pruebas**
 - `apps/inventario/tests/test_esquema.py` y `apps/conteos/tests/test_esquema.py`: un test por fila de la tabla anterior, con `pytest.raises(IntegrityError)` o `InternalError` y verificación del nombre de la restricción en el mensaje.

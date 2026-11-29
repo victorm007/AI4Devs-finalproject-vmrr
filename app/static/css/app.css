@@ -1,0 +1,34 @@
+/* Estilos propios (TK-03). La CSP (style-src 'self') no permite estilos en línea: van aquí. */
+
+/* Indicador de carga de HTMX. base.html apaga includeIndicatorStyles, porque HTMX 2 insertaría
+   un <style> en línea que la CSP bloquea; estas son las mismas reglas que HTMX inyectaría. */
+.htmx-indicator {
+  opacity: 0;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  opacity: 1;
+  transition: opacity 200ms ease-in;
+}
+
+/* Filtros de Existencias: controles de al menos 44 px de alto, para tocarlos con el dedo
+   en el celular (TK-03, criterio 9). */
+#filtros .form-control,
+#filtros .form-select {
+  min-height: 44px;
+}
+
+#filtros .form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+#filtros .form-check .form-check-input {
+  flex-shrink: 0;
+  margin: 0;
+}

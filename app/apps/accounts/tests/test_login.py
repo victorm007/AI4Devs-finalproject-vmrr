@@ -20,6 +20,12 @@ desde el quinto intento fallido y el texto de bloqueado.html.
 Ajustes de la 2.ª revisión adversarial de HB-08 (hallazgos 1, 5 y 6): la sesión real en la base
 (1800 segundos, renovada con cada petición, cookie sin max-age ni expires), los bordes del
 bloqueo (sigue a los 14 minutos y cada intento lo reinicia) y el mensaje de bloqueado.html.
+
+Ajustes de TK-03 (la página de inicio pasa a ser la consulta de Existencias): el login correcto
+lleva a /existencias/ (test_login_correcto_lleva_a_existencias, y los 3 tests de bloqueo que
+terminan en un login correcto), la raíz sin sesión pasa por /existencias/ antes de llegar al
+login, y la barra muestra la entrada "Existencias". Rojo esperado: esos 6 tests, porque hoy el
+login lleva al panel, la raíz redirige directo al login y la barra no tiene esa entrada.
 """
 
 import re
@@ -82,11 +88,11 @@ def test_la_pagina_de_login_no_usa_recursos_externos(client):
     assert respuesta.headers["Content-Security-Policy"] == settings.CONTENT_SECURITY_POLICY
 
 
-def test_login_correcto_lleva_al_panel(client, operador):
-    # Scenario: Credenciales correctas (HB-08, criterio 1)
+def test_login_correcto_lleva_a_existencias(client, operador):
+    # Scenario: Credenciales correctas (HB-08, criterio 1; TK-03, descripción técnica 6)
     respuesta = entrar(client, "prueba.operador", CLAVE)
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("admin:index")
+    assert respuesta.url == reverse("inventario:existencias")
     # La sesión quedó iniciada con ese usuario
     assert client.session["_auth_user_id"] == str(operador.pk)
 
@@ -100,10 +106,14 @@ def test_login_incorrecto_muestra_el_error(client, operador):
 
 
 def test_la_raiz_lleva_al_login(client):
-    # Scenario: La raíz lleva al login (HB-08, criterio 1)
-    respuesta = client.get("/")
-    assert respuesta.status_code == 302
-    assert respuesta.url == reverse("login")
+    # Scenario: La raíz lleva al login (HB-08, criterio 1; TK-03, descripción técnica 6)
+    respuesta = client.get("/", follow=True)
+    saltos = [url for url, _ in respuesta.redirect_chain]
+    # Pasa por la consulta de Existencias, que pide la sesión
+    assert saltos[0] == reverse("inventario:existencias")
+    assert saltos[-1].startswith(reverse("login"))
+    # Control: termina en la página de login, no en un error
+    assert respuesta.status_code == 200
 
 
 def test_sin_sesion_el_panel_pide_login(client):
@@ -135,7 +145,7 @@ def test_4_intentos_fallidos_no_bloquean_la_cuenta(client, operador):
         assert entrar(client, "prueba.operador", CLAVE_INCORRECTA).status_code == 200
     respuesta = entrar(client, "prueba.operador", CLAVE)
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("admin:index")
+    assert respuesta.url == reverse("inventario:existencias")
 
 
 def test_5_intentos_fallidos_bloquean_la_cuenta(client, operador):
@@ -177,10 +187,10 @@ def texto(respuesta):
 
 
 def test_la_barra_con_sesion_cierra_la_sesion_por_post(operador):
-    # Scenario: Barra con sesión iniciada (revisión de HB-08, hallazgo 1)
-    # De regresión: nace en verde, porque base.html ya tiene la barra. Protege el cierre de
-    # sesión por POST con su token CSRF y el enlace al panel, que todavía no usa ninguna
-    # pantalla propia (las páginas con sesión llegan con TK-03)
+    # Scenario: Barra con sesión iniciada (revisión de HB-08, hallazgo 1; TK-03)
+    # Lo de HB-08 es de regresión: base.html ya tiene la barra. Protege el cierre de sesión por
+    # POST con su token CSRF y el enlace al panel. Con TK-03 falla hasta que la barra tenga la
+    # entrada "Existencias" (el grupo "Lectura y escritura" tiene inventario.view_existencia)
     peticion = RequestFactory().get("/")
     peticion.user = operador
     html = render_to_string("base.html", request=peticion)
@@ -194,6 +204,12 @@ def test_la_barra_con_sesion_cierra_la_sesion_por_post(operador):
     assert "prueba.operador" in html
     # El enlace al panel, porque tiene is_staff
     assert 'href="/admin/"' in html and "Administración" in html
+    # La entrada "Existencias", porque tiene inventario.view_existencia
+    assert operador.has_perm("inventario.view_existencia")
+    assert reverse("inventario:existencias") == "/existencias/"
+    assert re.search(
+        r'<a\b[^>]*href="/existencias/"[^>]*>(?:(?!</a>).)*Existencias', " ".join(html.split())
+    ), html
     # Ningún <script> sin src (JavaScript en línea) ni atributos style
     for etiqueta in re.findall(r"<script\b[^>]*>", html):
         assert "src=" in etiqueta, etiqueta
@@ -213,7 +229,7 @@ def test_el_bloqueo_de_un_usuario_no_afecta_a_otro(client, operador):
     assert entrar(client, "prueba.operador", CLAVE).status_code == 429
     respuesta = entrar(client, "prueba.otro", clave_otro)
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("admin:index")
+    assert respuesta.url == reverse("inventario:existencias")
     assert client.session["_auth_user_id"] == str(otro.pk)
 
 
@@ -232,7 +248,7 @@ def test_el_bloqueo_termina_a_los_15_minutos(client, operador):
     assert actualizados >= 1
     respuesta = entrar(client, "prueba.operador", CLAVE)
     assert respuesta.status_code == 302
-    assert respuesta.url == reverse("admin:index")
+    assert respuesta.url == reverse("inventario:existencias")
     assert client.session["_auth_user_id"] == str(operador.pk)
 
 

@@ -1,0 +1,4 @@
+{# El aviso de la búsqueda: en la página y, con oob, en la respuesta HTMX a un filtro inválido #}
+<div id="aviso" role="status" {% if oob %}hx-swap-oob="true"{% endif %}>
+  {% if form.q.errors %}<div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>{% endif %}
+</div>

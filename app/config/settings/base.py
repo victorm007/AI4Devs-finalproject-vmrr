@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.postgres",  # índices GIN/BRIN y restricciones de exclusión (HB-05 y HB-07)
     "axes",  # bloqueo por intentos fallidos (readme, sección 2.5; HB-08)
+    "django_htmx",  # request.htmx y respuestas HTMX (TK-03)
     # Apps del proyecto (readme, sección 2.3)
     "apps.accounts",
     "apps.catalogo",
@@ -97,7 +98,7 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "admin:index"  # TK-03 lo cambia a la pantalla de existencias
+LOGIN_REDIRECT_URL = "inventario:existencias"  # la página de inicio tras el login (TK-03)
 LOGOUT_REDIRECT_URL = "login"
 
 MIDDLEWARE = [
@@ -108,6 +109,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # request.htmx (TK-03): después de los de Django y antes de los de CSP y axes, que se
+    # agregan al final más abajo
+    "django_htmx.middleware.HtmxMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

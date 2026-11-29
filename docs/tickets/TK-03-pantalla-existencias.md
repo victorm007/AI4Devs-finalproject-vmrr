@@ -64,8 +64,8 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md)). Cada uno entra 
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
-| EXPLAIN de la consulta 1 de la sección 3.3: que la búsqueda por medicamento use `ix_existencia_med_entidad`, además de los índices trigram | Revisión de TK-01 (PR #3), hallazgo 8 | Un test `lento` con el selector `buscar_existencias` |
-| En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, sección 7.1 | Revisarlo en el primer PR de este ticket |
+| EXPLAIN de la consulta 1 de la sección 3.3: que la búsqueda por medicamento use `ix_existencia_med_entidad`, además de los índices trigram | Revisión de TK-01 (PR #3), hallazgo 8 | Un test `lento` con el selector `buscar_existencias`. **Hecho:** 2 tests `lento` en `test_selectors.py` |
+| En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, sección 7.1 | Revisarlo en el primer PR de este ticket. **Sigue pendiente:** se ve en el CI cuando se suba la rama |
 
 ---
 
@@ -912,6 +912,28 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 2. Celular (o modo dispositivo de Chrome a 390 × 844): la misma secuencia, sin desplazamiento horizontal.
 3. Lighthouse (F12 → Lighthouse → *Accessibility*): puntuación ≥ 90.
 4. Consola del navegador: sin errores ni avisos de CSP.
+
+> **Lo implementado difiere de esta guía en estos puntos** (cambio de OpenSpec `tk-03-pantalla-existencias`). Mandan el readme, los ADR y los tests:
+>
+> | Guía | Repositorio | Por qué |
+> |---|---|---|
+> | `Q(medicamento__in=A) \| Q(medicamento__in=B)` y una `_sin_acentos` local | `medicamento_id__in=A.union(B)`, con `sin_acentos()` de `apps/expresiones.py` | ADR-0017: `UNION` y no `OR`; la expresión común vive en un solo lugar |
+> | Orden por `entidad__residente__primer_apellido` y `nombre_comercial` crudos, sin desempate | Por `sin_acentos(...)` de apellido, nombre y nombre comercial, y al final el `id` | En `postgres:17-alpine` la intercalación ordena por bytes y pondría "Álvarez" después de "Torres"; el `id` hace estable la paginación |
+> | Con `q` corto, solo `HX-Reswap: none` | También `HX-Push-Url: false`, sin evaluar la consulta | La lista y la URL no cambian, y no se consulta `existencia` (criterio 5) |
+> | El fragmento siempre que `request.htmx` | Solo si no es una restauración del historial (`HX-History-Restore-Request`), y todas las respuestas con `Vary: HX-Request` | Con el botón Atrás, HTMX pide la página completa, y el navegador no debe confundir la página con el fragmento |
+> | `f"{settings.LOGIN_URL}?next={...}"` | `resolve_url(LOGIN_URL)` y `next` codificado con `QueryDict` | `LOGIN_URL` es el nombre `"login"`, y un `&` en la consulta cortaba `next` |
+> | `<script>` de HTMX sin más | `<meta name="htmx-config" content='{"includeIndicatorStyles": false}'>` y las reglas del indicador en `static/css/app.css` | HTMX 2 inserta un `<style>` que la CSP bloquea |
+> | `minlength` en el `<input>` y el formulario validado por el navegador | `novalidate` en `<form id="filtros">` | HTMX 2 no envía un formulario inválido para el navegador, y el aviso de "lo" nunca llegaba |
+> | `href="?{% querystring ... %}"` | `href="{% url 'inventario:existencias' %}{% querystring ... %}"` | En Django 5.2, `{% querystring %}` ya escribe el `?` |
+> | El aviso oob vacío de `_resultados.html` con `request.htmx` | Con `not pagina_completa` | Una restauración del historial trae la página completa y no debe duplicar `id="aviso"` |
+> | Controles con la altura de Bootstrap (38 px) | `min-height: 44px` en `static/css/app.css` | Controles táctiles de al menos 44 px (ficha de TK-03) |
+> | El menú "Existencias" para todos | Solo con `perms.inventario.view_existencia` | La autorización sigue en la vista; quien no puede consultar no ve el enlace |
+> | `RUN playwright install --with-deps chromium` en una etapa de desarrollo | La imagen tiene una sola etapa: con `INSTALAR_DEV=true`, `libatomic1` y `python -m playwright install --with-deps chromium` en `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`; `playwright==1.65.2` fijado aparte | El usuario `django` encuentra el navegador, y la de producción no lo lleva |
+> | HTMX 2.0.4 | HTMX 2.0.11 | La última 2.0.x al implementar |
+> | `dtest -q` corre toda la suite | `make test` y `dtest -q -m "not e2e"`; los e2e, con `make e2e` | Con el resto de la suite, dentro de Playwright Django usa otra conexión, y desde el segundo e2e falta el Hogar (`docs/tickets/pendientes.md`) |
+> | EXPLAIN solo con `enable_seqscan = off` | El test de los índices trigram apaga también `enable_indexscan` | Con 15 filas, PostgreSQL prefiere recorrer la clave primaria; los GIN solo se leen con *Bitmap Index Scan* |
+>
+> Además se agregaron tests de los 2 EXPLAIN (`lento`, pendiente de TK-01), del orden con un apellido con acento, de filtros inexistentes, de `next` tras el login, del `403` sin grupo, del historial y `Vary`, de la CSP en el HTML y en el navegador, del menú, de los 44 px y de que el servidor de pruebas corre como `app_user`, y la prueba de integración de `integracion.md`.
 
 ---
 

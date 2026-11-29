@@ -5,7 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Inicio{% endblock %} · Medicamentos del Hogar</title>
+    {# HTMX 2 no inserta su <style> del indicador, que la CSP bloquearía: lo define app.css #}
+    <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
     <link rel="stylesheet" href="{% static 'css/vendor/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script src="{% static 'js/vendor/htmx.min.js' %}" defer></script>
     {% block extra_head %}{% endblock %}
   </head>
   <body class="bg-light">
@@ -24,6 +28,12 @@
           </button>
           <div class="collapse navbar-collapse" id="menu">
             <ul class="navbar-nav me-auto">
+              {# Solo con el permiso; la autorización real está en la vista (design, decisión 8) #}
+              {% if perms.inventario.view_existencia %}
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'inventario:existencias' %}">Existencias</a>
+                </li>
+              {% endif %}
               {% block menu %}{% endblock %}
               {% if user.is_staff %}
                 <li class="nav-item">

@@ -15,6 +15,18 @@ ARG INSTALAR_DEV=false
 RUN pip install -r requirements.txt \
  && if [ "$INSTALAR_DEV" = "true" ]; then pip install -r requirements-dev.txt; fi
 
+# Chromium para las pruebas de extremo a extremo (Playwright), solo en desarrollo. Se instala
+# como root (--with-deps instala las bibliotecas del sistema) en una carpeta compartida, para
+# que el usuario django encuentre el navegador. Con INSTALAR_DEV=false no se instala nada.
+# libatomic1 va antes porque el Node que trae Playwright lo necesita y la imagen slim no lo tiene.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN if [ "$INSTALAR_DEV" = "true" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends libatomic1 \
+      && python -m playwright install --with-deps chromium \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 # Usuario sin privilegios: el proceso nunca corre como root
 ARG APP_UID=1000
 RUN useradd --create-home --uid "$APP_UID" django \

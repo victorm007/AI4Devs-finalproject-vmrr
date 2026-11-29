@@ -1,0 +1,170 @@
+"""Prueba de integración de TK-01 + TK-02 + TK-03 (readme, sección 6; integracion.md, sección 2).
+
+Cada escenario registra Movimientos con services.py (TK-02), sobre el esquema y los permisos de
+app_user (TK-01), y comprueba lo que muestra la pantalla de Existencias (TK-03): Vista →
+Servicio → Base de datos → v_conciliacion_existencia. Toda la base se usa como app_user
+(como_app_user, punto de integración 4), y al terminar cada test la conciliación queda vacía
+(punto de integración 8).
+
+Los escenarios usan entidad_id en lugar del nombre mostrado, para no depender del formato de
+Entidad.__str__.
+
+Diferencias con integracion.md: el fixture de la conciliación depende de datos_demo, para que su
+comprobación final corra antes de que pytest-django revierta la transacción del test, y lee la
+vista como app_owner (como test_services.py), porque lo que se comprueba es el dato, no el
+privilegio.
+
+Rojo esperado: URL = reverse("inventario:existencias") falla al recolectar el módulo
+(NoReverseMatch) y ningún test llega a correr.
+"""
+
+from decimal import Decimal
+
+import pytest
+from django.urls import reverse
+
+from apps.accounts.models import Usuario
+from apps.inventario import services
+from apps.inventario.exceptions import ExistenciaInsuficiente
+from apps.inventario.models import Movimiento
+from pruebas import ejecutar_sql
+
+pytestmark = pytest.mark.integracion
+URL = reverse("inventario:existencias")
+HTMX = {"HX-Request": "true"}
+
+
+@pytest.fixture
+def cliente(client, como_app_user):
+    """Navegador de consulta.demo. Toda la base se usa como app_user (punto de integración 4)."""
+    client.force_login(Usuario.objects.get(username="consulta.demo"))
+    return client
+
+
+@pytest.fixture(autouse=True)
+def todo_cuadra_al_terminar(datos_demo):
+    """Punto de integración 8: los saldos siempre son la suma de los Movimientos."""
+    yield
+    filas = ejecutar_sql("SELECT count(*) FROM v_conciliacion_existencia", rol="app_owner")
+    assert filas == [(0,)]
+
+
+def texto(respuesta):
+    """El HTML con los espacios reducidos a uno (djLint parte las líneas largas)."""
+    return " ".join(respuesta.content.decode().split())
+
+
+def pantalla(cliente, **filtros) -> list[tuple[int, str, Decimal]]:
+    """Lo que la pantalla de Existencias (TK-03) muestra con esos filtros."""
+    respuesta = cliente.get(URL, filtros, headers=HTMX)
+    assert respuesta.status_code == 200
+    return [
+        (e.entidad_id, e.medicamento.nombre_comercial, e.saldo)
+        for e in respuesta.context["existencias"]
+    ]
+
+
+def test_lo_que_registra_el_servicio_aparece_en_la_pantalla(cliente, demo):
+    # Scenario: Lo que registra el servicio aparece en la pantalla (integración)
+    carmen = demo.carmen.pk
+    assert pantalla(cliente, entidad=carmen) == [
+        (carmen, "Eutirox", 33),
+        (carmen, "Exelon", 3),
+        (carmen, "Paracetamol", 14),
+    ]
+
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    services.transferir(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        destino=demo.carmen,
+        medicamento=demo.med["Omeprazol"],
+        cantidad="0.5",
+    )
+
+    assert pantalla(cliente, entidad=carmen) == [
+        (carmen, "Eutirox", 63),
+        (carmen, "Exelon", 3),
+        (carmen, "Omeprazol", Decimal("0.5")),
+        (carmen, "Paracetamol", 14),
+    ]
+    respuesta = cliente.get(URL, {"entidad": carmen}, headers=HTMX)
+    assert "0.5 dosis" in texto(respuesta)  # filtro dosis de TK-03
+
+
+def test_una_baja_rechazada_no_cambia_la_pantalla(cliente, demo):
+    # Scenario: Una baja rechazada no cambia la pantalla (integración)
+    with pytest.raises(ExistenciaInsuficiente):
+        services.dar_de_baja(
+            usuario=demo.operador,
+            origen=demo.maria,
+            medicamento=demo.med["Atorvastatina"],
+            cantidad=5,
+            motivo=demo.motivo["CONSUMO"],
+        )
+    assert pantalla(cliente, q="atorvastatina") == [(demo.maria.pk, "Atorvastatina", 1)]
+
+
+def test_lo_agotado_solo_aparece_con_incluir_sin_saldo(cliente, demo):
+    # Scenario: Lo agotado solo aparece con "Incluir sin saldo" (integración)
+    # Control: antes de la baja, la búsqueda sí muestra la Atorvastatina de María
+    assert pantalla(cliente, q="atorvastatina") == [(demo.maria.pk, "Atorvastatina", 1)]
+    services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.maria,
+        medicamento=demo.med["Atorvastatina"],
+        cantidad=1,
+        motivo=demo.motivo["CONSUMO"],
+    )
+    assert pantalla(cliente, q="atorvastatina") == []
+    assert pantalla(cliente, q="atorvastatina", incluir_sin_saldo="on") == [
+        (demo.maria.pk, "Atorvastatina", 0),
+    ]
+    respuesta = cliente.get(URL, {"q": "atorvastatina", "incluir_sin_saldo": "on"}, headers=HTMX)
+    assert "Agotado" in texto(respuesta)
+
+
+def test_una_correccion_se_refleja_en_la_pantalla(cliente, demo):
+    # Scenario: Una corrección se refleja en la pantalla (integración)
+    entrada = services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    # Control: la Entrada se ve antes de corregirla
+    assert (demo.carmen.pk, "Eutirox", 63) in pantalla(cliente, entidad=demo.carmen.pk)
+    services.corregir(usuario=demo.operador, movimiento=entrada)
+
+    assert (demo.carmen.pk, "Eutirox", 33) in pantalla(cliente, entidad=demo.carmen.pk)
+    assert Movimiento.objects.filter(corrige_a=entrada).count() == 1
+
+
+def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
+    # Scenario: El último movimiento actualiza la fecha de la pantalla (integración)
+    antes = cliente.get(URL, {"entidad": demo.carmen.pk}, headers=HTMX).context["existencias"]
+    fecha_antes = next(
+        e.actualizado_en for e in antes if e.medicamento.nombre_comercial == "Exelon"
+    )
+
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Exelon"],
+        cantidad="7",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    despues = cliente.get(URL, {"entidad": demo.carmen.pk}, headers=HTMX).context["existencias"]
+    exelon = next(e for e in despues if e.medicamento.nombre_comercial == "Exelon")
+    assert exelon.saldo == 10
+    assert exelon.actualizado_en > fecha_antes

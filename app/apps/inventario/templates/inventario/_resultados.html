@@ -1,0 +1,90 @@
+{% load inventario_extras %}
+{# En el fragmento HTMX, borra el aviso que pudiera haber quedado de una búsqueda corta #}
+{% if not pagina_completa %}<div id="aviso" role="status" hx-swap-oob="true"></div>{% endif %}
+{% if existencias %}
+  <p class="small text-body-secondary mb-2">{{ paginator.count }} resultado{{ paginator.count|pluralize }}</p>
+  {# Escritorio (desde 768 px): tabla #}
+  <table class="table table-hover align-middle d-none d-md-table">
+    <thead>
+      <tr>
+        <th scope="col">Entidad</th>
+        <th scope="col">Medicamento</th>
+        <th scope="col" class="text-end">Saldo</th>
+        <th scope="col">Último movimiento</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in existencias %}
+        <tr data-test="existencia">
+          <td>{{ e.entidad }}</td>
+          <td>
+            <a href="{% url 'inventario:existencias' %}{% querystring medicamento=e.medicamento_id page=None %}">{{ e.medicamento.nombre_comercial }}</a>
+            <span class="text-body-secondary">{{ e.medicamento.presentacion }} {{ e.medicamento.concentracion }}</span>
+          </td>
+          <td class="text-end text-nowrap">
+            {% if e.saldo %}
+              {{ e.saldo|dosis }} dosis
+            {% else %}
+              <span class="badge text-bg-secondary">Agotado</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap">{{ e.actualizado_en|date:"d/m/Y H:i" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# Celular (menos de 768 px): tarjetas, sin desplazamiento horizontal #}
+  <ul class="list-group d-md-none mb-3">
+    {% for e in existencias %}
+      <li class="list-group-item d-flex justify-content-between align-items-start gap-2"
+          data-test="existencia">
+        <div class="text-break">
+          <a class="fw-semibold"
+             href="{% url 'inventario:existencias' %}{% querystring medicamento=e.medicamento_id page=None %}">{{ e.medicamento.nombre_comercial }}</a>
+          <span>{{ e.medicamento.presentacion }} {{ e.medicamento.concentracion }}</span>
+          <div class="small text-body-secondary">{{ e.entidad }} · {{ e.actualizado_en|date:"d/m/Y H:i" }}</div>
+        </div>
+        <span class="text-nowrap">
+          {% if e.saldo %}
+            {{ e.saldo|dosis }} dosis
+          {% else %}
+            <span class="badge text-bg-secondary">Agotado</span>
+          {% endif %}
+        </span>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if is_paginated %}
+    <nav aria-label="Páginas de resultados">
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'inventario:existencias' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-get="{% url 'inventario:existencias' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-target="#resultados"
+               hx-push-url="true">Anterior</a>
+          </li>
+        {% endif %}
+        <li class="page-item disabled">
+          <span class="page-link">{{ page_obj.number }} de {{ paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'inventario:existencias' %}{% querystring page=page_obj.next_page_number %}"
+               hx-get="{% url 'inventario:existencias' %}{% querystring page=page_obj.next_page_number %}"
+               hx-target="#resultados"
+               hx-push-url="true">Siguiente</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% else %}
+  <div class="text-center py-5" data-test="sin-resultados">
+    <p class="mb-3">No hay existencias que coincidan con la búsqueda.</p>
+    <a class="btn btn-outline-secondary"
+       href="{% url 'inventario:existencias' %}">Limpiar filtros</a>
+  </div>
+{% endif %}

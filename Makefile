@@ -45,8 +45,8 @@ static: ## Ejecuta collectstatic
 mock: ## Carga el dataset mock (solo en una base recién migrada)
 	$(DC) cp app/fixtures/mock/. db:/tmp/mock/
 	$(DC) exec db sh -c 'psql -U app_owner -d "$$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql'
-test: ## Corre los tests (uno solo: make test T=ruta::nombre_del_test)
-	DB_PASSWORD="$(CLAVE_OWNER)" $(DC) exec $(OWNER) web pytest -q $(T)
+test: ## Corre los tests, sin los e2e (uno solo: make test T=ruta::nombre_del_test; los e2e, con make e2e)
+	DB_PASSWORD="$(CLAVE_OWNER)" $(DC) exec $(OWNER) web pytest -q -m "not e2e" $(T)
 test-ci: ## Corre lo mismo que el CI en cada PR, con cobertura
 	DB_PASSWORD="$(CLAVE_OWNER)" $(DC) exec $(OWNER) web pytest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 e2e: ## Corre las pruebas de extremo a extremo con Playwright

@@ -170,10 +170,11 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 # 2. Calidad y suite completa (los 3 tickets + integración)
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
-dtest -q                                                      # todo en verde
+dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
 dtest apps/inventario/tests/test_integracion.py -v           # los 5 escenarios en PASSED
 
 # 3. Extremo a extremo en Chromium
+# Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE
 docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
     -e DJANGO_ALLOW_ASYNC_UNSAFE=true web pytest -m e2e e2e/ -q
 
