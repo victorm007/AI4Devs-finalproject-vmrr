@@ -300,6 +300,73 @@ Dejé el orden documentado en `readme.md`:
 
 ---
 
+## Prompt 10 — Usuario
+
+Cual fue el hallazgo mayor?
+
+---
+
+## Respuesta 10 — Claude
+
+El hallazgo mayor de la revisión adversarial del PR #3 fue que la nota **"Incluye correcciones"** que exige HU-04 no se puede sacar del contrato de la API.
+
+- HU-04 la pide en el reporte mensual, y su escenario de octubre la comprueba.
+- `LineaReporte` (`docs/api/openapi.yaml`) no trae ningún dato de correcciones. Solo la baja `CORRECCION` de una entrada aparece en `bajas_por_motivo`.
+- Corregir una baja da una entrada que se suma a `entradas` sin marca, y corregir una transferencia da otra transferencia en sentido contrario, también sin marca. La primera es la corrección más frecuente en el hogar: un consumo mal capturado.
+- La pantalla de TK-09 usa solo los campos de `LineaReporte` (punto de integración 13), así que no podría cumplir la regla.
+
+Hay que decidirlo antes de TK-08: agregar un campo al contrato o acotar la regla.
+
+---
+
+## Prompt 11 — Usuario
+
+Hazlo asi
+
+---
+
+## Respuesta 11 — Claude
+
+Comprobé el hallazgo y es correcto. `LineaReporte` no tiene ningún dato de correcciones, y `corregir()` registra la corrección como el movimiento inverso del original. El mock solo trae una entrada corregida (María, Metformina, movimientos 22 y 23), y por eso el escenario actual pasa.
+
+Propuse agregar a `LineaReporte` el campo obligatorio `incluye_correcciones`:
+- Vale `true` si algún movimiento del renglón en el mes es una corrección o ya fue corregido, aunque la corrección caiga en otro mes.
+- Cubre las 3 formas de corregir, y en una transferencia marca los renglones de las 2 entidades.
+
+Con eso cambian la regla y los escenarios de HU-04, el punto de integración 13, los ejemplos de la sección 4.5 y los anexos. La opción barata era acotar la regla a las bajas `CORRECCION`, pero el reporte callaría justo la corrección más frecuente.
+
+---
+
+## Prompt 12 — Usuario
+
+Aplica el cambio propuesto, descarta la opcion barata.
+
+---
+
+## Respuesta 12 — Claude
+
+Apliqué el campo `incluye_correcciones`:
+- **`docs/api/openapi.yaml`:**
+  - `LineaReporte` tiene el campo obligatorio `incluye_correcciones` (booleano), con su definición.
+  - La descripción de `GET /reportes/mensual` lo menciona.
+  - Los ejemplos de septiembre lo llevan en `false`.
+  - Redocly sigue con 0 errores y las 2 advertencias intencionales.
+- **Sección 4.5 y 4.6 del readme:**
+  - El ejemplo de octubre lo trae en `true` para Metformina y en `false` para Atorvastatina, con un párrafo que lo explica.
+  - Los casos 12 y 13 lo comprueban.
+- **HU-04:**
+  - La regla "Correcciones" pone la nota en cada renglón con correcciones y la repite en el encabezado.
+  - Cuentan las 3 formas de corregir, y también una corrección que cae en otro mes.
+  - El escenario de octubre exige la nota en Metformina y no en Atorvastatina.
+  - Se agregó el escenario "Una baja corregida también se marca", con una baja de Eutirox de Carmen registrada y corregida en el mes en curso.
+- **Sección 6:**
+  - TK-08 prueba `incluye_correcciones` con las 3 formas de corregir.
+  - TK-09 muestra la nota.
+  - El punto de integración 13 lo incluye.
+- **Anexos:** los de `04`, `05` y `06` siguen la sección del readme. En `04` también se puso al día el caso 13 de los ejemplos con curl.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 5)
 
 ## 5. Historias de Usuario
@@ -774,7 +841,10 @@ Escenario: Usuario de solo lectura
 - **Qué muestra cada renglón.** Por cada entidad y medicamento: saldo inicial, entradas, transferencias recibidas, transferencias enviadas, bajas (total y por motivo) y saldo final. Siempre se cumple: saldo inicial + entradas + recibidas − enviadas − bajas = saldo final.
 - **Qué entidades y en qué orden.** Sin entidad elegida, el reporte incluye todas las que tuvieron saldo o movimientos en el mes: el Hogar primero y después los residentes, en el orden de HU-02. Dentro de cada una, los medicamentos van por nombre comercial. Un medicamento con saldo 0 y sin movimientos en el mes no aparece.
 - **Residentes egresados o fallecidos.** Aparecen si tuvieron saldo o movimientos, con su estado junto al nombre.
-- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas, con la nota "Incluye correcciones". Así el reporte cuadra con los movimientos inmutables (sección 3.2).
+- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas:
+  - Cada renglón con correcciones lleva la nota "Incluye correcciones" (`incluye_correcciones` de la sección 4.5). Un renglón tiene correcciones si algún movimiento suyo del mes es una corrección o ya fue corregido, aunque la corrección caiga en otro mes: un reporte de septiembre generado de nuevo avisa que un movimiento de septiembre se corrigió en octubre.
+  - Cuentan las 3 formas de corregir: la baja `CORRECCION` de una entrada, la entrada que corrige una baja (por ejemplo, un consumo mal capturado) y la transferencia inversa, que marca los renglones de las 2 entidades.
+  - Si algún renglón lleva la nota, el encabezado del reporte también la muestra.
 - **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
@@ -796,7 +866,14 @@ Escenario: Reporte de septiembre de una residente
 Escenario: La corrección se ve en el reporte
   Cuando abro el reporte de octubre de 2026 de María
   Entonces Metformina muestra saldo inicial 2, entradas 660, bajas 600 por CORRECCION y saldo final 62
-  Y el reporte indica "Incluye correcciones"
+  Y el renglón de Metformina y el encabezado indican "Incluye correcciones"
+  Y el renglón de Atorvastatina no lo indica
+
+Escenario: Una baja corregida también se marca
+  Dado que hoy registro una baja de 5 Eutirox de Carmen Torres Vega por CONSUMO y la corrijo
+  Cuando abro el reporte del mes en curso de Carmen
+  Entonces Eutirox suma la entrada de 5 de la corrección en entradas y la baja de 5 en CONSUMO
+  Y el renglón de Eutirox indica "Incluye correcciones"
 
 Escenario: Todas las entidades, con las pérdidas del mes
   Cuando abro el reporte de septiembre de 2026 sin elegir entidad

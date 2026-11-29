@@ -1579,7 +1579,8 @@ paths:
       summary: Movimientos y saldos de un mes
       description: |
         Por entidad y medicamento: saldo al inicio del mes, entradas, transferencias recibidas y enviadas,
-        bajas (total y por motivo) y saldo al cierre. Se calcula al momento a partir de `movimiento`;
+        bajas (total y por motivo), saldo al cierre y si el renglón incluye correcciones
+        (`incluye_correcciones`). Se calcula al momento a partir de `movimiento`;
         un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde `400`
         (`VALOR_FUERA_DE_RANGO` en `mes`).
       x-nivel-acceso: SOLO_LECTURA
@@ -1632,6 +1633,7 @@ paths:
                             bajas: 29
                             bajas_por_motivo: { CONSUMO: 29 }
                             saldo_final: 1
+                            incluye_correcciones: false
                           - medicamento: { id: 1, nombre_comercial: Metformina, presentacion: tableta, concentracion: 850 mg }
                             saldo_inicial: 0
                             entradas: 60
@@ -1640,6 +1642,7 @@ paths:
                             bajas: 58
                             bajas_por_motivo: { CONSUMO: 58 }
                             saldo_final: 2
+                            incluye_correcciones: false
         '400':
           $ref: '#/components/responses/Validacion'
         '401':
@@ -2814,7 +2817,7 @@ components:
       description: 'Invariante: `saldo_final = saldo_inicial + entradas + transferencias_recibidas - transferencias_enviadas - bajas`.'
       type: object
       required: [medicamento, saldo_inicial, entradas, transferencias_recibidas, transferencias_enviadas, bajas,
-                 bajas_por_motivo, saldo_final]
+                 bajas_por_motivo, saldo_final, incluye_correcciones]
       properties:
         medicamento:
           $ref: '#/components/schemas/MedicamentoResumen'
@@ -2835,6 +2838,13 @@ components:
             $ref: '#/components/schemas/Saldo'
         saldo_final:
           $ref: '#/components/schemas/Saldo'
+        incluye_correcciones:
+          description: |
+            `true` si algún movimiento del renglón en el mes (la entidad como origen o destino, el medicamento
+            y la fecha en el período) es una corrección (`corrige_a_id`) o ya fue corregido, aunque su
+            corrección caiga en otro mes. Cubre las 3 formas de corregir: la baja `CORRECCION` de una entrada,
+            la entrada que corrige una baja y la transferencia inversa, que marca el renglón de las 2 entidades.
+          type: boolean
     ReporteMensual:
       type: object
       required: [anio, mes, desde, hasta, generado_en, entidades]
