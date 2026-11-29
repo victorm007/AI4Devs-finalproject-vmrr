@@ -2008,7 +2008,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
-| HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 8 |
+| HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 10 |
 | HU-02 | Consultar existencias | Responder en segundos "¿cuánto le queda a este residente?" desde la computadora o el celular | Must | 6 |
 | HU-03 | Conteo físico contra lo registrado | Detectar faltantes y mermas en cada corte, con evidencia por medicamento | Must | 8 |
 
@@ -2030,11 +2030,11 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | Épica | Funcionalidades (1.2) | Historias y habilitadores | Tickets | Puntos | Prioridad | Semanas |
 |---|---|---|---|---|---|---|
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
-| **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 13 | Must | 3–4 |
+| **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
 | **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 15 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **62** | | |
+| **Total** | | | | **64** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -2122,19 +2122,19 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 1 | **HB-01 a HB-04**: contenedores `db`, `web` y `nginx`, conexión con los 2 usuarios de base de datos y modelo de usuario (sección 6) | 10 |
 | 2 | **HB-05 a HB-09**: catálogo, residentes y pautas (sección 3: D2, D3 y D6), login, grupos y habilitadores en `/admin/` | 13 |
 | 3 | **TK-01**: esquema de existencias, movimientos y conteos (sección 6) | 5 |
-| 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 8 |
+| 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 10 |
 | 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
 | 5–6 | **HU-03** (captura, diferencias y cierre) | 8 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 62 puntos (sección 6), unos 10 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 64 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
 
 **Avance al 29 de noviembre de 2026:**
 - **Terminado:** 12 tickets (HB-01 a HB-09 y TK-01 a TK-03), con 36 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 9 tickets con 26 puntos (24 sin HU-05).
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días.
+- **Pendiente:** 9 tickets con 28 puntos (26 sin HU-05). TK-04 pasó de 3 a 5 puntos al detallarse.
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe justo hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días, contra 28 pendientes. Si no alcanza, HU-05 es lo primero que sale.
 - **Margen:** es poco, por 3 motivos:
   - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
   - TK-07 y HB-10 valen 5 puntos cada uno.
@@ -2163,10 +2163,10 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 |---|---|
 | Épica | EP-02 · Registro de movimientos de inventario |
 | Prioridad | Must (1 de 3) |
-| Estimación | 8 puntos |
+| Estimación | 10 puntos (TK-02 y TK-04) |
 | Funcionalidades | 3 (existencias por entidad) y 8 (trazabilidad mínima) de la sección 1.2 |
 | Depende de | Habilitadores de EP-01: login, catálogo de medicamentos, residentes |
-| Módulo | `inventario` (`services.py`: `registrar_entrada`, `transferir`, `dar_de_baja`, `corregir`) |
+| Módulo | `inventario` (`services.py`: `registrar_entrada`, `transferir`, `dar_de_baja`, `corregir`; formularios, historial y corrección de TK-04) |
 
 **Reglas de negocio**
 - Las cantidades están en **dosis** y admiten 2 decimales (0.5 tableta).
@@ -2607,7 +2607,7 @@ Escenario: Un conteo en proceso no se imprime como definitivo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7).
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2619,13 +2619,13 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-02 | Backend | HU-01 | 5 | TK-01 | TK-04, TK-06 |
 | TK-03 | Frontend | HU-02 | 3 | TK-01 (y TK-02 para tener saldos reales) | TK-05 |
 
-**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **62 puntos**: 29 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
+**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **64 puntos**: 31 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
 
 **Backlog del MVP** (tickets restantes, se detallan al planear su sprint):
 
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
-| TK-04 | Frontend + vistas | HU-01 | 3 | TK-02 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y botón deshabilitado contra el doble envío |
+| TK-04 | Frontend | HU-01 | 5 | TK-02, TK-03 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y doble envío bloqueado con HTMX; acciones en cada renglón de Existencias; mixins comunes. **Ficha completa abajo (Ticket 4) y [guía](docs/tickets/TK-04-formularios-movimientos.md)** |
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
 | TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`); migración de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3) |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
@@ -2636,14 +2636,14 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 
 | Historia | Puntos | Tickets |
 |---|---|---|
-| HU-01 | 8 | TK-02 (5) + TK-04 (3) |
+| HU-01 | 10 | TK-02 (5) + TK-04 (5) |
 | HU-02 | 6 | TK-03 (3) + TK-05 (2) + TK-10 (1) |
 | HU-03 | 8 | TK-06 (3) + TK-07 (5) |
 | HU-04 | 5 | TK-08 (2) + TK-09 (3) |
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **62** | 13 en los 3 tickets documentados abajo + 21 en el backlog + 28 de habilitación |
+| **Total** | **64** | 13 en los 3 tickets documentados abajo + 23 en el backlog (TK-04, que también se documenta abajo, y TK-05 a TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -2725,7 +2725,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | # | Punto de integración | Lo provee | Lo consume | Contrato | Cómo se verifica |
 |---|---|---|---|---|---|
 | 1 | Modelos `Existencia`, `Movimiento`, `MotivoBaja` | TK-01 | TK-02, TK-03 | Nombres de campos de la sección 3.2; `Movimiento.Tipo` y `Movimiento.OrigenEntrada`; relaciones `existencias` y `correcciones` | Los tests de TK-02 y TK-03 importan los modelos |
-| 2 | Escritura de saldos | TK-02 | TK-03 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee | `git grep` de TK-02 y prueba de integración |
+| 2 | Escritura de saldos | TK-02 | TK-03, TK-04 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee, y los formularios de TK-04 solo llaman al servicio | `git grep` de TK-02 y prueba de integración |
 | 3 | Restricciones de la base ↔ excepciones de dominio | TK-01 | TK-02 | El servicio valida antes de escribir; la base es la última barrera. `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido` | Tests de esquema (TK-01) y de servicios (TK-02) |
 | 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03 | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
 | 5 | Permisos de los grupos | TK-01 (migración `0003`, sobre los grupos de HB-08) | TK-03 (y TK-04) | Los 2 grupos tienen `view_existencia`; *Lectura y escritura* además `add_movimiento` | Tests de vista de TK-03 con `consulta.demo` |
@@ -2738,6 +2738,9 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
+| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` de TK-04 |
+| 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`) | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL |
+| 17 | Selector `historial_movimientos` | TK-04 | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`; TK-07 puede agregar `desde` y `hasta` opcionales | Tests de selector de TK-04 |
 
 #### Prueba de integración final
 
@@ -2750,6 +2753,8 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 3 | Baja de la última Atorvastatina de María | Desaparece de la búsqueda y reaparece como "Agotado" con "Incluir sin saldo" |
 | 4 | Corrección de la entrada de Eutirox | La pantalla vuelve a mostrar 33 |
 | 5 | Al final de cada escenario | `v_conciliacion_existencia` vacía |
+| 6 | TK-04, por HTTP como `app_user`: entrada de 30 Eutirox a Carmen desde el formulario y corrección desde el historial | La pantalla muestra 63 y después 33; la conciliación queda vacía |
+| 7 | TK-04: baja de 5 Atorvastatina de María desde el formulario | El formulario responde con el error y la pantalla sigue mostrando 1 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -2768,7 +2773,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **Infra** (HB-01 a HB-04) | Sin secretos en el repositorio, en la imagen ni en Compose; solo `nginx` publica puertos; `web` corre sin `root` y solo recibe sus variables; imágenes y dependencias con versión fija | Bloqueante |
 | **BD** (TK-01, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo | Bloqueante |
-| **Frontend** (TK-03, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1 | Bloqueante |
+| **Frontend** (TK-03, TK-04, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío; toda pantalla usa `SinCacheMixin` | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
 
@@ -3173,6 +3178,152 @@ No agrega dependencias nuevas.
 **Riesgos**
 - Que la búsqueda no use el índice si la expresión del ORM no coincide exactamente con la del índice: se cubre con el test de plan de ejecución de TK-01 aplicado al selector.
 - Tablas con nombres largos en el celular: se resuelve con las tarjetas y con `text-break`.
+
+---
+
+**Ticket 4**
+
+**TK-04 · [Frontend] Formularios de entrada, transferencia y baja, e historial de movimientos con corrección**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Frontend (vistas, formularios y plantillas Django + Bootstrap 5 + HTMX) |
+| Historia | HU-01 (EP-02) |
+| Prioridad | Must |
+| Estimación | **5 puntos** (el backlog lo estimaba en 3; el alcance real son 3 formularios, el historial con la corrección, las acciones en Existencias y los mixins comunes que dejó pendientes TK-03) |
+| Rama | `feature/TK-04-formularios-movimientos` |
+| Depende de | TK-02 (servicio) y TK-03 (pantalla de Existencias, a la que agrega las acciones por renglón) |
+| Bloquea a | TK-07 (los formularios prellenados desde el renglón del conteo) |
+
+**Guía paso a paso:** [`docs/tickets/TK-04-formularios-movimientos.md`](docs/tickets/TK-04-formularios-movimientos.md).
+
+**Contexto.** Es la primera pantalla que **escribe**: hasta ahora los movimientos solo se registraban desde el servicio de TK-02 o el mock. El operador la usa a diario, muchas veces desde el celular, al recibir el medicamento que trae una familia o al dar de baja lo consumido. Cada error debe explicarse junto al campo que lo causó, y un doble clic nunca debe duplicar un movimiento.
+
+**Descripción técnica**
+
+**Tecnologías y librerías**
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| Django | 5.2 LTS | `FormView`, `ListView`, `LoginRequiredMixin`, `PermissionRequiredMixin`, formularios con validación de formato, `messages` y `get_object_or_404` |
+| Bootstrap | 5.3.9 (de `base.html`, HB-08) | Formularios (`form-control`, `form-select`, `is-invalid`), tabla en escritorio y `list-group` en el celular |
+| HTMX | 2.0.11, servido desde `static/` (TK-03) | `hx-post`, `hx-target="this"`, `hx-swap="outerHTML"`, `hx-sync="this:drop"` y `hx-disabled-elt` contra el doble envío |
+| django-htmx | 1.29.0 (TK-03) | `request.htmx` y `HttpResponseClientRedirect` (`HX-Redirect`, el *Post/Redirect/Get* con HTMX) |
+| pytest-django y pytest-playwright | Los del proyecto | Tests de formulario, de vista (`client`, `django_assert_num_queries`) y e2e con doble clic real |
+
+No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view_movimiento` ya los tienen los grupos (TK-01).
+
+1. **Mixins comunes** (`app/apps/vistas.py`, punto de integración 16; pendiente de la revisión acotada de TK-03):
+   - `SinCacheMixin`: `never_cache` y `Vary` con `HX-Request` y `HX-History-Restore-Request`.
+   - `PaginaToleranteMixin`: una página fuera de rango da la última.
+   - `HtmxLoginMixin`: `HX-Redirect` al login si la sesión vence en una petición HTMX.
+
+   `ExistenciasView` los usa sin cambiar su comportamiento, y los usarán TK-07, TK-09 y TK-11.
+
+2. **Formularios** (`apps/inventario/forms.py`). Los campos se llaman como los argumentos del servicio, para que el `campo` de `DatoInvalido` marque el control correcto (punto de integración 10):
+
+   | Formulario | Campos | Validación del formulario (formato) |
+   |---|---|---|
+   | `EntradaForm` | `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `nota` | Destino entre el Hogar y los residentes activos; medicamento activo; `entregado_por` obligatorio, de hasta 150 caracteres |
+   | `TransferenciaForm` | `origen`, `destino`, `medicamento`, `cantidad`, `nota` | El origen puede ser un residente egresado, que cede sus sobrantes; destino activo |
+   | `BajaForm` | `origen`, `medicamento`, `cantidad`, `motivo_baja`, `nota` | Motivo obligatorio, sin el reservado `CORRECCION` |
+   | `CorreccionForm` | `nota` | Opcional |
+
+   - `cantidad` es un `CantidadField`: solo dígitos ASCII y un punto con hasta 2 decimales, mayor que 0. Rechaza `1_0` y los dígitos de otros alfabetos, que `Decimal` aceptaría (pendiente de TK-02).
+   - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`.
+
+3. **Vistas** (`apps/inventario/views.py`), sin reglas de negocio:
+   - `EntradaView`, `TransferenciaView` y `BajaView` heredan de `RegistrarMovimientoView`, con `PermissionRequiredMixin("inventario.add_movimiento")`.
+   - Al guardar llaman al servicio de TK-02 y redirigen al historial de la entidad (*Post/Redirect/Get*): con HTMX, `HX-Redirect`; sin HTMX, `302`.
+   - Una excepción del servicio se muestra en su campo (`ExistenciaInsuficiente` en `cantidad`, `MismaEntidad` y `EntidadInactiva` en `destino`...), y el formulario responde `200`, porque HTMX 2 no muestra una respuesta `4xx`.
+   - Con HTMX, un error responde solo el formulario.
+   - **Prellenado por la URL** (punto de integración 15): `?origen=1&medicamento=5&cantidad=1&nota=...` abre el formulario con esos valores.
+
+4. **Historial** (`HistorialView`, `/inventario/movimientos/?entidad=&medicamento=`, permiso `inventario.view_movimiento`, los 2 grupos):
+   - Usa el selector `historial_movimientos` (punto de integración 17): movimientos de la entidad como origen o destino, del más reciente al más antiguo, con `tiene_correccion` y sin N+1.
+   - Cada renglón muestra la fecha, el tipo, el medicamento, la cantidad con signo (+ entra, − sale), el detalle (quién entregó, de o para quién, el motivo y la nota) y quién lo registró.
+   - Las marcas "Corrige #N" y "Corregido" indican las correcciones, y el botón "Corregir" aparece solo si el usuario tiene `add_movimiento`, el movimiento no es una corrección y no tiene una.
+   - Paginación de 20.
+
+5. **Corrección** (`CorreccionView`, `/inventario/movimientos/<id>/correccion/`):
+   - El `GET` confirma qué se va a registrar ("Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, con motivo Corrección de un movimiento."). El `POST` llama a `services.corregir` y vuelve al historial.
+   - Si el movimiento ya se corrigió, o es una corrección, la pantalla lo dice y no ofrece el botón. El servicio lo vuelve a validar.
+
+6. **Rutas** (`apps/inventario/urls.py`):
+
+   | Nombre | Ruta | Permiso |
+   |---|---|---|
+   | `inventario:entrada` | `/inventario/entradas/` | `add_movimiento` |
+   | `inventario:transferencia` | `/inventario/transferencias/` | `add_movimiento` |
+   | `inventario:baja` | `/inventario/bajas/` | `add_movimiento` |
+   | `inventario:historial` | `/inventario/movimientos/` | `view_movimiento` |
+   | `inventario:correccion` | `/inventario/movimientos/<id>/correccion/` | `add_movimiento` |
+
+7. **Acciones en Existencias y menú** (pendiente de TK-03):
+   - Cada renglón de la consulta (tabla y tarjetas) tiene "Historial", para los 2 grupos, y "Entrada", "Transferir" y "Baja", solo con `add_movimiento` y prellenados con la entidad y el medicamento.
+   - El menú de `base.html` agrega "Historial", "Registrar entrada", "Transferencia" y "Baja", según el permiso.
+
+8. **Diseño:**
+   - Los controles miden al menos 44 px (`static/css/app.css`), y no hay desplazamiento horizontal a 390 px.
+   - Cada campo tiene su `<label>`, y los campos con error llevan `aria-invalid` y el texto del error.
+   - No hay JavaScript propio ni en línea: el doble envío lo resuelven `hx-sync` y `hx-disabled-elt` (ADR-0002).
+
+**Fuera de alcance:**
+- Las pantallas del conteo y su botón "Registrar baja/entrada" (TK-07, que usa el prellenado de este ticket).
+- La API de escritura (V2).
+- La idempotencia por `Idempotency-Key` (V2).
+- Una búsqueda de medicamentos con autocompletado en los formularios: con 15 medicamentos basta un `<select>`, y se revisa si el catálogo crece.
+
+**Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-01)
+- [ ] Como `operador.demo`, una entrada de 30 Eutirox para Carmen, origen "Familiar", entregado por "Rosa Torres": el saldo pasa de 33 a 63, el movimiento guarda el usuario, la fecha y hora y "Rosa Torres", y la pantalla lleva al historial de Carmen con el mensaje "Entrada registrada: 30 dosis de Eutirox 100 mcg para Carmen Torres Vega.".
+- [ ] Una transferencia de 10 Paracetamol del Hogar a Carmen deja 70 y 24, con un solo movimiento `TRANSFERENCIA`.
+- [ ] Una baja de 5 Atorvastatina de María (saldo 1) muestra en el campo "Cantidad" el mensaje "Existencia insuficiente: hay 1 dosis disponible.". No se crea el movimiento y el saldo sigue en 1.
+- [ ] Una baja sin motivo marca "Motivo" como obligatorio y no guarda nada.
+- [ ] Una transferencia del Hogar al Hogar muestra "El origen y el destino deben ser distintos." en el campo "Para".
+- [ ] Un residente egresado no aparece como destino, pero sí como origen de una transferencia o una baja.
+- [ ] En el historial de María, #23 dice "Corrige #22", y "Corregir" no aparece en #22 ni en #23. Al corregir una entrada errónea se crea la baja `CORRECCION` que la referencia, el saldo vuelve a su valor y ninguno de los 2 ofrece "Corregir".
+- [ ] `consulta.demo` ve las Existencias y el historial sin botones de registrar ni "Corregir". Un `POST` directo a `/inventario/bajas/` responde `403` y no crea el movimiento.
+- [ ] Un doble clic en "Guardar" registra un solo movimiento.
+- [ ] Sin sesión, cualquier pantalla del ticket lleva al login; si la sesión vence durante un envío con HTMX, la página entera va al login.
+- [ ] Las acciones de un renglón de Existencias abren el formulario con la entidad y el medicamento ya elegidos.
+- [ ] A 390 × 844 no hay desplazamiento horizontal en los formularios, el historial ni Existencias con las acciones, y cada control mide al menos 44 px.
+- [ ] Ninguna pantalla del ticket se guarda en el navegador (`Cache-Control: no-store`), tampoco su redirección al login.
+- [ ] Sin N+1: el historial hace el mismo número de consultas con 1 y con 7 movimientos.
+- [ ] Después de cualquier secuencia de formularios, `v_conciliacion_existencia` queda vacía.
+
+**Pruebas**
+- `test_selectors.py`:
+  - El orden y el filtro de `historial_movimientos`.
+  - Las marcas de corrección.
+  - El N+1.
+  - Un `EXPLAIN` `lento` con los índices de movimiento de la consulta c.
+- `test_formularios.py`: `CantidadField` con los formatos que rechaza y los que acepta, el motivo obligatorio, sin `CORRECCION`, y los destinos activos.
+- `test_views_movimientos.py`: cada escenario de HU-01 por HTTP, como `app_user`. También el `403` de *Solo lectura*, el login sin sesión, el fragmento y el `HX-Redirect` con HTMX, y el prellenado.
+- `test_views_historial.py`: el historial, la corrección con su confirmación y sus 3 errores, los permisos y el `404`.
+- `test_views_sin_cache.py`: `no-store` y `Vary` en las 6 pantallas del inventario.
+- `test_integracion.py` (se agregan): formulario → servicio → base → Existencias → conciliación.
+- `app/e2e/test_movimientos.py`, como `operador.demo` y sin errores de JavaScript ni violaciones de CSP:
+  - La entrada.
+  - El doble clic.
+  - El error sin recargar.
+  - La corrección desde el historial.
+  - Las acciones de Existencias.
+  - El celular a 390 px.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Los tests de TK-03 siguen en verde sin cambiarlos.
+- [ ] Cobertura ≥ 90 % de `views.py` y `forms.py` de `inventario`.
+- [ ] Revisado en Chrome y Firefox de escritorio, y en Chrome de Android (o su emulación) a 390 px.
+- [ ] Sin errores en la consola del navegador ni violaciones de la CSP.
+- [ ] Lighthouse: Accesibilidad ≥ 90 en un formulario con errores y en el historial.
+- [ ] Los pendientes de TK-04 de `docs/tickets/pendientes.md` atendidos y quitados.
+- [ ] Capturas de los formularios, del historial y de las acciones en Existencias, en escritorio y celular, en el PR.
+
+**Riesgos**
+- **Que la vista termine con reglas de negocio** (por ejemplo, comparar el saldo antes de llamar al servicio). Se cubre con la revisión del PR: el formulario solo valida formato.
+- **Que el doble envío pase si HTMX no carga.** Se cubre con el e2e del doble clic y con la consola sin errores. Sin HTMX el formulario sigue funcionando, pero sin esa protección.
+- **Que las acciones por renglón rompan la consulta de TK-03 en el celular.** Se cubre con el e2e a 390 px como `operador.demo`.
 
 ---
 

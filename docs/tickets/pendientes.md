@@ -14,7 +14,7 @@ Sin pendientes. Los 3 que tenía quedaron resueltos:
 - **La revisión manual** (Chrome y Firefox, 390 px, Lighthouse y la consola sin avisos de CSP): la hizo el usuario al cerrar TK-03 y la anotó en el PR.
 - **El EXPLAIN de la consulta 1** (revisión de TK-01, hallazgo 8): `test_selectors.py` tiene 2 tests `lento`, uno con los índices trigram y otro con `ix_existencia_med_entidad`.
 
-## TK-04 · Formularios de movimientos (sin guía todavía)
+## TK-04 · Formularios de movimientos ([guía](TK-04-formularios-movimientos.md))
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
@@ -23,7 +23,7 @@ Sin pendientes. Los 3 que tenía quedaron resueltos:
 | `services._validar_cantidad` acepta `" 5 "`, `"1_0"` (se lee como 10) y dígitos Unicode, porque `Decimal` los admite; y un `\x00` en `entregado_por` o en `nota` llega a la base y da un error sin traducir | Revisión de TK-02 (`fc747a9`, PR #3), *nits* | El `CharField` de Django ya rechaza `\x00` (`ProhibitNullCharactersValidator`), pero su `DecimalField` también acepta `"1_0"` y los dígitos Unicode (hace `Decimal(str(valor).strip())`; revisión acotada de `80a0702`, *nit* 2): comprobarlo en TK-04 y, si hace falta, validar que la cantidad solo tenga dígitos y un punto, en el formulario o en `services.py`. Si la API V2 llama al servicio sin formulario, mover las 2 reglas a `services.py` con su test |
 | ADR-0002 dice que las pantallas con datos no se guardan en el navegador, pero solo `ExistenciasView` lleva `never_cache` (y `Vary` con `HX-Request` y `HX-History-Restore-Request`). `historyCacheSize: 0` y `refreshOnHistoryMiss: true` ya valen para todo lo que hereda `base.html`. Vale también para las pantallas del conteo (TK-07) y para `reportes` | Revisión acotada de TK-03 (`d987654`, PR #3), menor 4 | Un *mixin* común (por ejemplo, en `app/apps/`) con `never_cache` y el `Vary`, que usen `ExistenciasView` y las pantallas nuevas, con un test que recorra sus URL y exija `no-store` |
 
-TK-04 todavía no tiene guía, y en el readme es solo una fila del backlog (sección 6). Cuando se escriba `docs/tickets/TK-04-*.md`, estos pendientes van también en su sección 0, como en la guía de TK-03. El del *mixin* sin caché va también en la guía de TK-07 cuando se escriba.
+Los 4 están copiados en la sección 0.4 de la [guía de TK-04](TK-04-formularios-movimientos.md), con lo que hace el ticket con cada uno. Al cerrarlo se quitan de aquí, salvo la parte de la cantidad que espera a la API V2 (las 2 reglas en `services.py`), que pasa a TK-05. El *mixin* sin caché lo usarán TK-07, TK-09 y TK-11 (punto de integración 16): va también en sus guías cuando se escriban.
 
 ## TK-05 · API de existencias y V2
 

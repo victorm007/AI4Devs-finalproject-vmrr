@@ -310,7 +310,7 @@ Dejé el orden documentado en `readme.md`:
 
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
-| HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 8 |
+| HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 10 |
 | HU-02 | Consultar existencias | Responder en segundos "¿cuánto le queda a este residente?" desde la computadora o el celular | Must | 6 |
 | HU-03 | Conteo físico contra lo registrado | Detectar faltantes y mermas en cada corte, con evidencia por medicamento | Must | 8 |
 
@@ -332,11 +332,11 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | Épica | Funcionalidades (1.2) | Historias y habilitadores | Tickets | Puntos | Prioridad | Semanas |
 |---|---|---|---|---|---|---|
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
-| **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 13 | Must | 3–4 |
+| **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
 | **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 15 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **62** | | |
+| **Total** | | | | **64** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -424,19 +424,19 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 1 | **HB-01 a HB-04**: contenedores `db`, `web` y `nginx`, conexión con los 2 usuarios de base de datos y modelo de usuario (sección 6) | 10 |
 | 2 | **HB-05 a HB-09**: catálogo, residentes y pautas (sección 3: D2, D3 y D6), login, grupos y habilitadores en `/admin/` | 13 |
 | 3 | **TK-01**: esquema de existencias, movimientos y conteos (sección 6) | 5 |
-| 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 8 |
+| 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 10 |
 | 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
 | 5–6 | **HU-03** (captura, diferencias y cierre) | 8 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 62 puntos (sección 6), unos 10 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 64 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
 
 **Avance al 29 de noviembre de 2026:**
 - **Terminado:** 12 tickets (HB-01 a HB-09 y TK-01 a TK-03), con 36 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 9 tickets con 26 puntos (24 sin HU-05).
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días.
+- **Pendiente:** 9 tickets con 28 puntos (26 sin HU-05). TK-04 pasó de 3 a 5 puntos al detallarse.
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe justo hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días, contra 28 pendientes. Si no alcanza, HU-05 es lo primero que sale.
 - **Margen:** es poco, por 3 motivos:
   - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
   - TK-07 y HB-10 valen 5 puntos cada uno.
@@ -465,10 +465,10 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 |---|---|
 | Épica | EP-02 · Registro de movimientos de inventario |
 | Prioridad | Must (1 de 3) |
-| Estimación | 8 puntos |
+| Estimación | 10 puntos (TK-02 y TK-04) |
 | Funcionalidades | 3 (existencias por entidad) y 8 (trazabilidad mínima) de la sección 1.2 |
 | Depende de | Habilitadores de EP-01: login, catálogo de medicamentos, residentes |
-| Módulo | `inventario` (`services.py`: `registrar_entrada`, `transferir`, `dar_de_baja`, `corregir`) |
+| Módulo | `inventario` (`services.py`: `registrar_entrada`, `transferir`, `dar_de_baja`, `corregir`; formularios, historial y corrección de TK-04) |
 
 **Reglas de negocio**
 - Las cantidades están en **dosis** y admiten 2 decimales (0.5 tableta).
