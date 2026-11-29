@@ -85,8 +85,10 @@ class ExistenciasView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
     def handle_no_permission(self):
         # Sesión vencida durante una búsqueda HTMX: redirige la página entera al login (en vez
         # de meter el login dentro de #resultados), con la consulta completa en next. Con
-        # sesión y sin permiso, el 403 de siempre (design, decisión 6)
-        if self.request.htmx and not self.request.user.is_authenticated:
+        # sesión y sin permiso, el 403 de siempre (design, decisión 6). Una restauración del
+        # historial sin sesión recibe el 302 normal al login: HTMX no sigue HX-Redirect al
+        # restaurar y dejaría la página en blanco (segunda revisión de TK-03, decisión 2)
+        if self._es_fragmento() and not self.request.user.is_authenticated:
             consulta = QueryDict(mutable=True)
             consulta[self.get_redirect_field_name()] = self.request.get_full_path()
             login = resolve_url(self.get_login_url() or settings.LOGIN_URL)

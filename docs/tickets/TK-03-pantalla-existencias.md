@@ -429,14 +429,17 @@ def dosis(valor) -> str:
 {% block title %}Existencias{% endblock %}
 {% block content %}
   <h1 class="h3 mb-3">Existencias</h1>
+  {# Enter (submit): HTMX cancela el envío nativo. novalidate: el servidor valida y responde el aviso #}
   <form id="filtros"
         method="get"
+        novalidate
         action="{% url 'inventario:existencias' %}"
         class="row g-2 align-items-end mb-2"
         hx-get="{% url 'inventario:existencias' %}"
         hx-target="#resultados"
         hx-push-url="true"
-        hx-trigger="input changed delay:300ms from:#id_q, change"
+        hx-sync="this:replace"
+        hx-trigger="input changed delay:300ms from:#id_q, change, submit"
         hx-indicator="#cargando">
     <div class="col-12 col-md-4">
       <label for="{{ form.q.id_for_label }}" class="form-label">{{ form.q.label }}</label>
@@ -468,17 +471,15 @@ def dosis(valor) -> str:
   <div id="cargando"
        class="htmx-indicator text-body-secondary small mb-2"
        role="status">Buscando…</div>
-  <div id="resultados" aria-live="polite">{% include "inventario/_resultados.html" %}</div>
+  <div id="resultados" aria-live="polite">{% include "inventario/_resultados.html" with pagina_completa=True %}</div>
 {% endblock %}
 ```
 
-`templates/inventario/_aviso.html` (se usa en la página y, con `oob`, en la respuesta HTMX):
+`templates/inventario/_aviso.html` (se usa en la página y, con `oob`, en la respuesta HTMX). En la página dibuja una vez el contenedor `#aviso`; con `oob` solo manda su contenido, y el contenedor `role="status"` permanece:
 
 ```django
-<div id="aviso" role="status" {% if oob %}hx-swap-oob="true"{% endif %}>
-  {% if form.q.errors %}
-    <div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>
-  {% endif %}
+<div {% if oob %}hx-swap-oob="innerHTML:#aviso"{% else %}id="aviso" role="status"{% endif %}>
+  {% if form.q.errors %}<div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>{% endif %}
 </div>
 ```
 
@@ -486,8 +487,8 @@ def dosis(valor) -> str:
 
 ```django
 {% load inventario_extras %}
-{# En una respuesta HTMX válida, borra el aviso que pudiera haber quedado #}
-{% if request.htmx %}<div id="aviso" role="status" hx-swap-oob="true"></div>{% endif %}
+{# En el fragmento HTMX, vacía el aviso que pudiera haber quedado; el contenedor #aviso permanece #}
+{% if not pagina_completa %}<div hx-swap-oob="innerHTML:#aviso"></div>{% endif %}
 {% if existencias %}
   <p class="small text-body-secondary mb-2">{{ paginator.count }} resultado{{ paginator.count|pluralize }}</p>
   {# Escritorio (≥ 768 px): tabla #}
@@ -688,7 +689,7 @@ def test_peticion_htmx_devuelve_solo_el_fragmento(cliente_consulta):
     respuesta = cliente_consulta.get(URL, {"q": "losartan"}, headers=HTMX)
     html = respuesta.content.decode()
     assert "<html" not in html
-    assert 'id="aviso"' in html and 'hx-swap-oob="true"' in html   # limpia el aviso anterior
+    assert 'hx-swap-oob="innerHTML:#aviso"' in html   # vacía el aviso anterior
 
 
 def test_busqueda_corta_no_cambia_la_lista(cliente_consulta):
@@ -951,6 +952,16 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 > | El *fixture* `pagina` de los e2e esperaba solo la URL | También `wait_for_load_state("load")` | Escribir o pulsar Enter enseguida le ganaba a HTMX: fallo intermitente (disputa aceptada) |
 >
 > Además hay tests de la fecha en hora de Ciudad de México (m8) y de `make test` sin los e2e en `tests/test_makefile.py` (m6). m9, la huella de los estáticos, va a HB-10.
+>
+> **Ajustes de la revisión acotada de `d987654`** (cambio de OpenSpec `tk-03-ajustes-revision-2`):
+>
+> | Antes | Ahora | Por qué |
+> |---|---|---|
+> | Con `historyCacheSize: 0`, HTMX pedía la página con `HX-History-Restore-Request`, y sin sesión la vista respondía `HX-Redirect` | `"refreshOnHistoryMiss": true` en `htmx-config`: "Atrás" recarga la página completa, que sin sesión pasa por el `302` al login. `HX-Redirect` queda solo para las búsquedas en vivo, y una restauración del historial sin sesión recibe el `302` | HTMX 2.0.11 no sigue `HX-Redirect` al restaurar el historial y dejaba la página en blanco (mayor) |
+> | El e2e de "Atrás con la sesión cerrada" aceptaba una página en blanco | Exige el login, con la búsqueda de "losartan" en `next` | El test pasaba con el fallo (mayor) |
+> | "Atrás" con la sesión activa sin e2e | `test_atras_con_la_sesion_activa`: "losartan", sus 3 renglones y la página recargada | Ahora siempre pasa por el servidor (menor 1) |
+>
+> El código de este documento (plantillas, `hx-trigger` y el test del fragmento) se actualizó a lo implementado (menor 3). Pasan a `pendientes.md`: el *mixin* `never_cache` común (TK-04 y TK-07), `?page=0`, `?page=-1` y `?page=last`, y `llevar_a_25_existencias` repetida.
 
 ---
 
@@ -970,7 +981,8 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 | `'WSGIRequest' object has no attribute 'htmx'` | Falta el middleware de `django-htmx` | Paso 1 |
 | Al escribir no pasa nada | HTMX no cargó (404 en `htmx.min.js`) o la CSP lo bloqueó | Consola del navegador; ejecuta `collectstatic` y revisa la ruta del `<script>` |
 | La página completa aparece dentro de la tabla | La vista no distingue la petición HTMX | `get_template_names` y la cabecera `HX-Request` |
-| El aviso "al menos 3 caracteres" no desaparece | Falta el `<div id="aviso" hx-swap-oob="true">` en `_resultados.html` | Paso 7 |
+| El aviso "al menos 3 caracteres" no desaparece | Falta el `<div hx-swap-oob="innerHTML:#aviso">` en `_resultados.html` | Paso 7 |
+| "Atrás" deja la página en blanco | Falta `"refreshOnHistoryMiss": true` en `htmx-config`, o la vista responde `HX-Redirect` a una restauración del historial sin sesión | `base.html` y `handle_no_permission` (segunda revisión, abajo) |
 | La búsqueda "losartan" no encuentra "Losartán" | La expresión del ORM no es `f_unaccent(lower(...))` o no se normalizó `q` | Paso 3: `_sin_acentos` y `normalizar` |
 | `TemplateSyntaxError: Invalid block tag 'querystring'` | Django menor a 5.1 | El proyecto usa Django 5.2 LTS |
 | `SynchronousOnlyOperation` en los tests de Playwright | Falta `DJANGO_ALLOW_ASYNC_UNSAFE=true` | Comando 2 de la sección 5 |

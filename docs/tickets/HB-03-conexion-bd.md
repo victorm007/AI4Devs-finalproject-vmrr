@@ -111,7 +111,7 @@ docker compose up -d --build web   # instala Argon2 y psycopg en la imagen
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.local"
 pythonpath = ["."]  # para que los tests puedan hacer "from pruebas import ejecutar_sql"
-testpaths = ["apps", "config", "e2e"]
+testpaths = ["apps", "config"]  # los e2e de app/e2e/ corren aparte (make e2e), desde TK-03
 # Un marcador mal escrito (@pytest.mark.lent) es un error, no un test que corre sin filtro
 addopts = "--strict-markers"
 markers = [

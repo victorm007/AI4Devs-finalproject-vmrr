@@ -646,7 +646,7 @@ La configuración `config.settings.prod` NO DEBE (MUST NOT) repetir la redirecci
 
 ### Requirement: Makefile de desarrollo local
 
-El `Makefile` de la raíz DEBE (MUST) listar con `make help` sus 18 comandos con su descripción, y cada *target* DEBE (MUST) ejecutar los mismos comandos directos de la guía: `make migrate` es `./scripts/migrate.sh`, `make test` corre `pytest` en `web` como `app_owner` y `make mock` carga el mock con `cargar_mock.sql` como `app_owner`. La contraseña de `app_owner` NO DEBE (MUST NOT) aparecer en lo que `make` imprime ni en los argumentos de `docker compose`. La lee el shell al ejecutar la receta: de `DB_OWNER_PASSWORD` del entorno si está definida, y si no, de la primera línea que la define en `.env`.
+El `Makefile` de la raíz DEBE (MUST) listar con `make help` sus 18 comandos con su descripción, y cada *target* DEBE (MUST) ejecutar los mismos comandos directos de la guía: `make migrate` es `./scripts/migrate.sh`, `make test` corre `pytest` en `web` como `app_owner`, sin los e2e (van aparte con `make e2e`, como en el CI; TK-03), y `make mock` carga el mock con `cargar_mock.sql` como `app_owner`. La contraseña de `app_owner` NO DEBE (MUST NOT) aparecer en lo que `make` imprime ni en los argumentos de `docker compose`. La lee el shell al ejecutar la receta: de `DB_OWNER_PASSWORD` del entorno si está definida, y si no, de la primera línea que la define en `.env`.
 
 #### Scenario: make help lista los comandos (TK-01, criterio 3)
 

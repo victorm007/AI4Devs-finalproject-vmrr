@@ -38,14 +38,25 @@ Ajustes de la revisión de TK-03 (tk-03-ajustes-revision):
 - m2: test_atras_con_la_sesion_cerrada_fuera_de_la_pagina reproduce el riesgo real: 2 búsquedas
   en vivo (2 entradas de historial que HTMX puso en el mismo documento), la sesión se borra sin
   navegar y "Atrás". Rojo esperado: HTMX restaura desde sessionStorage la instantánea de
-  "losartan", con sus 3 renglones, sin pasar por el servidor. Verde esperado (historyCacheSize
-  en 0): HTMX pide la página con HX-History-Restore-Request, la vista sin sesión responde un
-  HX-Redirect al login y no queda ningún renglón.
+  "losartan", con sus 3 renglones, sin pasar por el servidor. Verde esperado (corregido en la
+  segunda revisión: historyCacheSize en 0 y refreshOnHistoryMiss en true): "Atrás" recarga la
+  página completa, la vista sin sesión responde el 302 al login con la búsqueda en next y no
+  queda ningún renglón (design de tk-03-ajustes-revision-2, decisión 1).
+
+Ajustes de la segunda revisión de TK-03 (tk-03-ajustes-revision-2):
+- Mayor: test_atras_con_la_sesion_cerrada_fuera_de_la_pagina exige llegar al login, con un next
+  a /existencias/ con q=losartan, y el campo de usuario visible. Rojo esperado: HTMX pide la
+  página con HX-History-Restore-Request, la vista responde un HX-Redirect que HTMX no sigue al
+  restaurar, la URL se queda en ?q=losartan y la página en blanco (sin #id_username).
+- Menor 1: test_atras_con_la_sesion_activa. Rojo esperado: HTMX restaura la búsqueda de
+  "losartan" cambiando el body sin recargar la página, así que la marca window.__sin_recarga
+  sigue en true.
 """
 
 import re
 import threading
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.db import connection
@@ -305,13 +316,49 @@ def test_atras_con_la_sesion_cerrada_fuera_de_la_pagina(pagina):
     # vencido; sessionStorage sigue intacto
     pagina.context.clear_cookies()
     pagina.go_back()
-    # Control: "Atrás" sí volvió a la búsqueda de "losartan". Si HTMX sigue el HX-Redirect, la
-    # URL puede pasar después al login: cualquiera de las 2 prueba que ya no es la de paracetamol
-    expect(pagina).to_have_url(re.compile(r"/accounts/login/|[?&]q=losartan(&|$)"))
-    # Ningún renglón: to_have_count reintenta mientras HTMX pide la página al servidor. No se
-    # exige llegar al login: en la restauración del historial HTMX podría no seguir el
-    # HX-Redirect, y basta con que no se vean Existencias
+    # "Atrás" recarga la búsqueda de "losartan" (refreshOnHistoryMiss), y sin sesión el servidor
+    # lleva al login con esa búsqueda en next (segunda revisión de TK-03, mayor). to_have_url
+    # reintenta mientras la página se recarga
+    expect(pagina).to_have_url(re.compile(r"/accounts/login/\?"))
+    partes = urlsplit(pagina.url)
+    assert partes.path == "/accounts/login/", pagina.url
+    # next es la URL que puso HTMX con hx-push-url, que lleva también los filtros vacíos
+    # (entidad=&principio_activo=&medicamento=): se compara la búsqueda, no la cadena
+    proxima = parse_qs(partes.query).get("next")
+    assert proxima is not None and len(proxima) == 1, pagina.url
+    destino = urlsplit(proxima[0])
+    assert destino.path == "/existencias/", proxima
+    assert parse_qs(destino.query).get("q") == ["losartan"], proxima
+    # El formulario de acceso a la vista: no una página en blanco
+    expect(pagina.locator("#id_username")).to_be_visible()
+    # Ningún renglón de Existencias
     expect(pagina.locator(RENGLONES)).to_have_count(0)
+    expect(pagina.locator('[data-test="existencia"]')).to_have_count(0)
+
+
+def test_atras_con_la_sesion_activa(pagina):
+    # Scenario: Atrás con la sesión activa (segunda revisión de TK-03, menor 1)
+    # Una marca en la ventana: si "Atrás" recarga la página desde el servidor, desaparece
+    pagina.evaluate("window.__sin_recarga = true")
+    buscar(pagina).fill("losartan")
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=losartan(&|$)"))
+    buscar(pagina).fill("paracetamol")
+    # Paracetamol del Hogar y de Carmen (Tempra, con saldo 0, solo sale con "Incluir sin saldo")
+    expect(pagina.locator(RENGLONES)).to_have_count(2)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=paracetamol(&|$)"))
+    # Control: las búsquedas en vivo no recargan la página, así que la marca sigue
+    assert pagina.evaluate("window.__sin_recarga === true")
+    pagina.go_back()
+    # Primero las aserciones que reintentan: solo se cumplen con la búsqueda de "losartan" ya
+    # puesta (antes de la recarga, "Buscar" dice "paracetamol" y hay 2 renglones)
+    expect(pagina.locator("#id_q")).to_have_value("losartan")
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=losartan(&|$)"))
+    # Con la página ya cargada, la marca desapareció: se recargó desde el servidor, no se
+    # restauró cambiando el body
+    pagina.wait_for_load_state("load")
+    assert pagina.evaluate("window.__sin_recarga !== true")
 
 
 def test_el_servidor_corre_como_app_user():

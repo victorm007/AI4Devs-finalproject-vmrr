@@ -2849,7 +2849,7 @@ No agrega dependencias nuevas.
 1. **Consulta reutilizable** (`apps/inventario/selectors.py`): `buscar_existencias(*, entidad=None, medicamento=None, principio_activo=None, q=None, incluir_sin_saldo=False) -> QuerySet[Existencia]`.
    - `select_related("entidad", "entidad__residente", "medicamento", "medicamento__presentacion")`, para evitar N+1.
    - `q` busca en el nombre comercial y en los principios activos, con la expresión `f_unaccent(lower(...))` de la sección 3.3, para que se usen los índices trigram. El endpoint `GET /existencias` reutilizará esta función.
-   - Orden: el Hogar primero (`entidad__tipo`: `HOGAR` < `RESIDENTE`), después el residente por apellido y nombre, y después el nombre comercial.
+   - Orden: el Hogar primero (`entidad__tipo`: `HOGAR` < `RESIDENTE`), después el residente por primer apellido, primer nombre, segundo apellido, segundo nombre y la Entidad, todo sin acentos, y después el nombre comercial, la concentración y el `id`. Así, 2 residentes homónimos no intercalan sus renglones y la paginación es estable.
 
 2. **Formulario de filtros** (`apps/inventario/forms.py`, `FiltroExistenciasForm`, por `GET`):
 
@@ -2865,18 +2865,18 @@ No agrega dependencias nuevas.
    - `LoginRequiredMixin` + `PermissionRequiredMixin("inventario.view_existencia")`: los 2 grupos pueden consultar.
    - Paginación de 20.
    - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, o si HTMX restaura el historial (`HX-History-Restore-Request`), la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
-   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX): con la sesión cerrada, "Atrás" no muestra Existencias. Una página fuera de rango muestra la última.
+   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX). Con `refreshOnHistoryMiss: true`, "Atrás" recarga la página completa desde el servidor: con sesión muestra la búsqueda anterior, y con la sesión cerrada lleva al login, sin mostrar Existencias. Si la sesión vence durante una búsqueda en vivo, la vista responde `HX-Redirect` al login; en una restauración del historial, la redirección normal. Una página fuera de rango muestra la última.
    - Si `q` tiene 1 o 2 caracteres, responde la cabecera `HX-Reswap: none`, para que la lista no cambie, y muestra el aviso "Escribe al menos 3 caracteres" con `hx-swap-oob`.
 
 4. **Interacción HTMX** en el formulario:
 
    ```html
    <form hx-get="{% url 'inventario:existencias' %}" hx-target="#resultados"
-         hx-trigger="input changed delay:300ms from:#id_q, change"
+         hx-trigger="input changed delay:300ms from:#id_q, change, submit"
          hx-push-url="true" hx-indicator="#cargando">
    ```
 
-   - La búsqueda se lanza 300 ms después de dejar de escribir, y al cambiar un `select` o el *checkbox*.
+   - La búsqueda se lanza 300 ms después de dejar de escribir, al cambiar un `select` o el *checkbox*, y con Enter (`submit`: HTMX cancela el envío nativo, así que la página no se recarga).
    - `hx-push-url` mantiene los filtros en la URL, así se puede compartir o guardar.
    - El contenedor `#resultados` tiene `aria-live="polite"`, para que un lector de pantalla anuncie el cambio.
    - Sin JavaScript propio en línea: HTMX se sirve desde `static/`, compatible con la `Content-Security-Policy` de Nginx (sección 2.5).

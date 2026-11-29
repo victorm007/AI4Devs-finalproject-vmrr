@@ -1762,6 +1762,38 @@ La revisión manual queda hecha: Chrome y Firefox, 390 px, Lighthouse y la conso
 
 ---
 
+## Prompt 62 — Usuario
+
+(Tras la revisión acotada de `d987654`: 0 bloqueantes, 1 mayor, 5 menores y 2 *nits*.) ¿Cuáles son los hallazgos de la última revisión adversarial de TK-03? ¿Puedes revisar la recomendación que guardaste para atenderlos? Sí, apruebo así. (Tras el plan:) Apruebo.
+
+---
+
+## Respuesta 62 — Claude
+
+**El mayor lo introdujo `d987654`:** con la sesión vencida o cerrada en otra pestaña, "Atrás" dejaba la página en blanco. Con `historyCacheSize: 0`, HTMX pedía la página con `HX-History-Restore-Request`, la vista sin sesión respondía `HX-Redirect`, y HTMX 2.0.11 no sigue esa cabecera al restaurar el historial. El e2e pasaba igual.
+
+**Los ajustes** van en el cambio de OpenSpec `tk-03-ajustes-revision-2`, con `implementar-ticket`:
+- **Mayor:** `refreshOnHistoryMiss: true` en `htmx-config`. Así, "Atrás" recarga la página completa, y sin sesión pasa por el `302` al login. Como segunda barrera, `HX-Redirect` queda solo para las búsquedas en vivo, y una restauración del historial sin sesión recibe el `302`. El e2e exige llegar al login.
+- **Menor 1:** un e2e de "Atrás" con la sesión activa: vuelve "losartan" con sus 3 renglones, y la página se recargó.
+- **Menores 3 y 5:** la ficha de TK-03 recoge los desempates del orden, Enter y `refreshOnHistoryMiss`. El código de las guías de TK-03 y HB-03 se puso al día, y el requisito del `Makefile` recupera la cláusula "sin los e2e".
+
+**Un test se corrigió antes de congelarlo.** El rojo mostró que la URL que publica HTMX lleva también los filtros vacíos (`&entidad=&principio_activo=&medicamento=`). El e2e ahora compara la búsqueda dentro de `next`, no la cadena exacta.
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 537 pasan y 1 se omite, con 99,05 % de cobertura |
+| `lento` y e2e | 5 y 15 en verde |
+
+**Pasan a `pendientes.md`:**
+- **TK-04 y TK-07:** un *mixin* común con `never_cache` para las pantallas con datos (menor 4).
+- **Al tocar el archivo:** `?page=0`, `?page=-1` y `?page=last` (menor 2), y `llevar_a_25_existencias` repetida (*nit* 1).
+
+El *nit* 2 se queda como está: la respuesta 61 ya está registrada.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2238,7 +2270,7 @@ No agrega dependencias nuevas.
 1. **Consulta reutilizable** (`apps/inventario/selectors.py`): `buscar_existencias(*, entidad=None, medicamento=None, principio_activo=None, q=None, incluir_sin_saldo=False) -> QuerySet[Existencia]`.
    - `select_related("entidad", "entidad__residente", "medicamento", "medicamento__presentacion")`, para evitar N+1.
    - `q` busca en el nombre comercial y en los principios activos, con la expresión `f_unaccent(lower(...))` de la sección 3.3, para que se usen los índices trigram. El endpoint `GET /existencias` reutilizará esta función.
-   - Orden: el Hogar primero (`entidad__tipo`: `HOGAR` < `RESIDENTE`), después el residente por apellido y nombre, y después el nombre comercial.
+   - Orden: el Hogar primero (`entidad__tipo`: `HOGAR` < `RESIDENTE`), después el residente por primer apellido, primer nombre, segundo apellido, segundo nombre y la Entidad, todo sin acentos, y después el nombre comercial, la concentración y el `id`. Así, 2 residentes homónimos no intercalan sus renglones y la paginación es estable.
 
 2. **Formulario de filtros** (`apps/inventario/forms.py`, `FiltroExistenciasForm`, por `GET`):
 
@@ -2254,18 +2286,18 @@ No agrega dependencias nuevas.
    - `LoginRequiredMixin` + `PermissionRequiredMixin("inventario.view_existencia")`: los 2 grupos pueden consultar.
    - Paginación de 20.
    - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, o si HTMX restaura el historial (`HX-History-Restore-Request`), la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
-   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX): con la sesión cerrada, "Atrás" no muestra Existencias. Una página fuera de rango muestra la última.
+   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX). Con `refreshOnHistoryMiss: true`, "Atrás" recarga la página completa desde el servidor: con sesión muestra la búsqueda anterior, y con la sesión cerrada lleva al login, sin mostrar Existencias. Si la sesión vence durante una búsqueda en vivo, la vista responde `HX-Redirect` al login; en una restauración del historial, la redirección normal. Una página fuera de rango muestra la última.
    - Si `q` tiene 1 o 2 caracteres, responde la cabecera `HX-Reswap: none`, para que la lista no cambie, y muestra el aviso "Escribe al menos 3 caracteres" con `hx-swap-oob`.
 
 4. **Interacción HTMX** en el formulario:
 
    ```html
    <form hx-get="{% url 'inventario:existencias' %}" hx-target="#resultados"
-         hx-trigger="input changed delay:300ms from:#id_q, change"
+         hx-trigger="input changed delay:300ms from:#id_q, change, submit"
          hx-push-url="true" hx-indicator="#cargando">
    ```
 
-   - La búsqueda se lanza 300 ms después de dejar de escribir, y al cambiar un `select` o el *checkbox*.
+   - La búsqueda se lanza 300 ms después de dejar de escribir, al cambiar un `select` o el *checkbox*, y con Enter (`submit`: HTMX cancela el envío nativo, así que la página no se recarga).
    - `hx-push-url` mantiene los filtros en la URL, así se puede compartir o guardar.
    - El contenedor `#resultados` tiene `aria-live="polite"`, para que un lector de pantalla anuncie el cambio.
    - Sin JavaScript propio en línea: HTMX se sirve desde `static/`, compatible con la `Content-Security-Policy` de Nginx (sección 2.5).

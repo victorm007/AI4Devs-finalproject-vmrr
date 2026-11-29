@@ -6,10 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Inicio{% endblock %} · Medicamentos del Hogar</title>
     {# HTMX 2 no inserta su <style> del indicador, que la CSP bloquearía: lo define app.css. #}
-    {# historyCacheSize 0: sin instantáneas de la página en sessionStorage; con "Atrás", HTMX la #}
-    {# pide al servidor, que sin sesión lleva al login (revisión de TK-03, m2; ADR-0021) #}
+    {# historyCacheSize 0: sin instantáneas de la página en sessionStorage (revisión de TK-03, m2). #}
+    {# refreshOnHistoryMiss: sin instantánea, "Atrás" recarga la página completa desde el servidor, #}
+    {# que sin sesión lleva al login con el 302 (segunda revisión de TK-03, mayor; ADR-0021) #}
     <meta name="htmx-config"
-          content='{"includeIndicatorStyles": false, "historyCacheSize": 0}'>
+          content='{"includeIndicatorStyles": false, "historyCacheSize": 0, "refreshOnHistoryMiss": true}'>
     <link rel="stylesheet" href="{% static 'css/vendor/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
     <script src="{% static 'js/vendor/htmx.min.js' %}" defer></script>

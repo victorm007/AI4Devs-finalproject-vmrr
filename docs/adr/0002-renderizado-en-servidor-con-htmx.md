@@ -3,7 +3,7 @@
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-16
 - **Actualización:** 2026-11-23, HB-08: versión fija de Bootstrap (5.3.9), sin cambiar la decisión
-- **Actualización:** 2026-11-28, revisión de TK-03: la restauración del historial de HTMX (`HX-History-Restore-Request`) también recibe la página completa, y las pantallas con datos no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0`). No cambia la decisión
+- **Actualización:** 2026-11-28, revisión de TK-03: la restauración del historial de HTMX (`HX-History-Restore-Request`) también recibe la página completa, y las pantallas con datos no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0`). Con `refreshOnHistoryMiss: true` (segunda revisión de TK-03), "Atrás" recarga la página completa desde el servidor, que sin sesión lleva al login. No cambia la decisión
 - **Capabilities afectadas:** `accounts`, `inventario`, `conteos`, `reportes`
 - **Fuentes:** `readme.md` §2.1, §2.2, §2.5, §4.1 y §6 (TK-03, TK-04, HB-08 y criterios de revisión); `CLAUDE.md` ("Stack tecnológico estricto" y "Frontend y vistas")
 

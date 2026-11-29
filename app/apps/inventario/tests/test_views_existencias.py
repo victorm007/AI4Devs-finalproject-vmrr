@@ -39,6 +39,13 @@ Ajustes de la revisión de TK-03 (tk-03-ajustes-revision):
 - Nit: submit en el hx-trigger del formulario. Rojo esperado: hoy no está.
 - m8 (fecha en hora de Ciudad de México) y m5 (django_assert_num_queries) nacen en verde: son
   de regresión, porque TK-03 ya da ese comportamiento sin un test que lo fije.
+
+Ajustes de la segunda revisión de TK-03 (tk-03-ajustes-revision-2):
+- Mayor: test_sin_sesion_la_restauracion_del_historial_va_al_login. Rojo esperado: la vista
+  responde a la restauración del historial sin sesión un 200 con HX-Redirect, que HTMX no sigue
+  al restaurar y deja la página en blanco; se exige el 302 al login, sin HX-Redirect.
+- Mayor: test_htmx_recarga_la_pagina_al_volver_atras. Rojo esperado: htmx-config no tiene
+  refreshOnHistoryMiss.
 """
 
 import html as html_lib
@@ -414,6 +421,18 @@ def test_htmx_no_guarda_instantaneas_del_historial(cliente_consulta):
     assert configuracion.get("includeIndicatorStyles") is False, configuracion
 
 
+def test_htmx_recarga_la_pagina_al_volver_atras(cliente_consulta):
+    # Scenario: Respuestas sin caché (revisión de TK-03, m2): refreshOnHistoryMiss en true, para
+    # que "Atrás" recargue la página completa desde el servidor (segunda revisión de TK-03,
+    # mayor; design, decisión 1)
+    respuesta = cliente_consulta.get(URL)
+    assert respuesta.status_code == 200
+    configuracion = configuracion_htmx(respuesta.content.decode())
+    assert configuracion.get("refreshOnHistoryMiss") is True, configuracion
+    # Control: es la configuración de la página, con historyCacheSize en 0
+    assert configuracion.get("historyCacheSize") == 0, configuracion
+
+
 # ---------------------------------------------------------------------------------------------
 # Búsqueda demasiado corta, estado vacío y filtros
 # ---------------------------------------------------------------------------------------------
@@ -675,6 +694,17 @@ def test_sin_sesion_en_htmx_redirige_la_pagina_entera(client, db):
         "/accounts/login/",
         "/existencias/?q=losartan&entidad=103",
     )
+    assert RENGLON not in respuesta.content.decode()
+
+
+def test_sin_sesion_la_restauracion_del_historial_va_al_login(client, db):
+    # Scenario: Restauración del historial sin sesión (segunda revisión de TK-03, mayor)
+    respuesta = client.get(URL, {"q": "losartan"}, headers=RESTAURAR_HISTORIAL)
+    # La redirección normal al login, con la consulta en next: el XHR de HTMX la sigue
+    assert respuesta.status_code == 302, (respuesta.status_code, respuesta.headers)
+    assert siguiente(respuesta["Location"]) == ("/accounts/login/", "/existencias/?q=losartan")
+    # Sin HX-Redirect: HTMX no lo sigue al restaurar el historial y dejaría la página en blanco
+    assert "HX-Redirect" not in respuesta.headers, respuesta.headers
     assert RENGLON not in respuesta.content.decode()
 
 
