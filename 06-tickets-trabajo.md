@@ -1812,7 +1812,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-02 | Backend | HU-01 | 5 | TK-01 | TK-04, TK-06 |
 | TK-03 | Frontend | HU-02 | 3 | TK-01 (y TK-02 para tener saldos reales) | TK-05 |
 
-**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **54 puntos**: 21 de las historias, 5 de TK-01 y 28 de habilitación.
+**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **62 puntos**: 29 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
 
 **Backlog del MVP** (tickets restantes, se detallan al planear su sprint):
 
@@ -1820,19 +1820,25 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 |---|---|---|---|---|---|
 | TK-04 | Frontend + vistas | HU-01 | 3 | TK-02 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y botón deshabilitado contra el doble envío |
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
-| TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`) |
-| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: captura en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
+| TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`); migración de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3) |
+| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
+| TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` |
+| TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión) y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
+| TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
+| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
 | HU-01 | 8 | TK-02 (5) + TK-04 (3) |
-| HU-02 | 5 | TK-03 (3) + TK-05 (2) |
+| HU-02 | 6 | TK-03 (3) + TK-05 (2) + TK-10 (1) |
 | HU-03 | 8 | TK-06 (3) + TK-07 (5) |
+| HU-04 | 5 | TK-08 (2) + TK-09 (3) |
+| HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **54** | 13 en los 3 tickets documentados abajo + 13 en el backlog + 28 de habilitación |
+| **Total** | **62** | 13 en los 3 tickets documentados abajo + 21 en el backlog + 28 de habilitación |
 
-Quedan fuera de esta cuenta los endpoints `GET /medicamentos` y `GET /reportes/mensual`, que se estimarán con la historia de reportes.
+Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
 **Tickets de habilitación** (semanas 1 y 2, y HB-10 en la semana 6; detalle al final de esta sección):
 
@@ -1875,7 +1881,7 @@ flowchart LR
     T1 --> T3["TK-03 · Frontend<br/>pantalla de existencias"]
     T2 --> INT{{"Prueba de integración<br/>los 3 en main"}}
     T3 --> INT
-    INT --> BL["Backlog<br/>TK-04 a TK-07"]
+    INT --> BL["Backlog<br/>TK-04 a TK-11"]
     BL --> H10["HB-10 · semana 6<br/>despliegue en el hogar,<br/>respaldos y demo local"]
     T1 -. "scripts y ensayo" .-> H10
 ```
@@ -1884,7 +1890,16 @@ flowchart LR
 1. **TK-01 después de HB-07 y HB-08, y sin paralelo entre los TK.** Crea las tablas, los permisos de los grupos y los *fixtures* de prueba que usan los otros 2. Se integra a `main` antes de empezar TK-02 o TK-03.
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
-4. **HB-10 al final, en la semana 6.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`. La instalación en el servidor del hogar (parte B) espera al MVP integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01. Conviene adelantar la parte A: la semana 6 es la última, y la parte B necesita una noche para comprobar el cron.
+4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que van primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron.
+5. **El backlog, primero lo *Must*, con HB-10 intercalado:**
+   1. **HB-10, parte A.** No depende de ningún ticket pendiente.
+   2. **Lo *Must*:** TK-04 → TK-06 → TK-07 (HU-01 y HU-03), que es la cadena más larga, y TK-05 → TK-10, que completa HU-02.
+   3. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
+   4. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
+   5. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
+   6. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+
+   Las partes B y C dependen de que el servidor del hogar y la máquina de la demo estén disponibles, y eso no lo resuelve el ritmo de los tickets. Si el servidor no está listo al terminar TK-07, se sigue con TK-08 y TK-09 sin esperarlo, y la parte B se hace en cuanto lo esté.
 
 **Archivos que tocan varios tickets** (reglas para evitar conflictos):
 
@@ -1913,7 +1928,9 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
-| 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado` y `ConteoSinRenglones` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
+| 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
+| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo | Tests de selector y de contrato de TK-08 |
+| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
 
 #### Prueba de integración final
 
@@ -2354,7 +2371,7 @@ No agrega dependencias nuevas.
 
 #### Tickets de habilitación (HB-01 a HB-10)
 
-Dejan lista la base sobre la que se construyen TK-01 a TK-07: contenedores, conexión segura a la base de datos, modelos de catálogo, residentes y pautas, y los habilitadores del panel `/admin/` (sección 5). HB-10 cierra el MVP: lo instala en el servidor del hogar. Cada ticket tiene una guía paso a paso en [`docs/tickets/`](docs/tickets/) con tareas, archivos, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación y problemas frecuentes. Aplica además la definición de hecho común.
+Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, conexión segura a la base de datos, modelos de catálogo, residentes y pautas, y los habilitadores del panel `/admin/` (sección 5). HB-10 cierra el MVP: lo instala en el servidor del hogar. Cada ticket tiene una guía paso a paso en [`docs/tickets/`](docs/tickets/) con tareas, archivos, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación y problemas frecuentes. Aplica además la definición de hecho común.
 
 **Decisiones de diseño de la habilitación:**
 - **Los 2 usuarios de base de datos existen desde el primer día** (HB-01 y HB-03), y no desde TK-01. Así la aplicación nunca corre como dueño de las tablas, y el CI, que ya los espera, funciona desde el primer ticket con código.

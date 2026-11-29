@@ -16,7 +16,7 @@
 | Parte | Dónde | Cuándo | Pasos |
 |---|---|---|---|
 | **A. Repositorio** | Tu equipo de desarrollo | En cuanto TK-01 está en `main`: conviene adelantarla, porque la semana 6 es la última | 1 a 6 |
-| **B. Servidor del hogar** | El servidor, por SSH, y la PC del Administrador | Semana 6, con el MVP integrado (TK-01 a TK-07, prueba de integración y e2e en verde). Necesita una noche para comprobar el cron | 7 a 14 |
+| **B. Servidor del hogar** | El servidor, por SSH, y la PC del Administrador | Semana 6, con el MVP integrado (TK-01 a TK-07 y TK-10, prueba de integración y e2e en verde; TK-08, TK-09 y TK-11 se suman si entran). Necesita una noche para comprobar el cron | 7 a 14 |
 | **C. Demo local** | La máquina de la demo | Después de la parte A | 15 |
 
 > **Estado de esta guía.** Las partes B y C se siguen tal cual. Los scripts de la parte A (pasos 2 a 4) son una **versión de referencia**: se escriben y se prueban al ejecutar el ticket, después de TK-01, cuando estén cerradas las decisiones abiertas de la sección 0.4. Sus tests (sección 3) fijan lo que deben cumplir. Si al ejecutarlos cambia algo del código de referencia, actualiza esta guía en el mismo PR.
@@ -49,7 +49,7 @@
 - Los contenedores de desarrollo levantados (`make up`) con la base migrada.
 
 **Para la parte B (el servidor del hogar):**
-- El MVP integrado en `main`: TK-01 a TK-07, con la prueba de integración y los e2e en verde.
+- El MVP integrado en `main`: TK-01 a TK-07 y TK-10, con la prueba de integración y los e2e en verde. El reporte mensual (TK-08 y TK-09) y el conteo impreso (TK-11) se instalan después si entran en el MVP.
 - Un equipo para el servidor. Como mínimo: 2 núcleos, 4 GB de RAM, 64 GB de SSD y conexión por cable al router. Con ~20 residentes y 3 usuarios, la carga es mínima.
 - **2 discos externos USB:** uno siempre conectado al servidor, y otro que se guarda fuera del hogar (ADR-0026).
 - Acceso al panel del router, para reservar la IP del servidor.

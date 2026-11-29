@@ -815,6 +815,7 @@ WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
 | `ix_detalle_medicamento_conteo` | `detalle_conteo` | `(medicamento_id, conteo_id) INCLUDE (cantidad_fisica, cantidad_sistema, diferencia)` | Consulta b: historial por medicamento con *index-only scan* (el detalle casi no se actualiza) |
 | `ix_detalle_con_diferencia` | `detalle_conteo` | `(medicamento_id) WHERE diferencia <> 0` | Consulta b: solo los renglones con diferencias; índice muy pequeño |
 | `ix_conteo_entidad_periodo` | `conteo_fisico` | `(entidad_id, periodo_fin DESC)` | Conteos de un residente o del Hogar, del más reciente al más antiguo |
+| `uq_conteo_en_proceso` | `conteo_fisico` | `UNIQUE (entidad_id) WHERE estado = 'EN_PROCESO'` | Integridad: un solo conteo en proceso por entidad (HU-03). Lo crea TK-06; el servicio lo valida antes con `CONTEO_EN_PROCESO` |
 | `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consulta c (salidas). Parcial: excluye las entradas, que no tienen origen |
 | `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consulta c (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
 | `ix_movimiento_med_fecha` | `movimiento` | `(medicamento_id, fecha_hora)` | Historial (kárdex) de un medicamento en todas las entidades |
@@ -858,6 +859,7 @@ CREATE INDEX ix_detalle_medicamento_conteo ON detalle_conteo (medicamento_id, co
     INCLUDE (cantidad_fisica, cantidad_sistema, diferencia);
 CREATE INDEX ix_detalle_con_diferencia ON detalle_conteo (medicamento_id) WHERE diferencia <> 0;
 CREATE INDEX ix_conteo_entidad_periodo ON conteo_fisico (entidad_id, periodo_fin DESC);
+CREATE UNIQUE INDEX uq_conteo_en_proceso ON conteo_fisico (entidad_id) WHERE estado = 'EN_PROCESO';  -- TK-06
 CREATE INDEX ix_movimiento_origen_med_fecha ON movimiento (entidad_origen_id, medicamento_id, fecha_hora)
     WHERE entidad_origen_id IS NOT NULL;
 CREATE INDEX ix_movimiento_dest_med_fecha ON movimiento (entidad_destino_id, medicamento_id, fecha_hora)

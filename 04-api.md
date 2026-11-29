@@ -286,13 +286,13 @@ Todos los errores usan **Problem Details (RFC 9457)**, con el tipo `application/
 
 | HTTP | `code` | Cuándo ocurre |
 |---|---|---|
-| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
+| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, un mes del reporte que aún no comienza, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
 | 401 | `NO_AUTENTICADO` | No hay sesión o la sesión expiró |
 | 404 | `NO_ENCONTRADO` | `entidad_id` inexistente en el reporte mensual |
 | 405 | `METODO_NO_PERMITIDO` | Cualquier método distinto de `GET` |
 | 500 | `ERROR_INTERNO` | Error inesperado; el detalle no expone información interna |
 
-El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
+El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `CONTEO_EN_PROCESO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
 
 En el MVP, esas mismas reglas de negocio las valida `services.py` y las pantallas web las muestran como mensajes en el formulario.
 
@@ -412,7 +412,7 @@ Tempra aparece aunque su nombre no coincida, porque su principio activo es parac
     tags: [Reportes]
     operationId: obtenerReporteMensual
     summary: Movimientos y saldos de un mes
-    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha.
+    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde 400.
     x-alcance: MVP
     x-nivel-acceso: SOLO_LECTURA
     parameters:
@@ -478,6 +478,7 @@ Con el mock de la sección 3.4 recién cargado. La sesión es la de `operador.de
 | 14 | `GET /reportes/mensual?anio=2026&mes=13` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
 | 15 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=999` | `404 NO_ENCONTRADO` |
 | 16 | `POST /existencias` | `405 METODO_NO_PERMITIDO` |
+| 17 | `GET /reportes/mensual?anio=2100&mes=1` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO`: el mes aún no comienza |
 
 Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, corrección, permisos de solo lectura) se prueban en el MVP desde los tests de `services.py` y de las pantallas web (sección 2.6). Los casos de la API `V2` están en los ejemplos de `openapi.yaml`.
 
@@ -485,7 +486,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 
 - **MVP:** 3 vistas de Django REST Framework de solo lectura (`ListAPIView`), con `SessionAuthentication` y el permiso `IsAuthenticated`. Las consultas son las de la sección 3.3 y reusan los mismos índices.
 - **Un `EXCEPTION_HANDLER` propio** traduce las excepciones a Problem Details: `ValidationError` → `400 VALIDACION`, `NotAuthenticated` → `401`, `NotFound` → `404`, `MethodNotAllowed` → `405`.
-- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 16 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
+- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 17 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
 - **V2:** las operaciones marcadas `V2` se implementan sobre la misma capa `services.py`. Las vistas de la API serán delgadas y aplicarán las mismas reglas que las pantallas web.
 - **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags.
 
@@ -696,7 +697,17 @@ $CURL -b "$JAR" -o /dev/null -w "HTTP %{http_code}\n" "$API/reportes/mensual?ani
 $CURL -b "$JAR" -o /dev/null -w "HTTP %{http_code}\n" -X POST "$API/existencias"     # HTTP 405
 ```
 
-### 4. Script de humo: los 16 casos de una vez
+**Caso 17. Mes que aún no comienza → `400`**
+
+```bash
+$CURL -b "$JAR" "$API/reportes/mensual?anio=2100&mes=1" | jq -c '{status, code, errores}'
+```
+
+```json
+{"status":400,"code":"VALIDACION","errores":[{"campo":"mes","codigo":"VALOR_FUERA_DE_RANGO","mensaje":"El mes aún no comienza."}]}
+```
+
+### 4. Script de humo: los 17 casos de una vez
 
 Compara solo el código HTTP de cada caso. El contenido de las respuestas se valida en los tests de contrato con `pytest` (sección 4.7).
 
@@ -743,6 +754,7 @@ caso 13 200 GET "/reportes/mensual?anio=2026&mes=10&entidad_id=101"
 caso 14 400 GET "/reportes/mensual?anio=2026&mes=13"
 caso 15 404 GET "/reportes/mensual?anio=2026&mes=9&entidad_id=999"
 caso 16 405 POST "/existencias"
+caso 17 400 GET "/reportes/mensual?anio=2100&mes=1"
 
 rm -f "$JAR"
 echo "---- $ok correctos, $fallos fallos"
@@ -756,7 +768,8 @@ OK    #1 GET /existencias -> 401
 OK    #2 GET /existencias -> 200
 ...
 OK    #16 POST /existencias -> 405
----- 16 correctos, 0 fallos
+OK    #17 GET /reportes/mensual?anio=2100&mes=1 -> 400
+---- 17 correctos, 0 fallos
 ```
 
 > Con la CA de mkcert en lugar de `-k`: `CURL_OPTS="--cacert $(mkcert -CAROOT)/rootCA.pem" ./smoke_api.sh`.

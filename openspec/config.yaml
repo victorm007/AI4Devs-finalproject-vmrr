@@ -7,10 +7,10 @@ context: |
   plantillas con Bootstrap 5 y HTMX). Todos los artefactos se escriben en español.
 
   Fuentes de verdad (léelas antes de escribir cualquier artefacto; no inventes requisitos):
-  - Historias de usuario: readme.md, sección 5 (HU-01 a HU-03, épicas EP-01 a EP-05,
+  - Historias de usuario: readme.md, sección 5 (HU-01 a HU-05, épicas EP-01 a EP-05,
     habilitadores en /admin/). Sus criterios de aceptación están en bloques Gherkin
     ("Escenario", "Dado", "Cuando", "Entonces", "Y").
-  - Tickets: readme.md, sección 6 (TK-01 a TK-07 y HB-01 a HB-10: tabla de tickets,
+  - Tickets: readme.md, sección 6 (TK-01 a TK-11 y HB-01 a HB-10: tabla de tickets,
     orden de ejecución, puntos de integración, prueba de integración, criterios de
     revisión, definición de hecho común y la ficha de cada ticket con sus "Criterios de
     aceptación" y su "Definición de hecho"). Guía paso a paso de cada ticket:

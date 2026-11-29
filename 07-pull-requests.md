@@ -507,9 +507,10 @@ dtest apps/inventario/tests/test_integracion.py -q          # la integración de
 
 | Capa | Archivo | Cambio |
 |---|---|---|
-| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `CantidadInvalida` |
+| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `ConteoEnProceso` (`CONTEO_EN_PROCESO`), `CantidadInvalida` |
 | Backend | `app/apps/conteos/services.py` | Nuevo: `iniciar_conteo`, `capturar_renglon` (crea o recaptura y toma la foto del saldo) y `cerrar_conteo` |
 | BD | `app/apps/conteos/migrations/0006_permisos_grupos.py` | Nuevo: `view_*` para los 2 grupos; `add_*` y `change_*` de conteos para *Lectura y escritura* |
+| BD | `app/apps/conteos/migrations/0007_conteo_en_proceso.py` | Nuevo: `uq_conteo_en_proceso`, índice único parcial `(entidad_id) WHERE estado = 'EN_PROCESO'` |
 | Tests | `app/apps/conteos/tests/test_services.py` | Nuevo: los escenarios de HU-03 sobre el conteo 2 del mock, como `app_user` |
 | Docs | `readme.md` (sección 6) | Punto de integración 12: servicio de conteos → TK-07 |
 
@@ -523,6 +524,7 @@ dtest apps/inventario/tests/test_integracion.py -q          # la integración de
 | Conteo 2 del mock: Omeprazol 58 contra 59 | Diferencia −1 y existencias sin cambios al cerrar |
 | Cobertura de `apps/conteos/services.py` | ≥ 90 % |
 | Respuestas `500` por cerrar 2 veces el mismo conteo | 0: siempre `ConteoCerrado` |
+| Respuestas `500` por iniciar un segundo conteo del Hogar con el conteo 2 abierto | 0: siempre `ConteoEnProceso` |
 
 **Riesgos y cómo revertir:** revertir el *squash* y ejecutar `./scripts/migrate.sh conteos 0002` para quitar los permisos. No toca datos de inventario: el conteo nunca ajusta existencias.
 

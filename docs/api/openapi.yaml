@@ -1390,6 +1390,8 @@ paths:
           $ref: '#/components/responses/NoAutenticado'
         '403':
           $ref: '#/components/responses/SinPermiso'
+        '409':
+          $ref: '#/components/responses/ConteoEnProceso'
         '422':
           $ref: '#/components/responses/ReglaNegocio'
 
@@ -1578,7 +1580,8 @@ paths:
       description: |
         Por entidad y medicamento: saldo al inicio del mes, entradas, transferencias recibidas y enviadas,
         bajas (total y por motivo) y saldo al cierre. Se calcula al momento a partir de `movimiento`;
-        un mes en curso muestra el saldo a la fecha.
+        un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde `400`
+        (`VALOR_FUERA_DE_RANGO` en `mes`).
       x-nivel-acceso: SOLO_LECTURA
       parameters:
         - name: anio
@@ -1893,6 +1896,22 @@ components:
                 code: CONTEO_CERRADO
                 detail: El conteo 1 se cerró el 2026-09-30 a las 21:30 y ya no se puede modificar.
                 instance: /api/v1/conteos/1/detalles/6
+    ConteoEnProceso:
+      description: La entidad ya tiene un conteo en proceso; hay que cerrarlo antes de iniciar otro.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            hogar:
+              summary: POST /conteos con entidad_id 1 (el conteo 2 del Hogar sigue en proceso)
+              dataValue:
+                type: https://hogar.example/errores/conteo-en-proceso
+                title: Conteo en proceso
+                status: 409
+                code: CONTEO_EN_PROCESO
+                detail: Ya hay un conteo en proceso del Hogar (conteo 2). Ciérralo antes de iniciar otro.
+                instance: /api/v1/conteos
     IdempotenciaConflicto:
       description: La clave de idempotencia ya se usó con un cuerpo distinto.
       content:
@@ -2123,6 +2142,7 @@ components:
         - MOVIMIENTO_YA_CORREGIDO
         - MOVIMIENTO_ES_CORRECCION
         - CONTEO_CERRADO
+        - CONTEO_EN_PROCESO
         - IDEMPOTENCIA_CONFLICTO
         - EXISTENCIA_INSUFICIENTE
         - ENTIDAD_INACTIVA

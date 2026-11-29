@@ -58,9 +58,9 @@ El producto ofrece a la **administración / dirección** del hogar un inventario
    - **Bajas por motivo:** consumo / administración, caducidad, merma, rotura, devolución a la familia, defunción y egreso. La baja por caducidad se registra manualmente al detectar el medicamento vencido.
 4. **Pauta del residente:** registro de dosis y frecuencia de cada medicamento por residente (informativo; no incluye registro de administración por turno).
 5. **Filtros combinados** por residente, nombre de medicamento y principio activo.
-6. **Inventario físico y reportes (en pantalla):**
+6. **Inventario físico y reportes (en pantalla e impresos):**
    - Conteo físico a demanda por residente y por rango de fechas (inicio y fin), comparando existencia física contra lo registrado y resaltando diferencias.
-   - Reporte mensual de movimientos y existencias para la dirección.
+   - Reporte mensual de movimientos y existencias para la dirección, **en pantalla e imprimible**. La misma página HTML trae una versión para imprimir, que se imprime desde el navegador de la computadora o del celular. La pueden ver e imprimir los usuarios de los 2 niveles.
 7. **Usuarios y niveles de acceso globales:** el Administrador da de alta a los usuarios y les asigna su nivel.
    - *Solo lectura:* consulta y reportes.
    - *Lectura y escritura:* todas las operaciones anteriores.
@@ -71,12 +71,12 @@ El producto ofrece a la **administración / dirección** del hogar un inventario
 - **Accesibilidad:** cliente web responsive, utilizable desde computadora y celular.
 - **Despliegue:** servidor local en el hogar; la solución debe poder migrarse a un servicio de hosting sin cambios de arquitectura.
 - **Seguridad:** autenticación con contraseñas cifradas (hash), sesiones con expiración, comunicación por HTTPS, autorización por nivel de acceso validada en el backend y respaldos periódicos de la base de datos.
-- **Privacidad:** tratamiento de datos personales y de salud (nombre, fecha de nacimiento, medicamentos) conforme a la LFPDPPP, con aviso de privacidad.
+- **Privacidad:** tratamiento de datos personales y de salud (nombre, fecha de nacimiento, medicamentos) conforme a la LFPDPPP, con aviso de privacidad. Cada hoja impresa del reporte mensual lleva una leyenda que la identifica como documento confidencial con datos personales y de salud.
 - **Escala:** dimensionado para una pequeña empresa (1 sede, ~20 residentes, 1 a 3 usuarios).
 
 **Fuera de alcance (MVP)**
 
-Registro de administración por turno (MAR), alertas de stock mínimo o caducidad, control por lote, insumos distintos a medicamentos, multisede, exportación a PDF/Excel, bitácora de auditoría completa e integraciones con sistemas externos.
+Registro de administración por turno (MAR), alertas de stock mínimo o caducidad, control por lote, insumos distintos a medicamentos, multisede, exportación a PDF/Excel generada por el servidor (el reporte mensual se imprime desde el navegador, cuyo diálogo de impresión también permite guardarlo como PDF), bitácora de auditoría completa e integraciones con sistemas externos.
 
 ### **1.3. Diseño y experiencia de usuario:**
 
@@ -508,7 +508,7 @@ flowchart TB
 - **pautas:** dosis y frecuencia de cada medicamento por residente (informativo; prioridad *Could*, sección 5).
 - **inventario:** existencias por entidad y medicamento (en dosis) y registro de **movimientos** (entrada, transferencia, baja con motivo). Incluye `services.py` con las reglas de negocio.
 - **conteos:** conteo físico a demanda por entidad y rango de fechas, y comparación contra lo registrado.
-- **reportes:** reporte mensual en pantalla de existencias y movimientos.
+- **reportes:** reporte mensual de existencias y movimientos, en pantalla y en versión para imprimir: una hoja de estilos de impresión sobre la misma página HTML, sin generar PDF en el servidor.
 - **api:** *serializers* y vistas de solo lectura de DRF, además del esquema OpenAPI.
 
 ### **2.3. Descripción de alto nivel del proyecto y estructura de ficheros**
@@ -718,7 +718,7 @@ C4Container
 | **Aislamiento de red** | PostgreSQL sin puertos expuestos, accesible solo desde el contenedor `web`. |
 | **Privilegios mínimos en la base de datos** | 2 usuarios: `app_owner` es dueño de las tablas y solo ejecuta migraciones y respaldos ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)); `app_user` es el que usa la aplicación, sin `UPDATE`, `DELETE` ni `TRUNCATE` sobre `movimiento` y sin poder alterar tablas ni desactivar *triggers*. Así, aunque alguien robe las credenciales de la aplicación, no puede reescribir el historial. Un test en CI verifica estos permisos. |
 | **Integridad y trazabilidad** | Cada movimiento guarda usuario y fecha/hora. Los movimientos **no se editan ni se borran**: los errores se corrigen con un movimiento inverso. Las operaciones de inventario corren en `transaction.atomic()` con `select_for_update()` para evitar saldos negativos. |
-| **Privacidad (LFPDPPP)** | Minimización de datos (solo nombre y fecha de nacimiento del residente), aviso de privacidad visible y residentes egresados o fallecidos marcados como inactivos en lugar de borrados, para conservar el historial. |
+| **Privacidad (LFPDPPP)** | Minimización de datos (solo nombre y fecha de nacimiento del residente), aviso de privacidad visible y residentes egresados o fallecidos marcados como inactivos en lugar de borrados, para conservar el historial. El reporte mensual impreso lleva en cada hoja la leyenda de documento confidencial. |
 | **Cifrado en reposo** | El disco del servidor del hogar va cifrado con LUKS, con una frase que se escribe en cada arranque; los respaldos van cifrados con GPG (HB-10, ADR-0026). |
 | **Respaldos** | Diarios y cifrados (GPG), con retención limitada, una copia mensual fuera del hogar y prueba de restauración mensual. Ni la llave privada GPG ni la de la CA de `mkcert` se guardan en el servidor (HB-10). |
 | **Dependencias** | Versiones fijadas en `requirements.txt` y revisión periódica con `pip-audit`. |
@@ -1380,6 +1380,7 @@ WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
 | `ix_detalle_medicamento_conteo` | `detalle_conteo` | `(medicamento_id, conteo_id) INCLUDE (cantidad_fisica, cantidad_sistema, diferencia)` | Consulta b: historial por medicamento con *index-only scan* (el detalle casi no se actualiza) |
 | `ix_detalle_con_diferencia` | `detalle_conteo` | `(medicamento_id) WHERE diferencia <> 0` | Consulta b: solo los renglones con diferencias; índice muy pequeño |
 | `ix_conteo_entidad_periodo` | `conteo_fisico` | `(entidad_id, periodo_fin DESC)` | Conteos de un residente o del Hogar, del más reciente al más antiguo |
+| `uq_conteo_en_proceso` | `conteo_fisico` | `UNIQUE (entidad_id) WHERE estado = 'EN_PROCESO'` | Integridad: un solo conteo en proceso por entidad (HU-03). Lo crea TK-06; el servicio lo valida antes con `CONTEO_EN_PROCESO` |
 | `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consulta c (salidas). Parcial: excluye las entradas, que no tienen origen |
 | `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consulta c (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
 | `ix_movimiento_med_fecha` | `movimiento` | `(medicamento_id, fecha_hora)` | Historial (kárdex) de un medicamento en todas las entidades |
@@ -1423,6 +1424,7 @@ CREATE INDEX ix_detalle_medicamento_conteo ON detalle_conteo (medicamento_id, co
     INCLUDE (cantidad_fisica, cantidad_sistema, diferencia);
 CREATE INDEX ix_detalle_con_diferencia ON detalle_conteo (medicamento_id) WHERE diferencia <> 0;
 CREATE INDEX ix_conteo_entidad_periodo ON conteo_fisico (entidad_id, periodo_fin DESC);
+CREATE UNIQUE INDEX uq_conteo_en_proceso ON conteo_fisico (entidad_id) WHERE estado = 'EN_PROCESO';  -- TK-06
 CREATE INDEX ix_movimiento_origen_med_fecha ON movimiento (entidad_origen_id, medicamento_id, fecha_hora)
     WHERE entidad_origen_id IS NOT NULL;
 CREATE INDEX ix_movimiento_dest_med_fecha ON movimiento (entidad_destino_id, medicamento_id, fecha_hora)
@@ -1790,13 +1792,13 @@ Todos los errores usan **Problem Details (RFC 9457)**, con el tipo `application/
 
 | HTTP | `code` | Cuándo ocurre |
 |---|---|---|
-| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
+| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, un mes del reporte que aún no comienza, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
 | 401 | `NO_AUTENTICADO` | No hay sesión o la sesión expiró |
 | 404 | `NO_ENCONTRADO` | `entidad_id` inexistente en el reporte mensual |
 | 405 | `METODO_NO_PERMITIDO` | Cualquier método distinto de `GET` |
 | 500 | `ERROR_INTERNO` | Error inesperado; el detalle no expone información interna |
 
-El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
+El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `CONTEO_EN_PROCESO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
 
 En el MVP, esas mismas reglas de negocio las valida `services.py` y las pantallas web las muestran como mensajes en el formulario.
 
@@ -1916,7 +1918,7 @@ Tempra aparece aunque su nombre no coincida, porque su principio activo es parac
     tags: [Reportes]
     operationId: obtenerReporteMensual
     summary: Movimientos y saldos de un mes
-    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha.
+    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde 400.
     x-alcance: MVP
     x-nivel-acceso: SOLO_LECTURA
     parameters:
@@ -1982,6 +1984,7 @@ Con el mock de la sección 3.4 recién cargado. La sesión es la de `operador.de
 | 14 | `GET /reportes/mensual?anio=2026&mes=13` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
 | 15 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=999` | `404 NO_ENCONTRADO` |
 | 16 | `POST /existencias` | `405 METODO_NO_PERMITIDO` |
+| 17 | `GET /reportes/mensual?anio=2100&mes=1` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO`: el mes aún no comienza |
 
 Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, corrección, permisos de solo lectura) se prueban en el MVP desde los tests de `services.py` y de las pantallas web (sección 2.6). Los casos de la API `V2` están en los ejemplos de `openapi.yaml`.
 
@@ -1989,7 +1992,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 
 - **MVP:** 3 vistas de Django REST Framework de solo lectura (`ListAPIView`), con `SessionAuthentication` y el permiso `IsAuthenticated`. Las consultas son las de la sección 3.3 y reusan los mismos índices.
 - **Un `EXCEPTION_HANDLER` propio** traduce las excepciones a Problem Details: `ValidationError` → `400 VALIDACION`, `NotAuthenticated` → `401`, `NotFound` → `404`, `MethodNotAllowed` → `405`.
-- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 16 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
+- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 17 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
 - **V2:** las operaciones marcadas `V2` se implementan sobre la misma capa `services.py`. Las vistas de la API serán delgadas y aplicarán las mismas reglas que las pantallas web.
 - **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags.
 
@@ -2006,12 +2009,19 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
 | HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 8 |
-| HU-02 | Consultar existencias | Responder en segundos "¿cuánto le queda a este residente?" desde la computadora o el celular | Must | 5 |
+| HU-02 | Consultar existencias | Responder en segundos "¿cuánto le queda a este residente?" desde la computadora o el celular | Must | 6 |
 | HU-03 | Conteo físico contra lo registrado | Detectar faltantes y mermas en cada corte, con evidencia por medicamento | Must | 8 |
+
+**Historias que completan EP-04** (también se documentan abajo, después de las 3 principales):
+
+| # | Historia | Valor inmediato | Prioridad | Puntos |
+|---|---|---|---|---|
+| HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 5 |
+| HU-05 | Imprimir un conteo cerrado | Lo que se encontró en el anaquel queda archivado en papel, firmado por quien contó | *Could* | 2 |
 
 **Habilitadores** (necesarios, pero sin valor por sí solos, así que no se cuentan como historias principales): inicio de sesión con los 2 niveles de acceso, catálogo de medicamentos y alta de residentes. En el MVP se operan desde el panel `/admin/` de Django (ver más abajo).
 
-**Siguiente en el backlog:** el reporte mensual (funcionalidad 6, *Should*), que se calcula sobre los movimientos de HU-01. Su historia se definirá en una iteración posterior; el endpoint `GET /reportes/mensual` ya está diseñado (sección 4.5). Las pautas (funcionalidad 4) son informativas y no bloquean el inventario (*Could*).
+**Orden del backlog:** primero las 3 historias *Must*; después HU-04 (*Should*), que se calcula sobre los movimientos de HU-01, y al final HU-05 (*Could*), que reutiliza la hoja de estilos de impresión de HU-04. Si el tiempo no alcanza, HU-05 es lo primero que pasa a la siguiente iteración, y después HU-04 ("Riesgo del plan", más abajo). Las pautas (funcionalidad 4) son informativas y no bloquean el inventario (*Could*).
 
 #### Épicas
 
@@ -2021,10 +2031,10 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 |---|---|---|---|---|---|---|
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
 | **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 13 | Must | 3–4 |
-| **EP-03** · Consulta y filtrado de existencias | 5 (y 3) | HU-02 | TK-03 y TK-05 | 5 | Must | 4–5 |
-| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03 y reporte mensual (historia por definir) | TK-06 y TK-07 | 8, más el reporte sin estimar | Must (HU-03), *Should* (reporte) | 5–6 |
+| **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
+| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 15 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **54** | | |
+| **Total** | | | | **62** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -2045,17 +2055,18 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 
 **EP-03 · Consulta y filtrado de existencias**
 - **Objetivo:** responder en segundos cuánto medicamento le queda a cada residente y al Hogar, desde la computadora o el celular.
-- **Incluye:** HU-02, con los filtros combinados por residente, nombre comercial o principio activo y la búsqueda sin mayúsculas ni acentos que usa los índices trigram, en pantalla y en `GET /api/v1/existencias`.
-- **Tickets:** TK-03 (pantalla con HTMX) y TK-05 (endpoint de la API).
+- **Incluye:** HU-02, con los filtros combinados por residente, nombre comercial o principio activo y la búsqueda sin mayúsculas ni acentos que usa los índices trigram, en pantalla y en `GET /api/v1/existencias`, más la búsqueda del catálogo en `GET /api/v1/medicamentos` (funcionalidad 1).
+- **Tickets:** TK-03 (pantalla con HTMX), TK-05 (`GET /api/v1/existencias`) y TK-10 (`GET /api/v1/medicamentos`).
 - **Se da por terminada cuando** se cumplen los criterios de aceptación de HU-02 y la prueba de integración de la sección 6 pasa en CI.
 
 **EP-04 · Conteos físicos y reportes para la dirección**
-- **Objetivo:** controlar periódicamente que lo registrado coincida con lo que hay en el anaquel, y entregar a la dirección un corte confiable.
+- **Objetivo:** controlar periódicamente que lo registrado coincida con lo que hay en el anaquel, y entregar a la dirección un corte confiable, en pantalla o impreso.
 - **Incluye:**
   - **HU-03:** conteo físico a demanda por entidad y período, que compara lo físico contra lo registrado y resalta las diferencias. Cada diferencia se resuelve con un movimiento de EP-02.
-  - **Reporte mensual** de movimientos y existencias: su historia se definirá en una iteración posterior; el endpoint `GET /reportes/mensual` ya está diseñado (sección 4.5).
-- **Tickets:** TK-06 (servicio de conteos) y TK-07 (pantallas del conteo). El reporte mensual tendrá los suyos cuando se defina su historia.
-- **Se da por terminada cuando** se cumplen los criterios de aceptación de HU-03 y los de la historia del reporte mensual. Si el reporte no entra en el MVP, la épica cierra sin él y el reporte pasa a la siguiente iteración (sección 5, "Riesgo del plan").
+  - **HU-04:** reporte mensual de movimientos y existencias, en pantalla e imprimible, sobre el endpoint `GET /reportes/mensual` de la sección 4.5. La versión para imprimir es la misma página HTML con una hoja de estilos de impresión, y su detalle (encabezado, leyenda de confidencialidad y firmas) está en la historia.
+  - **HU-05:** el conteo cerrado impreso, con la misma hoja de estilos, como evidencia firmada de lo que se encontró en el anaquel.
+- **Tickets:** TK-06 (servicio de conteos) y TK-07 (pantallas del conteo) para HU-03; TK-08 (cálculo del reporte y su endpoint) y TK-09 (pantalla e impresión) para HU-04; TK-11 (conteo impreso) para HU-05.
+- **Se da por terminada cuando** se cumplen los criterios de aceptación de HU-03 y HU-04. HU-05 entra si alcanza el tiempo. Si el reporte no entra en el MVP, la épica cierra con HU-03 y HU-04 pasa a la siguiente iteración, con HU-05, que depende de ella (sección 5, "Riesgo del plan").
 
 **EP-05 · Pautas de los residentes**
 - **Objetivo:** registrar, de forma informativa, la dosis, la frecuencia, las indicaciones y la vigencia de cada medicamento por residente. No mueve existencias ni registra la administración por turno.
@@ -2112,11 +2123,29 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 2 | **HB-05 a HB-09**: catálogo, residentes y pautas (sección 3: D2, D3 y D6), login, grupos y habilitadores en `/admin/` | 13 |
 | 3 | **TK-01**: esquema de existencias, movimientos y conteos (sección 6) | 5 |
 | 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 8 |
-| 4–5 | **HU-02** (pantalla con filtros HTMX y `GET /existencias`) | 5 |
+| 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
 | 5–6 | **HU-03** (captura, diferencias y cierre) | 8 |
-| 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo y, si alcanza, el reporte mensual | 5 |
+| 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
+| 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
+| 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 54 puntos (sección 6), unos 9 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos): si algo se retrasa, el reporte mensual (*Should*) pasa a la siguiente iteración. Las 3 historias y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 62 puntos (sección 6), unos 10 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
+
+**Avance al 29 de noviembre de 2026:**
+- **Terminado:** 12 tickets (HB-01 a HB-09 y TK-01 a TK-03), con 36 puntos, unos 3 puntos por ticket.
+- **Pendiente:** 9 tickets con 26 puntos (24 sin HU-05).
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días.
+- **Margen:** es poco, por 3 motivos:
+  - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
+  - TK-07 y HB-10 valen 5 puntos cada uno.
+  - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
+- **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
+  1. HB-10, parte A.
+  2. Lo *Must*: TK-04 → TK-06 → TK-07 y TK-05 → TK-10.
+  3. HB-10, parte B, en el servidor del hogar.
+  4. TK-08 → TK-09 (HU-04).
+  5. TK-11 (HU-05), si alcanza.
+  6. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
 
@@ -2213,7 +2242,7 @@ Escenario: Doble clic al guardar
 |---|---|
 | Épica | EP-03 · Consulta y filtrado de existencias |
 | Prioridad | Must (2 de 3) |
-| Estimación | 5 puntos |
+| Estimación | 6 puntos (TK-03, TK-05 y TK-10) |
 | Funcionalidades | 3 (existencias), 5 (filtros combinados) y 1 (búsqueda en el catálogo) de la sección 1.2 |
 | Depende de | HU-01 (sin movimientos no hay saldos) |
 | Módulo | `inventario` (pantalla con filtros HTMX) y `api` (`GET /existencias`, `GET /medicamentos`, sección 4.5) |
@@ -2259,7 +2288,7 @@ Escenario: La API devuelve lo mismo que la pantalla
 
 **Requisitos no funcionales:** el resultado se actualiza al escribir, sin recargar la página (HTMX), y responde en menos de 1 segundo con los volúmenes de la sección 3.3 gracias a los índices trigram. La tabla se lee en el celular sin desplazamiento horizontal.
 
-**Definición de terminado:** tests de las consultas con el mock (casos 1 a 6 de la sección 4.6; los casos 7 a 11 son de `GET /medicamentos`, que se hará con la historia de reportes), test de contrato de `GET /existencias` contra `openapi.yaml`, plan de ejecución que usa los índices de la sección 3.3, y revisión en pantalla de celular.
+**Definición de terminado:** tests de las consultas con el mock (casos 1 a 6 de la sección 4.6; los casos 7 a 11 son de `GET /medicamentos`, que hará TK-10), test de contrato de `GET /existencias` contra `openapi.yaml`, plan de ejecución que usa los índices de la sección 3.3, y revisión en pantalla de celular.
 
 ---
 
@@ -2281,9 +2310,14 @@ Escenario: La API devuelve lo mismo que la pantalla
 | Módulo | `conteos` |
 
 **Reglas de negocio**
-- Un conteo es de **una entidad** y un **período** (fecha de inicio y fin) elegidos a demanda.
-- Al iniciarlo se listan los medicamentos con saldo de esa entidad. También se puede agregar un medicamento que aparezca físicamente sin estar registrado.
+- Un conteo es de **una entidad** y un **período** (fecha de inicio y fin) elegidos a demanda. La fecha de fin no puede ser anterior a la de inicio.
+- **Un solo conteo `EN_PROCESO` por entidad:** para iniciar otro hay que cerrar el que está abierto, así no quedan 2 fotos del mismo anaquel que se contradigan. Lo valida el servicio (`CONTEO_EN_PROCESO`), y el índice único parcial `uq_conteo_en_proceso` (sección 3.3) es la última barrera.
+- Se puede contar a un residente egresado o fallecido, para cuadrar sus sobrantes antes de cederlos o darlos de baja (HU-01).
+- Al iniciarlo se listan los medicamentos con existencia registrada de esa entidad, incluidos los agotados (saldo 0), para confirmar que de verdad no queda nada. También se puede agregar un medicamento que aparezca físicamente sin estar registrado.
+- **Conteo a ciegas:** un renglón pendiente no muestra lo registrado. El registrado y la diferencia aparecen al capturar, para que el número contado no se acomode a lo que dice el sistema.
+- La cantidad contada es 0 o mayor, en dosis con hasta 2 decimales (0.5 tableta).
 - Al capturar cada renglón se guarda la **foto** del saldo registrado en ese momento. La diferencia (físico − registrado) la calcula la base de datos.
+- La lista de conteos se filtra por entidad y por estado, del período más reciente al más antiguo.
 - El conteo puede quedar `EN_PROCESO` y continuarse en otra sesión. Al cerrarlo queda `CERRADO`, con fecha, y ya no se modifica.
 - No se puede cerrar un conteo sin renglones.
 - El conteo **no ajusta existencias automáticamente**. Cada diferencia se resuelve con un movimiento de HU-01 (por ejemplo, una baja por merma), así queda la razón en el historial.
@@ -2299,7 +2333,7 @@ stateDiagram-v2
     note right of CERRADO: Inmutable (trigger).<br/>Las diferencias se resuelven<br/>con movimientos de HU-01
 ```
 
-1. **Iniciar.** El usuario elige la entidad (un residente o el Hogar) y el período, por ejemplo del 1 al 30 de septiembre. Se crea el conteo `EN_PROCESO` y la pantalla lista los medicamentos con saldo de esa entidad como renglones pendientes.
+1. **Iniciar.** El usuario elige la entidad (un residente o el Hogar) y el período, por ejemplo del 1 al 30 de septiembre. Se crea el conteo `EN_PROCESO` y la pantalla lista los medicamentos con existencia registrada de esa entidad, incluidos los agotados, como renglones pendientes y sin mostrar lo registrado (conteo a ciegas). Si la entidad ya tiene un conteo en proceso, no se crea otro: la pantalla ofrece abrir el que está abierto.
 2. **Capturar.** Frente al anaquel, el usuario escribe cuántas dosis hay de cada medicamento. Al guardar el renglón:
    - Se toma la **foto** del saldo registrado en ese instante (`cantidad_sistema`).
    - La base de datos calcula la `diferencia` (físico − registrado).
@@ -2320,6 +2354,27 @@ stateDiagram-v2
 **Criterios de aceptación** (sobre el dataset mock de la sección 3.4)
 
 ```gherkin
+Escenario: Iniciar un conteo
+  Dado que inicié sesión como "operador.demo"
+  Cuando inicio un conteo de Carmen Torres Vega del 1 al 31 de octubre de 2026
+  Entonces el conteo queda EN_PROCESO
+  Y veo Eutirox, Exelon y Paracetamol como pendientes de contar, sin lo registrado
+
+Escenario: Un segundo conteo de la misma entidad
+  Dado que el conteo 2 del Hogar está EN_PROCESO
+  Cuando intento iniciar otro conteo del Hogar
+  Entonces veo el mensaje "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro."
+  Y no se crea el conteo
+
+Escenario: Período inválido
+  Cuando intento iniciar un conteo del 31 al 1 de octubre de 2026
+  Entonces veo el mensaje "La fecha de fin no puede ser anterior a la de inicio" y no se crea el conteo
+
+Escenario: Contar a un residente egresado
+  Dado que José Luis Ramírez Ortega egresó y conserva 32 dosis de Cozaar
+  Cuando inicio un conteo de José Luis
+  Entonces el conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes
+
 Escenario: Continuar un conteo en proceso y ver diferencias
   Dado que inicié sesión como "operador.demo"
   Y que el conteo 2 del Hogar (1 al 15 de octubre de 2026) está EN_PROCESO
@@ -2331,6 +2386,22 @@ Escenario: Continuar un conteo en proceso y ver diferencias
 Escenario: Capturar un renglón que cuadra
   Cuando capturo 20 dosis de Losartán
   Entonces el renglón muestra 20 registradas y diferencia 0
+
+Escenario: Recapturar un renglón
+  Dado que en el conteo 2 Omeprazol tiene 58 contadas contra 59 registradas
+  Cuando lo recapturo con 59
+  Entonces el renglón muestra 59 registradas y diferencia 0
+  Y la foto del saldo es la del momento de la recaptura
+
+Escenario: Agregar un medicamento que no está registrado
+  Dado un conteo de Carmen en proceso
+  Cuando agrego Ventolin con 2 dosis contadas
+  Entonces el renglón muestra 0 registradas y diferencia +2, resaltada como sobrante
+
+Escenario: Cantidad contada inválida
+  Cuando capturo −1 dosis de Losartán
+  Entonces el campo muestra "La cantidad debe ser 0 o mayor" y el renglón no se guarda
+  Y una cantidad de 0.5 dosis sí se acepta
 
 Escenario: Cerrar el conteo
   Dado que ya capturé todos los renglones del conteo 2
@@ -2362,6 +2433,11 @@ Escenario: Cerrar sin renglones
   Cuando intento cerrarlo
   Entonces veo el mensaje "Captura al menos un medicamento antes de cerrar el conteo"
 
+Escenario: Lista de conteos
+  Cuando abro la lista de conteos
+  Entonces veo primero el conteo 2 del Hogar (EN_PROCESO, 1 al 15 de octubre de 2026) y después el conteo 1 de María (CERRADO, septiembre de 2026)
+  Y puedo filtrarla por entidad y por estado
+
 Escenario: Usuario de solo lectura
   Dado que inicié sesión como "consulta.demo"
   Entonces puedo ver los conteos y sus diferencias, pero no iniciar, capturar ni cerrar
@@ -2369,7 +2445,159 @@ Escenario: Usuario de solo lectura
 
 **Requisitos no funcionales:** la captura funciona en el celular, frente al anaquel: un campo numérico por renglón que se guarda al salir del campo (HTMX), sin perder lo capturado si se interrumpe.
 
-**Definición de terminado:** tests de la diferencia calculada (18 contra 20 = −2, sección 2.6), test del *trigger* que impide modificar un conteo cerrado, test de permisos, y el paso 6 del guion de demo (sección 3.4) ejecutado de extremo a extremo con Playwright.
+**Definición de terminado:** tests de la diferencia calculada (18 contra 20 = −2, sección 2.6), test del *trigger* que impide modificar un conteo cerrado, test de `CONTEO_EN_PROCESO` en el servicio y de `uq_conteo_en_proceso` en la base, test de permisos, y el paso 6 del guion de demo (sección 3.4) ejecutado de extremo a extremo con Playwright.
+
+---
+
+**Historia de Usuario 4**
+
+**HU-04 · Reporte mensual de movimientos y existencias para la dirección, en pantalla e imprimible**
+
+> **Como** directora o director del hogar, o el usuario que prepara el corte (*Solo lectura* o *Lectura y escritura*),
+> **quiero** ver e imprimir, para un mes y una entidad (o para todas), el saldo inicial, las entradas, las transferencias, las bajas por motivo y el saldo final de cada medicamento,
+> **para** tener un corte mensual confiable y firmado, que explique en qué se fue cada dosis: consumo, merma, caducidad o rotura.
+
+| Campo | Valor |
+|---|---|
+| Épica | EP-04 · Conteos físicos y reportes para la dirección |
+| Prioridad | *Should* |
+| Estimación | 5 puntos (TK-08 y TK-09) |
+| Funcionalidades | 6 (reporte mensual en pantalla e imprimible) de la sección 1.2 |
+| Depende de | HU-01 (sin movimientos no hay reporte) y TK-05 (manejador de errores Problem Details y *helper* de los tests de contrato) |
+| Módulo | `reportes` (selector `reporte_mensual` y pantalla `/reportes/mensual/`) y `api` (`GET /api/v1/reportes/mensual`, sección 4.5) |
+
+**Reglas de negocio**
+- **El período es un mes calendario** (año y mes) en la hora del hogar (`America/Mexico_City`): un movimiento de las 23:30 del 30 de septiembre cuenta en septiembre. Por omisión, la pantalla abre el mes anterior, que es el del corte.
+- **Mes en curso y mes futuro.** Un mes en curso se muestra con la marca "Saldo a la fecha" y la fecha y hora de generación, y su saldo final coincide con la existencia actual de HU-02. Un mes que aún no comienza se rechaza con el mensaje "El mes aún no comienza" (`VALOR_FUERA_DE_RANGO`, sección 4.4).
+- **Qué muestra cada renglón.** Por cada entidad y medicamento: saldo inicial, entradas, transferencias recibidas, transferencias enviadas, bajas (total y por motivo) y saldo final. Siempre se cumple: saldo inicial + entradas + recibidas − enviadas − bajas = saldo final.
+- **Qué entidades y en qué orden.** Sin entidad elegida, el reporte incluye todas las que tuvieron saldo o movimientos en el mes: el Hogar primero y después los residentes, en el orden de HU-02. Dentro de cada una, los medicamentos van por nombre comercial. Un medicamento con saldo 0 y sin movimientos en el mes no aparece.
+- **Residentes egresados o fallecidos.** Aparecen si tuvieron saldo o movimientos, con su estado junto al nombre.
+- **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas, con la nota "Incluye correcciones". Así el reporte cuadra con los movimientos inmutables (sección 3.2).
+- **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
+- **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
+- **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
+  - Una hoja de estilos de impresión (`@media print`) quita el menú, los filtros y los botones. También usa la tabla aunque se imprima desde el celular, donde la pantalla muestra tarjetas. La hoja es tamaño carta, en vertical.
+  - El botón "Imprimir" abre el diálogo de impresión del navegador desde un archivo de `static/`, sin JavaScript en línea ([ADR-0002](docs/adr/0002-renderizado-en-servidor-con-htmx.md)). Ese diálogo también permite guardar el reporte como PDF.
+  - Cada hoja lleva el encabezado y la leyenda "Documento confidencial: contiene datos personales y de salud (LFPDPPP)". El encabezado tiene el nombre del Hogar, el mes y el año, la entidad (o "Todas las entidades"), la fecha y hora de generación y el nombre del usuario que lo generó.
+  - Los encabezados de la tabla se repiten en cada hoja, y ningún renglón se parte entre 2 hojas.
+  - Al final van los espacios para las firmas de quien elaboró el reporte y de la dirección.
+
+**Criterios de aceptación** (sobre el dataset mock de la sección 3.4)
+
+```gherkin
+Escenario: Reporte de septiembre de una residente
+  Dado que inicié sesión como "consulta.demo"
+  Cuando abro el reporte de septiembre de 2026 de María Guadalupe Hernández López
+  Entonces veo Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2
+  Y sus bajas aparecen con el motivo CONSUMO
+
+Escenario: La corrección se ve en el reporte
+  Cuando abro el reporte de octubre de 2026 de María
+  Entonces Metformina muestra saldo inicial 2, entradas 660, bajas 600 por CORRECCION y saldo final 62
+  Y el reporte indica "Incluye correcciones"
+
+Escenario: Todas las entidades, con las pérdidas del mes
+  Cuando abro el reporte de septiembre de 2026 sin elegir entidad
+  Entonces el Hogar aparece primero, y después María, José Luis y Carmen
+  Y en el Hogar veo Aspirina Protect con 2 de baja por MERMA, y Tempra 0 + 24 − 24 = 0 por CADUCIDAD
+  Y Paracetamol del Hogar muestra 20 transferencias enviadas, y el de Carmen, 20 recibidas
+
+Escenario: Transferencia y rotura de octubre
+  Cuando abro el reporte de octubre de 2026 sin elegir entidad
+  Entonces Losartán del Hogar muestra 30 − 10 enviadas = 20, y el de José Luis, 0 + 10 recibidas = 10
+  Y Omeprazol del Hogar muestra 60 − 1 por ROTURA = 59
+  Y Tempra no aparece, porque tiene saldo 0 y ningún movimiento en octubre
+
+Escenario: Mes en curso
+  Dado que hoy es 19 de octubre de 2026
+  Cuando abro el reporte de octubre de 2026
+  Entonces veo la marca "Saldo a la fecha" con la fecha y hora de generación
+
+Escenario: Mes que aún no comienza
+  Dado que hoy es 19 de octubre de 2026
+  Cuando pido el reporte de noviembre de 2026
+  Entonces veo el mensaje "El mes aún no comienza" y no se calcula el reporte
+
+Escenario: Imprimir el reporte
+  Cuando abro el reporte de septiembre de 2026 y pulso "Imprimir"
+  Entonces se abre el diálogo de impresión del navegador
+  Y la hoja impresa no muestra el menú, los filtros ni los botones
+  Y muestra el encabezado con el Hogar, septiembre de 2026, "Todas las entidades", la fecha de generación y mi nombre
+  Y cada hoja lleva la leyenda de documento confidencial, y la última, los espacios para las firmas
+
+Escenario: Imprimir desde el celular
+  Dado que abro el reporte en una pantalla de 390 px, donde se ve en tarjetas
+  Cuando lo imprimo
+  Entonces la hoja impresa usa la tabla
+
+Escenario: Sin sesión
+  Cuando abro /reportes/mensual/ sin haber iniciado sesión
+  Entonces me lleva al login y, al entrar, vuelvo al reporte
+
+Escenario: La API devuelve lo mismo que la pantalla
+  Cuando consulto GET /api/v1/reportes/mensual?anio=2026&mes=9&entidad_id=101 con una sesión válida
+  Entonces recibo 200 con los mismos números que la pantalla
+  Y con entidad_id=999 recibo 404, y sin sesión, 401
+```
+
+**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha`. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
+
+**Definición de terminado:**
+- Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso igual a `existencia.saldo`.
+- Test de la frontera del mes en `America/Mexico_City`.
+- Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
+- Un test `lento` con `EXPLAIN` que comprueba que se usa `brin_movimiento_fecha`.
+- Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
+- Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
+- Revisión en la pantalla del celular y de una hoja impresa.
+
+---
+
+**Historia de Usuario 5**
+
+**HU-05 · Imprimir un conteo cerrado**
+
+> **Como** usuario responsable del corte (*Solo lectura* o *Lectura y escritura*),
+> **quiero** imprimir un conteo cerrado con sus diferencias,
+> **para** archivarlo firmado como evidencia de lo que se encontró en el anaquel, junto al reporte mensual.
+
+| Campo | Valor |
+|---|---|
+| Épica | EP-04 · Conteos físicos y reportes para la dirección |
+| Prioridad | *Could* |
+| Estimación | 2 puntos (TK-11) |
+| Funcionalidades | 6 (inventario físico) de la sección 1.2 |
+| Depende de | HU-03 (pantalla del conteo, TK-07) y HU-04 (hoja de estilos de impresión, TK-09) |
+| Módulo | `conteos` (plantilla del detalle del conteo) |
+
+**Reglas de negocio**
+- **Sin pantalla nueva.** Usa la hoja de estilos de impresión y el botón "Imprimir" de HU-04 sobre la pantalla del detalle del conteo de HU-03.
+- **Solo un conteo cerrado se imprime como definitivo.** El botón aparece solo en un conteo `CERRADO`. Si se imprime un conteo `EN_PROCESO` desde el navegador, cada hoja lleva la marca "Borrador: conteo en proceso".
+- **Encabezado:** el nombre del Hogar, el número del conteo, la entidad, el período, la fecha y hora de cierre y el usuario que hizo el conteo, con la nota del conteo.
+- **Renglones:** medicamento, registrado (la foto), contado y diferencia. La diferencia también se escribe con palabras ("Faltante", "Sobrante" o "Cuadra"), porque en una impresión en blanco y negro el color no se ve.
+- **Igual que en HU-04,** la leyenda de documento confidencial en cada hoja y, al final, los espacios para las firmas de quien contó y de la dirección.
+
+**Criterios de aceptación** (sobre el dataset mock de la sección 3.4)
+
+```gherkin
+Escenario: Imprimir un conteo cerrado
+  Dado que inicié sesión como "consulta.demo"
+  Cuando abro el conteo 1 de María (septiembre de 2026) y pulso "Imprimir"
+  Entonces la hoja impresa muestra Metformina con 2 registradas, 2 contadas y "Cuadra"
+  Y Atorvastatina con 1 registrada, 0 contadas y −1 "Faltante"
+  Y el encabezado con el conteo #1, María Guadalupe Hernández López, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre de 2026 a las 21:30
+  Y la nota "Corte mensual de María. Falta 1 tableta de atorvastatina; se informó a la familia."
+  Y los espacios para las firmas de quien contó y de la dirección
+
+Escenario: Un conteo en proceso no se imprime como definitivo
+  Cuando abro el conteo 2 del Hogar, que está EN_PROCESO
+  Entonces no veo el botón "Imprimir"
+  Y si lo imprimo desde el navegador, cada hoja lleva la marca "Borrador: conteo en proceso"
+```
+
+**Requisitos no funcionales:** la hoja impresa cabe en carta vertical sin cortar columnas, aunque se imprima desde el celular.
+
+**Definición de terminado:** tests de vista (el botón solo en los conteos cerrados y la marca de borrador), un e2e con Playwright en modo impresión sobre el conteo 1 del mock, y la revisión de una hoja impresa en blanco y negro.
 
 **Documentación proceso para esta seccion:** [05-historias-usuario.md](05-historias-usuario.md)
 
@@ -2391,7 +2619,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-02 | Backend | HU-01 | 5 | TK-01 | TK-04, TK-06 |
 | TK-03 | Frontend | HU-02 | 3 | TK-01 (y TK-02 para tener saldos reales) | TK-05 |
 
-**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **54 puntos**: 21 de las historias, 5 de TK-01 y 28 de habilitación.
+**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **62 puntos**: 29 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
 
 **Backlog del MVP** (tickets restantes, se detallan al planear su sprint):
 
@@ -2399,19 +2627,25 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 |---|---|---|---|---|---|
 | TK-04 | Frontend + vistas | HU-01 | 3 | TK-02 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y botón deshabilitado contra el doble envío |
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
-| TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`) |
-| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: captura en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
+| TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`); migración de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3) |
+| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
+| TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` |
+| TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión) y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
+| TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
+| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
 | HU-01 | 8 | TK-02 (5) + TK-04 (3) |
-| HU-02 | 5 | TK-03 (3) + TK-05 (2) |
+| HU-02 | 6 | TK-03 (3) + TK-05 (2) + TK-10 (1) |
 | HU-03 | 8 | TK-06 (3) + TK-07 (5) |
+| HU-04 | 5 | TK-08 (2) + TK-09 (3) |
+| HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **54** | 13 en los 3 tickets documentados abajo + 13 en el backlog + 28 de habilitación |
+| **Total** | **62** | 13 en los 3 tickets documentados abajo + 21 en el backlog + 28 de habilitación |
 
-Quedan fuera de esta cuenta los endpoints `GET /medicamentos` y `GET /reportes/mensual`, que se estimarán con la historia de reportes.
+Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
 **Tickets de habilitación** (semanas 1 y 2, y HB-10 en la semana 6; detalle al final de esta sección):
 
@@ -2454,7 +2688,7 @@ flowchart LR
     T1 --> T3["TK-03 · Frontend<br/>pantalla de existencias"]
     T2 --> INT{{"Prueba de integración<br/>los 3 en main"}}
     T3 --> INT
-    INT --> BL["Backlog<br/>TK-04 a TK-07"]
+    INT --> BL["Backlog<br/>TK-04 a TK-11"]
     BL --> H10["HB-10 · semana 6<br/>despliegue en el hogar,<br/>respaldos y demo local"]
     T1 -. "scripts y ensayo" .-> H10
 ```
@@ -2463,7 +2697,16 @@ flowchart LR
 1. **TK-01 después de HB-07 y HB-08, y sin paralelo entre los TK.** Crea las tablas, los permisos de los grupos y los *fixtures* de prueba que usan los otros 2. Se integra a `main` antes de empezar TK-02 o TK-03.
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
-4. **HB-10 al final, en la semana 6.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`. La instalación en el servidor del hogar (parte B) espera al MVP integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01. Conviene adelantar la parte A: la semana 6 es la última, y la parte B necesita una noche para comprobar el cron.
+4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que van primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron.
+5. **El backlog, primero lo *Must*, con HB-10 intercalado:**
+   1. **HB-10, parte A.** No depende de ningún ticket pendiente.
+   2. **Lo *Must*:** TK-04 → TK-06 → TK-07 (HU-01 y HU-03), que es la cadena más larga, y TK-05 → TK-10, que completa HU-02.
+   3. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
+   4. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
+   5. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
+   6. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+
+   Las partes B y C dependen de que el servidor del hogar y la máquina de la demo estén disponibles, y eso no lo resuelve el ritmo de los tickets. Si el servidor no está listo al terminar TK-07, se sigue con TK-08 y TK-09 sin esperarlo, y la parte B se hace en cuanto lo esté.
 
 **Archivos que tocan varios tickets** (reglas para evitar conflictos):
 
@@ -2492,7 +2735,9 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
-| 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado` y `ConteoSinRenglones` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
+| 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
+| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo | Tests de selector y de contrato de TK-08 |
+| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
 
 #### Prueba de integración final
 
@@ -2933,7 +3178,7 @@ No agrega dependencias nuevas.
 
 #### Tickets de habilitación (HB-01 a HB-10)
 
-Dejan lista la base sobre la que se construyen TK-01 a TK-07: contenedores, conexión segura a la base de datos, modelos de catálogo, residentes y pautas, y los habilitadores del panel `/admin/` (sección 5). HB-10 cierra el MVP: lo instala en el servidor del hogar. Cada ticket tiene una guía paso a paso en [`docs/tickets/`](docs/tickets/) con tareas, archivos, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación y problemas frecuentes. Aplica además la definición de hecho común.
+Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, conexión segura a la base de datos, modelos de catálogo, residentes y pautas, y los habilitadores del panel `/admin/` (sección 5). HB-10 cierra el MVP: lo instala en el servidor del hogar. Cada ticket tiene una guía paso a paso en [`docs/tickets/`](docs/tickets/) con tareas, archivos, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación y problemas frecuentes. Aplica además la definición de hecho común.
 
 **Decisiones de diseño de la habilitación:**
 - **Los 2 usuarios de base de datos existen desde el primer día** (HB-01 y HB-03), y no desde TK-01. Así la aplicación nunca corre como dueño de las tablas, y el CI, que ya los espera, funciona desde el primer ticket con código.
@@ -3489,9 +3734,10 @@ dtest apps/inventario/tests/test_integracion.py -q          # la integración de
 
 | Capa | Archivo | Cambio |
 |---|---|---|
-| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `CantidadInvalida` |
+| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `ConteoEnProceso` (`CONTEO_EN_PROCESO`), `CantidadInvalida` |
 | Backend | `app/apps/conteos/services.py` | Nuevo: `iniciar_conteo`, `capturar_renglon` (crea o recaptura y toma la foto del saldo) y `cerrar_conteo` |
 | BD | `app/apps/conteos/migrations/0006_permisos_grupos.py` | Nuevo: `view_*` para los 2 grupos; `add_*` y `change_*` de conteos para *Lectura y escritura* |
+| BD | `app/apps/conteos/migrations/0007_conteo_en_proceso.py` | Nuevo: `uq_conteo_en_proceso`, índice único parcial `(entidad_id) WHERE estado = 'EN_PROCESO'` |
 | Tests | `app/apps/conteos/tests/test_services.py` | Nuevo: los escenarios de HU-03 sobre el conteo 2 del mock, como `app_user` |
 | Docs | `readme.md` (sección 6) | Punto de integración 12: servicio de conteos → TK-07 |
 
@@ -3505,6 +3751,7 @@ dtest apps/inventario/tests/test_integracion.py -q          # la integración de
 | Conteo 2 del mock: Omeprazol 58 contra 59 | Diferencia −1 y existencias sin cambios al cerrar |
 | Cobertura de `apps/conteos/services.py` | ≥ 90 % |
 | Respuestas `500` por cerrar 2 veces el mismo conteo | 0: siempre `ConteoCerrado` |
+| Respuestas `500` por iniciar un segundo conteo del Hogar con el conteo 2 abierto | 0: siempre `ConteoEnProceso` |
 
 **Riesgos y cómo revertir:** revertir el *squash* y ejecutar `./scripts/migrate.sh conteos 0002` para quitar los permisos. No toca datos de inventario: el conteo nunca ajusta existencias.
 

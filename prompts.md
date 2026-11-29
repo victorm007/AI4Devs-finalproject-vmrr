@@ -588,3 +588,29 @@ No escribas nada , solo propon. No registres este prompt.
 **Impacto en el proyecto:**
 > Poder ejecutar facil y rapidamente el ciclo orientado TDD: propose  → human gate →  implementar-ticket  →  /commit  →  sync  →  verify  →  archive con solo pedirle que implemente el ticket. El solo hace todo el ciclo y para aprobaciones, correciones hasta el verde y el commit.
 
+## Crear historias y tickets faltantes para ver el reporte:
+
+**Prompt 1:**
+```
+Como Product Owner (PO o PDO) especialista en sector Salud -  Hogar Gerontologico, modifiquemos un requerimiento funcional y su coherencia en el documento maestro del proyecto (readme.md)
+El requrimiento funcional a modificar es el 6, relativo en lo relativo a los reportes, ahora el reporte mensual de movimientos y existencias para la direccion debe de poder imprimirse(html es preferido), ademas de mostrarse en pantalla.
+```
+**Respuesta clave de Claude Code Opus 5.5 High:**
+> Fijo el cambio en los requisitos funcionales del readme.md y en toda la doc que afectaba.
+
+**Impacto en el proyecto:**
+> Pude agregar facilmente nuevos reqs funcional,es ver aun analizis del impacto y su viabilidad.
+
+** Prompt: 1
+```
+Como Product Owner (PO o PDO) especialista en sector Salud -  Hogar Gerontologico, modifiquemos un requerimiento funcional y su coherencia en el documento maestro del proyecto (readme.md)
+
+El requrimiento funcional a modificar es el 6, relativo en lo relativo a los reportes, ahora el reporte mensual de movimientos y existencias para la direccion debe de poder imprimirse(html es preferido), ademas de mostrarse en pantalla.
+```
+
+**Respuesta clave de Claude Code Opus 5.5 High:**
+> Miro las Historias planeadas , pregunto detalles y me ayudo a definirlas junto con sus tickets(sin detalles)
+
+
+**Impacto en el proyecto:**
+> Facilito enormemente la creacion de HU y Tickets propuestos y la planeacion.
