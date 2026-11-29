@@ -472,6 +472,70 @@ Lo apliqué así:
 
 ---
 
+## Prompt 17 — Usuario
+
+resumen de hallazgos
+
+---
+
+## Respuesta 17 — Claude
+
+La revisión de `c05b9eb` no encontró bloqueantes ni mayores: dejó 5 menores y 3 *nits*. Confirmó que insertar el historial con SQL como `app_owner` no contradice ADR-0011, y que el ejemplo de Carmen y el caso de las 2 leyendas cuadran con el mock.
+
+**Los menores:**
+1. **`hoy` no está definido del todo:** una corrección de un test con fecha posterior a `hoy` daría "Corregido en un mes posterior" en un mes en curso.
+2. **El `EXPLAIN` casi no puede fallar** con 28 filas, y el requisito de 1 segundo con 175,000 movimientos no tiene test.
+3. **Ningún test usa `corregir()` real** en el reporte.
+4. **Las leyendas se prueban en el selector,** que no las pinta.
+5. **"Muestra el caso" es ambiguo:** el ejemplo solo trae un campo en `true`.
+
+---
+
+## Prompt 18 — Usuario
+
+que hace mas sentido o que recomendarias?
+
+---
+
+## Respuesta 18 — Claude
+
+Recomendé corregir ahora lo que define el contrato y dejar para las guías de TK-08 y TK-09 lo que define cómo se prueba.
+
+- **Ahora:**
+  - El menor 1, con una regla: en el mes de `hoy` el selector no busca correcciones posteriores y devuelve `false`. Así el contrato se cumple por construcción.
+  - El menor 5 y los *nits*.
+- **En `pendientes.md`:** el volumen del `EXPLAIN`, `corregir()` real y las leyendas en pantalla. El `EXPLAIN` de TK-03 tiene la misma debilidad, y esas pruebas se verifican mejor en una guía que se ejecuta.
+
+También recomendé cerrar las rondas de revisión sobre este tema. Las últimas 3 ya solo encontraban menores cada vez más finos sobre tests de tickets que aún no existen.
+
+---
+
+## Prompt 19 — Usuario
+
+ok, hazlo asi
+
+---
+
+## Respuesta 19 — Claude
+
+Lo apliqué:
+
+- **`hoy` (menor 1):**
+  - `hoy` solo decide qué mes está en curso y cuál aún no comienza.
+  - `generado_en` es siempre la fecha y hora reales.
+  - En el mes de `hoy`, el selector no busca correcciones posteriores y `correcciones_posteriores` es `false`, aunque el historial de un test tenga movimientos con fecha posterior.
+  - Está en la Definición de terminado de HU-04, en su regla "Correcciones", en la sección 4.5 y en la descripción del campo en `openapi.yaml`.
+- **Ejemplo (menor 5):** la sección 4.5 separa las 2 frases. Un renglón puede llevar los 2 campos en `true`, como Metformina de octubre si en noviembre se corrige el movimiento 24, y `carmenSeptiembreCorregidoDespues` muestra solo `correcciones_posteriores` en `true`.
+- ***Nits*:**
+  - el saldo del mes en curso se prueba con `hoy` del 19 de octubre;
+  - el texto dice `ejecutar_sql(..., rol="app_owner")`;
+  - la frontera explica que las 23:30 del 31 de octubre son las 05:30 del 1 de noviembre en UTC.
+- **`docs/tickets/pendientes.md`:**
+  - secciones nuevas para TK-08 (el `EXPLAIN` con un año de datos y `corregir()` real en los casos del mismo mes) y TK-09 (las leyendas en tests de vista);
+  - cuando se escriban sus guías, van también en su sección 0.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 5)
 
 ## 5. Historias de Usuario
@@ -948,7 +1012,7 @@ Escenario: Usuario de solo lectura
 - **Residentes egresados o fallecidos.** Aparecen si tuvieron saldo o movimientos, con su estado junto al nombre.
 - **Correcciones.** Se muestran como están en el historial: la entrada errónea suma en entradas y su baja `CORRECCION` resta en bajas. Así el reporte cuadra con los movimientos inmutables (sección 3.2). Para que no pasen inadvertidas, cada renglón puede llevar 2 leyendas, que salen de los campos de la sección 4.5. Las 2 cuentan las 3 formas de corregir: la baja `CORRECCION` de una entrada, la entrada que corrige una baja (por ejemplo, un consumo mal capturado) y la transferencia inversa, que marca los renglones de las 2 entidades.
   - **"Incluye correcciones"** (`incluye_correcciones`): algún movimiento del renglón en el mes es una corrección. Las cifras del renglón ya incluyen la corrección.
-  - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece.
+  - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece: el reporte no busca correcciones posteriores, porque el mes no ha terminado.
   - Un renglón puede llevar las 2 leyendas, y el encabezado del reporte muestra por separado cada leyenda que lleve algún renglón.
 - **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
@@ -1036,13 +1100,13 @@ Escenario: La API devuelve lo mismo que la pantalla
 **Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
 
 **Definición de terminado:**
-- Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso igual a `existencia.saldo`.
-- El selector recibe la fecha de hoy como argumento opcional (`hoy`; por omisión, la fecha actual en `America/Mexico_City`), y sus tests la fijan: "Mes en curso", "Mes que aún no comienza" y los escenarios del 15 de noviembre se prueban en el selector con `hoy=`. En los tests de vista, el mes en curso es el real y el mes futuro es el del caso 17 (año 2100).
-- `fecha_hora` la asigna PostgreSQL (`db_default=Now()`) y los servicios no la reciben, así que los tests del selector arman el historial con fecha como lo hace `cargar_mock.sql`: con `ejecutar_sql` como `app_owner`, insertan los movimientos con `fecha_hora` explícita y dejan la existencia al día, para que `v_conciliacion_existencia` siga vacía. Vale porque el selector solo lee: ADR-0011 limita lo que escribe la aplicación, no los datos de prueba. Casos:
+- Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso (`hoy` del 19 de octubre de 2026) igual a `existencia.saldo`.
+- El selector recibe la fecha de hoy como argumento opcional (`hoy`; por omisión, la fecha actual en `America/Mexico_City`), y sus tests la fijan. `hoy` solo decide qué mes está en curso y cuál aún no comienza: `generado_en` es siempre la fecha y hora reales, y en el mes de `hoy` el selector no busca correcciones posteriores (`correcciones_posteriores` en `false`), aunque el historial de un test tenga movimientos con fecha posterior. "Mes en curso", "Mes que aún no comienza" y los escenarios del 15 de noviembre se prueban en el selector con `hoy=`. En los tests de vista, el mes en curso es el real y el mes futuro es el del caso 17 (año 2100).
+- `fecha_hora` la asigna PostgreSQL (`db_default=Now()`) y los servicios no la reciben, así que los tests del selector arman el historial con fecha como lo hace `cargar_mock.sql`: con `ejecutar_sql(..., rol="app_owner")`, insertan los movimientos con `fecha_hora` explícita y dejan la existencia al día, para que `v_conciliacion_existencia` siga vacía. Vale porque el selector solo lee: ADR-0011 limita lo que escribe la aplicación, no los datos de prueba. Casos:
   - Una entrada, una baja y una transferencia corregidas en el mismo mes: `incluye_correcciones` en los renglones afectados (en la transferencia, en los de las 2 entidades).
   - Las mismas 3, corregidas en el mes siguiente: `correcciones_posteriores` en el mes del original (en la transferencia, en las 2 entidades) e `incluye_correcciones` en el de la corrección. Y una corregida 2 meses después.
   - Un renglón con las 2 leyendas: Metformina de María en octubre (movimientos 22 y 23), con el movimiento 24 corregido en noviembre.
-  - La frontera: una corrección del último día del mes a las 23:30 en la hora del hogar no es posterior, y una del día 1 a las 00:00 sí.
+  - La frontera: una corrección del último día del mes a las 23:30 en la hora del hogar no es posterior, y una del día 1 a las 00:00 sí. En UTC, la de las 23:30 del 31 de octubre ya cae el 1 de noviembre a las 05:30: por eso la comparación se hace en la hora del hogar.
 - Test de la frontera del mes en `America/Mexico_City`.
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
 - Un test `lento` con `EXPLAIN` y `SET LOCAL enable_seqscan = off`, como los de TK-03, porque con el mock PostgreSQL prefiere leer la tabla completa: el período usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`).

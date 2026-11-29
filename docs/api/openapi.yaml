@@ -2929,7 +2929,8 @@ components:
             entidades. Las cifras del renglón todavía incluyen ese movimiento sin corregir; la corrección
             aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`):
             el mismo mes puede dar `false` el día del corte y `true` al generarlo de nuevo después de la
-            corrección. En un mes en curso siempre es `false`. Un renglón puede tener los 2 campos en `true`.
+            corrección. En un mes en curso siempre es `false`: el reporte no busca correcciones posteriores,
+            porque el mes no ha terminado. Un renglón puede tener los 2 campos en `true`.
           type: boolean
     ReporteMensual:
       type: object
