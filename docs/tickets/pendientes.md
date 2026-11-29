@@ -54,7 +54,7 @@ Los 4 están copiados en la sección 0.4 de la [guía de TK-04](TK-04-formulario
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
-| Los escenarios del 15 de noviembre de HU-04 piden ver las leyendas en la pantalla, pero la Definición de terminado los prueba en el selector, que no pinta nada. Ningún test de vista ni e2e produce "Corregido en un mes posterior", ni comprueba que el encabezado muestra cada leyenda por separado | Revisión de `c05b9eb` (PR #3), menor 4 | Tests de vista que siembren el historial con fecha como los del selector (`ejecutar_sql(..., rol="app_owner")`) y comprueben las 2 leyendas en el renglón y en el encabezado, una sin la otra y las 2 juntas. La vista pasa `hoy` al selector desde `timezone.localdate()`: decidir en la guía cómo lo fija el test |
+| Los escenarios del 15 de noviembre de HU-04 piden ver las leyendas en la pantalla, pero la Definición de terminado los prueba en el selector, que no pinta nada. Ningún test de vista ni e2e produce "Corregido en un mes posterior", ni comprueba que el encabezado muestra cada leyenda por separado | Revisión de `c05b9eb` (PR #3), menor 4 | Tests de vista que siembren el historial con fecha como los del selector (`ejecutar_sql(..., rol="app_owner")`) y comprueben las 2 leyendas en el renglón y en el encabezado, una sin la otra y las 2 juntas. Decidir en la guía si la vista pasa `hoy` al selector o usa su valor por omisión (la fecha actual en `America/Mexico_City`), y cómo lo fija el test |
 
 ## HB-10 · Despliegue en el hogar
 

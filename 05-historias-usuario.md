@@ -536,6 +536,35 @@ Lo apliqué:
 
 ---
 
+## Prompt 20 — Usuario
+
+hallazgos nuevos?
+
+---
+
+## Respuesta 20 — Claude
+
+No. La revisión acotada de `7e2ecd8` no encontró bloqueantes, mayores ni menores: solo 2 *nits*.
+
+1. La fila de TK-09 en `pendientes.md` daba por hecho que la vista pasa `hoy` desde `timezone.localdate()`, aunque esa decisión aún le toca a la guía.
+2. "Depende de cuándo se genera el reporte (`generado_en`)" es impreciso en los tests con `hoy` fijo. En producción las 2 fechas coinciden.
+
+Recomendé corregir solo el 1, y sin otra ronda de revisión.
+
+---
+
+## Prompt 21 — Usuario
+
+hagamoslo asi
+
+---
+
+## Respuesta 21 — Claude
+
+Corregí la fila de TK-09 en `docs/tickets/pendientes.md`. Ahora pide decidir en la guía si la vista pasa `hoy` al selector o usa su valor por omisión (la fecha actual en `America/Mexico_City`), y cómo lo fija el test. El *nit* 2 queda como está.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 5)
 
 ## 5. Historias de Usuario
