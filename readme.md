@@ -2864,7 +2864,8 @@ No agrega dependencias nuevas.
 3. **Vista** (`apps/inventario/views.py`, `ExistenciasView`, `ListView`):
    - `LoginRequiredMixin` + `PermissionRequiredMixin("inventario.view_existencia")`: los 2 grupos pueden consultar.
    - Paginación de 20.
-   - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
+   - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, o si HTMX restaura el historial (`HX-History-Restore-Request`), la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
+   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX): con la sesión cerrada, "Atrás" no muestra Existencias. Una página fuera de rango muestra la última.
    - Si `q` tiene 1 o 2 caracteres, responde la cabecera `HX-Reswap: none`, para que la lista no cambie, y muestra el aviso "Escribe al menos 3 caracteres" con `hx-swap-oob`.
 
 4. **Interacción HTMX** en el formulario:

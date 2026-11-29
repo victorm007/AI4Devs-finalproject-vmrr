@@ -65,19 +65,26 @@ class FiltroExistenciasForm(forms.Form):
         required=False,
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
-    # Llega del enlace del nombre de cada renglón, no de una lista
+    # Llega del enlace del nombre de cada renglón, no de una lista. Con su presentación, que
+    # muestra la línea "Medicamento: ..." de los resultados sin otra consulta (revisión de
+    # TK-03, m3)
     medicamento = forms.ModelChoiceField(
-        required=False, queryset=Medicamento.objects.all(), widget=forms.HiddenInput
+        required=False,
+        queryset=Medicamento.objects.select_related("presentacion"),
+        widget=forms.HiddenInput,
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # El Hogar primero ("HOGAR" < "RESIDENTE") y después los residentes por apellido y
-        # nombre, sin acentos (design, decisión 3); select_related evita una consulta por
-        # opción en __str__ y activa
+        # nombre, sin acentos (design, decisión 3), con el mismo desempate por segundo apellido
+        # y segundo nombre que buscar_existencias (revisión de TK-03, M1); select_related evita
+        # una consulta por opción en __str__ y activa
         self.fields["entidad"].queryset = Entidad.objects.select_related("residente").order_by(
             "tipo",
             sin_acentos("residente__primer_apellido"),
             sin_acentos("residente__primer_nombre"),
+            sin_acentos("residente__segundo_apellido"),
+            sin_acentos("residente__segundo_nombre"),
             "id",
         )

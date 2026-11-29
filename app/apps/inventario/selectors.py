@@ -91,12 +91,17 @@ def buscar_existencias(
         existencias = existencias.filter(medicamento_id__in=coincidencias)
 
     # Orden por la expresión sin acentos (design, decisión 3): con la intercalación por bytes
-    # de postgres:17-alpine, la columna cruda pondría "Álvarez" después de "Torres". El id al
-    # final hace estable la paginación.
+    # de postgres:17-alpine, la columna cruda pondría "Álvarez" después de "Torres". Los
+    # segundos apellido y nombre y la entidad_id desempatan a los homónimos, para que los
+    # renglones de cada Entidad vayan juntos (revisión de TK-03, M1; un segundo nombre o
+    # apellido NULL va al final). El id al final hace estable la paginación.
     return existencias.order_by(
         "entidad__tipo",  # "HOGAR" < "RESIDENTE": el Hogar va primero
         sin_acentos("entidad__residente__primer_apellido"),
         sin_acentos("entidad__residente__primer_nombre"),
+        sin_acentos("entidad__residente__segundo_apellido"),
+        sin_acentos("entidad__residente__segundo_nombre"),
+        "entidad_id",
         sin_acentos("medicamento__nombre_comercial"),
         "medicamento__concentracion",
         "id",

@@ -65,7 +65,7 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md)). Cada uno entra 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
 | EXPLAIN de la consulta 1 de la sección 3.3: que la búsqueda por medicamento use `ix_existencia_med_entidad`, además de los índices trigram | Revisión de TK-01 (PR #3), hallazgo 8 | Un test `lento` con el selector `buscar_existencias`. **Hecho:** 2 tests `lento` en `test_selectors.py` |
-| En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, sección 7.1 | Revisarlo en el primer PR de este ticket. **Sigue pendiente:** se ve en el CI cuando se suba la rama |
+| En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, sección 7.1 | Revisarlo en el primer PR de este ticket. **Hecho:** la primera ejecución del *job* (PR #3, `19ac6cb`) terminó el paso sin errores y los 8 e2e pasaron |
 
 ---
 
@@ -934,6 +934,23 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 > | EXPLAIN solo con `enable_seqscan = off` | El test de los índices trigram apaga también `enable_indexscan` | Con 15 filas, PostgreSQL prefiere recorrer la clave primaria; los GIN solo se leen con *Bitmap Index Scan* |
 >
 > Además se agregaron tests de los 2 EXPLAIN (`lento`, pendiente de TK-01), del orden con un apellido con acento, de filtros inexistentes, de `next` tras el login, del `403` sin grupo, del historial y `Vary`, de la CSP en el HTML y en el navegador, del menú, de los 44 px y de que el servidor de pruebas corre como `app_user`, y la prueba de integración de `integracion.md`.
+>
+> **Ajustes de la revisión adversarial de `19ac6cb`** (cambio de OpenSpec `tk-03-ajustes-revision`):
+>
+> | Antes | Ahora | Por qué |
+> |---|---|---|
+> | Orden por primer apellido y primer nombre | También por segundo apellido, segundo nombre y `entidad_id`, en el selector y en la lista "Residente u Hogar" | 2 residentes homónimos intercalaban sus renglones (M1) |
+> | `ListView` respondía `404` con una página fuera de rango | `Paginator.get_page()`: `?page=99` da la última y `?page=abc`, la primera; "Anterior" y "Siguiente" con `hx-swap="innerHTML show:#resultados:top"` | HTMX no muestra un `404`, y la vista se quedaba abajo (M2) |
+> | La etiqueta de "Incluir sin saldo" medía 24 px | `min-height: 44px` en `#filtros .form-check-label`, y el e2e mide la etiqueta | Es la zona táctil (m1) |
+> | Respuestas que el navegador podía guardar | `never_cache`, `Vary` con `HX-Request` y `HX-History-Restore-Request`, y `historyCacheSize: 0` en `htmx-config` | Con la sesión cerrada en otra pestaña o vencida, "Atrás" restauraba Existencias desde `sessionStorage` (m2, ADR-0021) |
+> | El filtro de Medicamento no se veía | "Medicamento: <nombre, presentación y concentración>" y el enlace "Quitar" en los resultados | Quedaba activo sin aviso (m3) |
+> | El aviso se reemplazaba entero (`hx-swap-oob="true"`) | `hx-swap-oob="innerHTML:#aviso"`: el contenedor `role="status"` permanece | Los lectores de pantalla anuncian mejor un cambio de contenido (m10) |
+> | Enter en "Buscar" recargaba la página | `submit` en `hx-trigger` | HTMX cancela el envío nativo (*nit*) |
+> | N+1 con `CaptureQueriesContext` | `django_assert_num_queries` | La herramienta que fijan CLAUDE.md y la ficha (m5) |
+> | `testpaths` incluía `e2e` | `testpaths = ["apps", "config"]`; los e2e solo con `make e2e` o `pytest -m e2e e2e/` | Un `pytest` sin rutas arrastraba los e2e (m6) |
+> | El *fixture* `pagina` de los e2e esperaba solo la URL | También `wait_for_load_state("load")` | Escribir o pulsar Enter enseguida le ganaba a HTMX: fallo intermitente (disputa aceptada) |
+>
+> Además hay tests de la fecha en hora de Ciudad de México (m8) y de `make test` sin los e2e en `tests/test_makefile.py` (m6). m9, la huella de los estáticos, va a HB-10.
 
 ---
 

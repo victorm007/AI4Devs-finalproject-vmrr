@@ -1,6 +1,18 @@
 {% load inventario_extras %}
-{# En el fragmento HTMX, borra el aviso que pudiera haber quedado de una búsqueda corta #}
-{% if not pagina_completa %}<div id="aviso" role="status" hx-swap-oob="true"></div>{% endif %}
+{# En el fragmento HTMX, vacía el aviso que pudiera haber quedado de una búsqueda corta; el #}
+{# contenedor #aviso permanece (revisión de TK-03, m10) #}
+{% if not pagina_completa %}<div hx-swap-oob="innerHTML:#aviso"></div>{% endif %}
+{# El filtro de Medicamento (del enlace del nombre) se ve y se quita, con los demás filtros #}
+{# (revisión de TK-03, m3) #}
+{% with elegido=form.cleaned_data.medicamento %}
+  {% if elegido %}
+    <p class="small mb-2" data-test="filtro-medicamento">
+      Medicamento: {{ elegido.nombre_comercial }} {{ elegido.presentacion }} {{ elegido.concentracion }}
+      <a class="ms-2"
+         href="{% url 'inventario:existencias' %}{% querystring medicamento=None page=None %}">Quitar</a>
+    </p>
+  {% endif %}
+{% endwith %}
 {% if existencias %}
   <p class="small text-body-secondary mb-2">{{ paginator.count }} resultado{{ paginator.count|pluralize }}</p>
   {# Escritorio (desde 768 px): tabla #}
@@ -55,6 +67,7 @@
     {% endfor %}
   </ul>
   {% if is_paginated %}
+    {# Al cambiar de página, la vista vuelve al inicio de los resultados (revisión de TK-03, M2) #}
     <nav aria-label="Páginas de resultados">
       <ul class="pagination">
         {% if page_obj.has_previous %}
@@ -63,6 +76,7 @@
                href="{% url 'inventario:existencias' %}{% querystring page=page_obj.previous_page_number %}"
                hx-get="{% url 'inventario:existencias' %}{% querystring page=page_obj.previous_page_number %}"
                hx-target="#resultados"
+               hx-swap="innerHTML show:#resultados:top"
                hx-push-url="true">Anterior</a>
           </li>
         {% endif %}
@@ -75,6 +89,7 @@
                href="{% url 'inventario:existencias' %}{% querystring page=page_obj.next_page_number %}"
                hx-get="{% url 'inventario:existencias' %}{% querystring page=page_obj.next_page_number %}"
                hx-target="#resultados"
+               hx-swap="innerHTML show:#resultados:top"
                hx-push-url="true">Siguiente</a>
           </li>
         {% endif %}

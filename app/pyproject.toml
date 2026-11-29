@@ -24,7 +24,9 @@ extend_exclude = "staticfiles,static/css/vendor,static/js/vendor,htmlcov,test-re
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.local"
 pythonpath = ["."]  # para que los tests puedan hacer "from pruebas import ejecutar_sql"
-testpaths = ["apps", "config", "e2e"]
+# Sin e2e: los de Playwright se corren aparte, nombrando su carpeta (make e2e o pytest -m e2e
+# e2e/), porque piden DJANGO_ALLOW_ASYNC_UNSAFE (revisión de TK-03, m6)
+testpaths = ["apps", "config"]
 # Un marcador mal escrito (@pytest.mark.lent) es un error, no un test que corre sin filtro
 addopts = "--strict-markers"
 markers = [
@@ -32,7 +34,7 @@ markers = [
     "http: tests de URL + vista + plantilla con el cliente de Django (test_views_*, test_admin*); corren en el CI de cada PR",
     "integracion: flujo completo Vista → Servicio → BD → v_conciliacion_existencia (test_integracion.py); corre en el CI de cada PR",
     "infra: configuración e infraestructura (test_proxy.py, test_conexion.py); corre en el CI de cada PR",
-    "e2e: pruebas de extremo a extremo con Playwright (llegan en TK-03)",
+    "e2e: pruebas de extremo a extremo con Playwright de app/e2e/; corren aparte (make e2e o pytest -m e2e e2e/), fuera de testpaths",
 ]
 
 # Cobertura (readme, sección 2.6): la misma medida en local y en el CI

@@ -643,7 +643,7 @@ La ventana existe, pero el fallo no se reprodujo en ninguna de las 15 corridas: 
 **Comprobaciones pendientes**
 
 - [ ] En el primer PR de HB-03, el paso `Crear app_owner y app_user` del *job* `tests` termina sin `connection refused`.
-- [ ] En TK-03, el paso `Crear app_owner y app_user` del *job* `e2e` termina sin `connection refused`.
+- [x] En TK-03, el paso `Crear app_owner y app_user` del *job* `e2e` termina sin `connection refused`. Comprobado en la primera ejecución del *job* (PR #3, commit `19ac6cb`): el script terminó con sus `GRANT` y los 8 e2e pasaron.
 - [ ] Si alguno falla, confirma que el error es `connection refused`. Un `password authentication failed` u otro error tiene otra causa y estas soluciones no aplican.
 
 **Soluciones**

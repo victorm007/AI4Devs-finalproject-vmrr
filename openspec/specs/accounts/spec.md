@@ -47,19 +47,25 @@ Una contraseña DEBE (MUST) tener al menos 10 caracteres.
 
 ### Requirement: Inicio y cierre de sesión
 
-El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/accounts/login/`, llevar a ella desde la raíz y cerrar la sesión solo con `POST`. Con credenciales correctas se entra al panel, y con incorrectas se ve "Usuario o contraseña incorrectos".
+El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/accounts/login/`, llevar a ella desde la raíz cuando no hay sesión y cerrar la sesión solo con `POST`. Con credenciales correctas se entra a la consulta de Existencias (`/existencias/`, la página de inicio desde TK-03), y con incorrectas se ve "Usuario o contraseña incorrectos".
 
 #### Scenario: La raíz lleva al login (HB-08, criterio 1)
 
 - **GIVEN** un visitante sin sesión
 - **WHEN** abre `/`
-- **THEN** es redirigido a `/accounts/login/`
+- **THEN** pasa por `/existencias/` y termina en `/accounts/login/` (TK-03, descripción técnica 6)
+
+#### Scenario: La raíz lleva a la consulta de Existencias (TK-03, descripción técnica 6)
+
+- **GIVEN** "consulta.demo" con sesión iniciada
+- **WHEN** abre `/`
+- **THEN** es redirigido a `/existencias/`
 
 #### Scenario: Credenciales correctas (HB-08, criterio 1)
 
 - **GIVEN** un usuario de *Lectura y escritura*
 - **WHEN** inicia sesión con su usuario y su contraseña
-- **THEN** es redirigido al panel `/admin/`
+- **THEN** es redirigido a la consulta de Existencias, `/existencias/` (TK-03, descripción técnica 6)
 
 #### Scenario: Credenciales incorrectas (HB-08, criterio 1)
 
@@ -86,6 +92,7 @@ El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/acco
 - **WHEN** se dibuja una página que hereda `base.html`
 - **THEN** la barra muestra su nombre y un formulario `POST` a `/accounts/logout/` con el token CSRF y el botón "Cerrar sesión"
 - **AND** muestra el enlace "Administración" al panel, porque tiene `is_staff`
+- **AND** muestra la entrada "Existencias", que lleva a `/existencias/`, porque tiene el permiso `inventario.view_existencia`
 - **AND** no tiene `<script>` en línea ni atributos `style`
 
 ### Requirement: Página de login accesible y compatible con la CSP
@@ -231,13 +238,13 @@ Tras 5 contraseñas incorrectas de un usuario, la cuenta DEBE (MUST) quedar bloq
 
 - **GIVEN** 2 usuarios que entran desde la misma IP
 - **WHEN** el primero falla 5 veces y el segundo inicia sesión con su contraseña
-- **THEN** el segundo entra al panel
+- **THEN** el segundo entra a la consulta de Existencias
 
 #### Scenario: El bloqueo termina a los 15 minutos (revisión de HB-08, hallazgo 2)
 
 - **GIVEN** un usuario bloqueado por 5 intentos fallidos
 - **WHEN** pasan más de 15 minutos desde el último intento e inicia sesión con su contraseña
-- **THEN** entra al panel
+- **THEN** entra a la consulta de Existencias
 
 #### Scenario: La sesión dura 30 minutos (revisión de HB-08, hallazgo 2)
 

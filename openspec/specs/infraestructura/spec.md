@@ -658,7 +658,7 @@ El `Makefile` de la raíz DEBE (MUST) listar con `make help` sus 18 comandos con
 
 - **GIVEN** el repositorio con su `Makefile`
 - **WHEN** se ejecutan `make -n migrate`, `make -n test T=apps/inventario` y `make -n mock`
-- **THEN** muestran `./scripts/migrate.sh`, `docker compose exec -e DB_USER=app_owner … web pytest -q apps/inventario` y la copia del mock seguida de `psql -U app_owner … -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql`
+- **THEN** muestran `./scripts/migrate.sh`, `docker compose exec -e DB_USER=app_owner … web pytest -q -m "not e2e" apps/inventario` y la copia del mock seguida de `psql -U app_owner … -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql`
 
 #### Scenario: Poner al día imagen, migraciones y estáticos (TK-01, guía, paso 1)
 
@@ -685,6 +685,12 @@ El `Makefile` de la raíz DEBE (MUST) listar con `make help` sus 18 comandos con
 - **WHEN** se ejecuta `make test` con un `.env` cuyo `DB_OWNER_PASSWORD` tiene espacios y fin de línea CRLF, con un `.env` que la define 2 veces, o sin `.env` y con `DB_OWNER_PASSWORD` en el entorno
 - **THEN** el `DB_PASSWORD` recibido es el valor completo: el de la primera línea en el segundo caso y el del entorno en el tercero
 - **AND** ni los argumentos de `docker` ni la salida de `make` contienen el valor
+
+#### Scenario: make test no incluye los e2e (TK-03, cierre)
+
+- **GIVEN** el repositorio con su `Makefile`
+- **WHEN** se ejecuta `make -n test`
+- **THEN** la receta corre `pytest -q -m "not e2e"`, y los e2e solo corren con `make e2e`
 
 ### Requirement: Valores con espacios en .env
 
@@ -718,3 +724,48 @@ En una instalación nueva, los 2 usuarios de base de datos DEBEN (MUST) crearse 
 - **WHEN** se ejecutan `./scripts/migrate.sh` y la carga del mock con `cargar_mock.sql`
 - **THEN** el resumen dice 2 usuarios, 13 principios activos, 15 medicamentos, 3 residentes, 3 pautas, 28 movimientos, 13 existencias, 2 conteos y 5 detalles de conteo
 - **AND** `web` se conecta como `app_user`, y `DELETE FROM movimiento WHERE id = 1` como `app_user` responde `permission denied for table movimiento`
+
+### Requirement: Pruebas de extremo a extremo en la imagen de desarrollo
+
+La imagen construida con `INSTALAR_DEV=true` DEBE (MUST) traer Playwright con Chromium, para correr los e2e dentro de `web`, y la construida con `INSTALAR_DEV=false` NO DEBE (MUST NOT) traerlos. El servidor de pruebas de los e2e DEBE (MUST) atender las peticiones como `app_user`.
+
+#### Scenario: Los e2e corren en el contenedor de desarrollo (TK-03, pruebas)
+
+- **GIVEN** la imagen de `web` construida con `INSTALAR_DEV=true`
+- **WHEN** se ejecuta `pytest -m e2e e2e/` en `web`, como `app_owner` y con `DJANGO_ALLOW_ASYNC_UNSAFE=true`
+- **THEN** las pruebas abren Chromium sin interfaz y terminan en verde
+
+#### Scenario: Producción sin navegador (TK-03, pruebas; HB-02, criterio 6)
+
+- **GIVEN** la imagen construida con `INSTALAR_DEV=false`
+- **WHEN** se buscan `playwright` y Chromium en la imagen
+- **THEN** ninguno está instalado
+
+#### Scenario: El servidor de pruebas corre como app_user (TK-03, pruebas)
+
+- **GIVEN** una prueba e2e en curso
+- **WHEN** el servidor de pruebas atiende una petición del navegador
+- **THEN** su conexión a la base corre como `app_user`
+- **AND** el hilo de la prueba sigue como `app_owner`, para cargar el mock y vaciar las tablas al terminar
+
+#### Scenario: El job e2e del CI prepara la base (HB-03, comprobación pendiente)
+
+- **GIVEN** el *job* `e2e` del CI en un PR que toca el frontend
+- **WHEN** corre el paso "Crear app_owner y app_user"
+- **THEN** termina sin `connection refused` y las pruebas e2e corren
+
+### Requirement: Los e2e fuera de la recolección por omisión
+
+`pytest` sin rutas NO DEBE (MUST NOT) recoger los e2e de `app/e2e/`: se corren solo nombrando esa carpeta (`make e2e` o `pytest -m e2e e2e/`), porque piden `DJANGO_ALLOW_ASYNC_UNSAFE` y no pueden compartir la sesión de pytest con los demás tests de base de datos.
+
+#### Scenario: pytest sin rutas no recoge los e2e (revisión de TK-03, m6)
+
+- **GIVEN** el contenedor `web` de desarrollo
+- **WHEN** se ejecuta `pytest --collect-only -q` sin rutas
+- **THEN** ningún test recogido es de `e2e/`
+- **AND** `pytest -m e2e e2e/ --collect-only -q` sí recoge los e2e
+
+#### Scenario: El marcador e2e describe dónde viven (revisión de TK-03, m6)
+
+- **WHEN** se lee la descripción del marcador `e2e` en `app/pyproject.toml`
+- **THEN** dice que son las pruebas de Playwright de `app/e2e/` y que corren aparte, sin "(llegan en TK-03)"

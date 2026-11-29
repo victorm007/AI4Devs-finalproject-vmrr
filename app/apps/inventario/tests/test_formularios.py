@@ -10,6 +10,11 @@ llaman a buscar_existencias(**form.cleaned_data) sin traducir nada (design, Goal
 
 Rojo esperado: apps.inventario.forms no existe, así que falla la importación del módulo
 (ModuleNotFoundError) y ningún test llega a correr.
+
+Ajustes de la revisión de TK-03 (tk-03-ajustes-revision, M1):
+test_homonimos_en_la_lista_de_entidades registra "Ana Ruiz Mora" antes que "Ana Ruiz López".
+Rojo esperado: la lista las ordena solo por primer apellido y primer nombre, así que Mora (id
+menor) aparece antes que López.
 """
 
 from datetime import date
@@ -19,6 +24,7 @@ from django.conf import settings
 
 from apps.catalogo.models import PrincipioActivo
 from apps.entidades.models import Residente
+from apps.entidades.services import registrar_residente
 from apps.inventario.forms import FiltroExistenciasForm
 from apps.inventario.selectors import buscar_existencias
 
@@ -57,6 +63,35 @@ def test_orden_de_la_lista_de_entidades(como_app_user):
         settings.HOGAR_NOMBRE,  # "Hogar Gerontológico Demo" por defecto
         "María Guadalupe Hernández López",
         "José Luis Ramírez Ortega",
+        "Carmen Torres Vega",
+    ]
+
+
+def test_homonimos_en_la_lista_de_entidades(como_app_user):
+    # Scenario: Homónimos en la lista de entidades (revisión de TK-03, M1)
+    # Mora se registra primero: sin el desempate por segundo apellido, el orden por id la
+    # pondría antes que López
+    registradas = [
+        registrar_residente(
+            Residente(
+                primer_nombre="Ana",
+                primer_apellido="Ruiz",
+                segundo_apellido=segundo_apellido,
+                fecha_nacimiento=date(1940, 1, 1),
+                fecha_ingreso=date(2026, 1, 1),
+            )
+        )
+        for segundo_apellido in ("Mora", "López")
+    ]
+    # Control: Mora tiene el id menor
+    assert registradas[0].pk < registradas[1].pk
+    assert opciones(FiltroExistenciasForm(), "entidad") == [
+        "Todos",
+        settings.HOGAR_NOMBRE,
+        "María Guadalupe Hernández López",
+        "José Luis Ramírez Ortega",
+        "Ana Ruiz López",
+        "Ana Ruiz Mora",
         "Carmen Torres Vega",
     ]
 

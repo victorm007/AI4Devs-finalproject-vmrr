@@ -17,6 +17,11 @@ Ajustes de la tercera revisión de TK-01 (PR #3):
   Windows). Rojo esperado: hoy la contraseña va en los argumentos (DB_PASSWORD=<valor>), así
   que falta la línea DB_PASSWORD sin "=" en args.txt en los 3 casos, y clave.txt queda vacío,
   porque docker no recibe DB_PASSWORD en su entorno.
+
+Ajuste de la revisión de TK-03 (tk-03-ajustes-revision, m6): el pytest de la receta test es
+'pytest -q -m "not e2e"', y no solo "pytest -q", que también aceptaba una receta con los e2e
+(Scenario "make test no incluye los e2e"). Nace en verde: el Makefile ya lo tiene desde TK-03;
+se valida quitando a propósito -m "not e2e" de la receta.
 """
 
 import os
@@ -60,7 +65,9 @@ def directorio_con_env(tmp_path):
 @pytest.mark.parametrize(
     ("target", "pytest_de_la_receta"),
     [
-        ("test", "pytest -q"),
+        # Scenario: make test no incluye los e2e (TK-03, cierre; revisión de TK-03, m6): los e2e
+        # solo corren con make e2e
+        ("test", 'pytest -q -m "not e2e"'),
         ("test-ci", 'pytest -m "not e2e and not lento"'),
         ("e2e", "pytest -m e2e e2e/"),
     ],

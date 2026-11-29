@@ -19,9 +19,16 @@ Rojo esperado: apps.inventario.selectors no existe, así que falla la importaci�
 Agregados a la guía (sección 3.1): el orden completo de las 13 Existencias, el apellido con
 acento (design, decisión 3), las combinaciones de filtros, el filtro por Medicamento, lo
 agotado por defecto, el catálogo vigente y los 2 EXPLAIN de la consulta 1 (sección 3.3).
+
+Ajustes de la revisión de TK-03 (tk-03-ajustes-revision, M1):
+test_residentes_homonimos_no_se_mezclan registra "Ana Ruiz Mora" antes que "Ana Ruiz López"
+(así, sin desempate por segundo apellido, el orden por id pondría a Mora primero), cada una con
+Paracetamol y Omeprazol. Rojo esperado: los renglones intercalados (Omeprazol de las 2 y después
+Paracetamol de las 2), porque el orden solo tiene primer apellido y primer nombre.
 """
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from django.conf import settings
@@ -200,6 +207,67 @@ def test_un_apellido_con_acento_se_ordena_como_sin_acento(como_app_user):
     )
     resultado = [(e.entidad_id, e.saldo) for e in buscar_existencias(q="paracetamol")]
     assert resultado == [(demo.hogar.pk, 80), (ana.pk, 5), (demo.carmen.pk, 14)]
+
+
+ANA_LOPEZ = "Ana Ruiz López"
+ANA_MORA = "Ana Ruiz Mora"
+
+
+def registrar_homonimas(demo):
+    """Las residentes "Ana Ruiz Mora" (primero) y "Ana Ruiz López", con Paracetamol y Omeprazol.
+
+    Mora se registra antes, así que tiene el id menor: sin el desempate por segundo apellido,
+    sus renglones irían primero. Las entradas van en orden Paracetamol y Omeprazol, al revés del
+    nombre comercial, para que el orden por id de la Existencia tampoco dé el resultado.
+    """
+    anas = {}
+    for segundo_apellido in ("Mora", "López"):
+        ana = registrar_residente(
+            Residente(
+                primer_nombre="Ana",
+                primer_apellido="Ruiz",
+                segundo_apellido=segundo_apellido,
+                fecha_nacimiento=date(1940, 1, 1),
+                fecha_ingreso=date(2026, 1, 1),
+            )
+        )
+        for nombre in ("Paracetamol", "Omeprazol"):
+            services.registrar_entrada(
+                usuario=demo.operador,
+                destino=ana.entidad,
+                medicamento=demo.med[nombre],
+                cantidad=Decimal("5"),
+                origen_entrada="FAMILIAR",
+                entregado_por="Familiar de prueba",
+            )
+        anas[segundo_apellido] = ana
+    return anas
+
+
+def test_residentes_homonimos_no_se_mezclan(como_app_user):
+    # Scenario: Residentes homónimos no se mezclan (revisión de TK-03, M1)
+    demo = como_app_user
+    anas = registrar_homonimas(demo)
+    # Control: Mora se registró primero, así que el orden por id la pondría antes
+    assert anas["Mora"].pk < anas["López"].pk
+    antes = [fila for fila in TODAS if fila[2] > 0 and fila[0] != CARMEN]
+    carmen = [fila for fila in TODAS if fila[0] == CARMEN]
+    # Las 2 "Ana Ruiz" van entre José Luis Ramírez y Carmen Torres: primero las 2 Existencias de
+    # López y después las 2 de Mora, cada grupo por nombre comercial
+    homonimas = [
+        (ANA_LOPEZ, "Omeprazol", Decimal("5")),
+        (ANA_LOPEZ, "Paracetamol", Decimal("5")),
+        (ANA_MORA, "Omeprazol", Decimal("5")),
+        (ANA_MORA, "Paracetamol", Decimal("5")),
+    ]
+    assert filas(buscar_existencias()) == antes + homonimas + carmen
+    # Los renglones de cada Entidad van juntos
+    ids = [
+        e.entidad_id
+        for e in buscar_existencias()
+        if e.entidad_id in (anas["Mora"].pk, anas["López"].pk)
+    ]
+    assert ids == [anas["López"].pk] * 2 + [anas["Mora"].pk] * 2
 
 
 def test_solo_medicamentos_del_catalogo_vigente(como_app_user):

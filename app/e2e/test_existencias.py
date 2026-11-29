@@ -20,14 +20,41 @@ app_user nace en verde con este conftest.py: es la prueba de que el conftest hac
 Se comprueban fuera de pytest: "Los e2e corren en el contenedor de desarrollo" y "Producción
 sin navegador" (comandos de docker), "El job e2e del CI prepara la base" (CI) y la revisión
 manual en Firefox, a 390 px y con Lighthouse.
+
+Ajustes de la revisión de TK-03 (tk-03-ajustes-revision):
+- m1: test_celular_sin_desplazamiento_horizontal mide la etiqueta de "Incluir sin saldo"
+  (label[for=id_incluir_sin_saldo]) en lugar del contenedor .form-check. Rojo esperado: la
+  etiqueta mide unos 24 px.
+- m10: test_el_contenedor_del_aviso_permanece. Rojo esperado: hx-swap-oob="true" reemplaza el
+  nodo #aviso, así que el elemento tomado al principio queda desconectado.
+- Nit: test_enter_busca_sin_recargar. Rojo esperado: Enter envía el formulario de forma nativa
+  y recarga la página (la marca window.__sin_recarga desaparece).
+- M2: test_cambiar_de_pagina_en_vivo (25 Existencias con saldo, registradas en el test con
+  registrar_entrada desde el hilo de la prueba). Rojo esperado: sin "show:#resultados:top", la
+  vista se queda abajo y el inicio de #resultados queda fuera de la pantalla.
+- m2: test_atras_despues_de_cerrar_sesion nace en verde: cerrar sesión desde la barra hace
+  navegaciones completas, y Atrás vuelve a pedir la página al servidor; lo protege de una
+  regresión.
+- m2: test_atras_con_la_sesion_cerrada_fuera_de_la_pagina reproduce el riesgo real: 2 búsquedas
+  en vivo (2 entradas de historial que HTMX puso en el mismo documento), la sesión se borra sin
+  navegar y "Atrás". Rojo esperado: HTMX restaura desde sessionStorage la instantánea de
+  "losartan", con sus 3 renglones, sin pasar por el servidor. Verde esperado (historyCacheSize
+  en 0): HTMX pide la página con HX-History-Restore-Request, la vista sin sesión responde un
+  HX-Redirect al login y no queda ningún renglón.
 """
 
 import re
 import threading
+from decimal import Decimal
 
 import pytest
 from django.db import connection
 from playwright.sync_api import expect
+
+from apps.catalogo.models import Medicamento
+from apps.inventario import services
+from apps.inventario.models import Existencia
+from apps.inventario.selectors import buscar_existencias
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True, serialized_rollback=True)]
 
@@ -50,6 +77,9 @@ def pagina(page, live_server, datos_demo):
     page.fill("#id_password", "DemoLectura2026!")
     page.click("button[type=submit]")
     expect(page).to_have_url(re.compile(r"/existencias/"))  # la página de inicio
+    # Los scripts defer (HTMX) ya se ejecutaron y procesaron el formulario; sin esto, escribir o
+    # pulsar Enter enseguida puede ganarle a HTMX
+    page.wait_for_load_state("load")
     yield page
     assert errores == []
 
@@ -93,6 +123,7 @@ def test_una_busqueda_valida_borra_el_aviso(pagina):
 def test_la_url_de_los_filtros_funciona_sola(pagina, live_server):
     # Scenario: Página completa y fragmento (TK-03, criterio 7): la URL abierta en otra pestaña
     pagina.goto(f"{live_server.url}/existencias/?q=losartan")
+    pagina.wait_for_load_state("load")  # HTMX ya procesó el formulario
     expect(pagina.locator(RENGLONES)).to_have_count(3)
     expect(pagina.locator("#id_q")).to_have_value("losartan")
 
@@ -106,8 +137,10 @@ def test_celular_sin_desplazamiento_horizontal(pagina):
     expect(pagina.locator(RENGLONES)).to_have_count(2)
     expect(pagina.locator("table")).to_be_hidden()
     assert pagina.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    # Controles de al menos 44 px de alto, para tocarlos con el dedo
-    casilla = pagina.locator(".form-check", has=pagina.locator("#id_incluir_sin_saldo"))
+    # Controles de al menos 44 px de alto, para tocarlos con el dedo. De "Incluir sin saldo" se
+    # mide la etiqueta, que marca la casilla al tocarla (revisión de TK-03, m1): el contenedor
+    # .form-check podía medir 44 px sin que la zona que se toca los midiera
+    casilla = pagina.locator("label[for=id_incluir_sin_saldo]")
     for nombre, control in (
         ("Buscar", pagina.locator("#id_q")),
         ("Residente u Hogar", pagina.locator("#id_entidad")),
@@ -138,6 +171,147 @@ def test_pagina_compatible_con_la_csp(pagina):
     buscar(pagina).fill("losartan")
     expect(pagina.locator(RENGLONES)).to_have_count(3)
     assert pagina.evaluate("document.querySelectorAll('style').length") == 0
+
+
+def test_el_contenedor_del_aviso_permanece(pagina):
+    # Scenario: El contenedor del aviso permanece (revisión de TK-03, m10)
+    aviso = pagina.locator("#aviso").element_handle()
+    assert aviso.get_attribute("role") == "status"
+    buscar(pagina).fill("lo")
+    expect(pagina.get_by_text(MENSAJE_CORTO)).to_be_visible()
+    expect(pagina.locator("#aviso")).to_contain_text(MENSAJE_CORTO)
+    # El mismo elemento: HTMX cambió su contenido, no lo reemplazó
+    assert aviso.evaluate("e => e.isConnected")
+    assert aviso.evaluate("e => e === document.querySelector('#aviso')")
+    assert aviso.get_attribute("role") == "status"
+    buscar(pagina).fill("losartan")
+    # Primero los renglones: prueban que la respuesta ya llegó y se aplicó
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina.get_by_text(MENSAJE_CORTO)).to_have_count(0)
+    expect(pagina.locator("#aviso")).to_have_text(re.compile(r"^\s*$"))
+    assert aviso.evaluate("e => e.isConnected")
+    assert aviso.evaluate("e => e === document.querySelector('#aviso')")
+    assert aviso.get_attribute("role") == "status"
+
+
+def test_enter_busca_sin_recargar(pagina):
+    # Scenario: Enter busca sin recargar (revisión de TK-03, nit)
+    # Una marca en la ventana: si Enter enviara el formulario de forma nativa, desaparecería
+    pagina.evaluate("window.__sin_recarga = true")
+    campo = buscar(pagina)
+    campo.fill("losartan")
+    campo.press("Enter")
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=losartan(&|$)"))
+    assert pagina.evaluate("window.__sin_recarga === true")
+
+
+def llevar_a_25_existencias(demo):
+    """Registra Entradas hasta tener 25 Existencias con saldo (el mock tiene 12).
+
+    Desde el hilo de la prueba (app_owner) y sin transacción envolvente: cada Entrada se
+    confirma y el servidor de pruebas la ve. Primero a Carmen, de los Medicamentos activos que
+    no tiene, y después a María y a José Luis si hiciera falta.
+    """
+    faltan = 25 - buscar_existencias().count()
+    for entidad in (demo.carmen, demo.maria, demo.jose):
+        tiene = set(
+            Existencia.objects.filter(entidad=entidad).values_list("medicamento_id", flat=True)
+        )
+        for medicamento in Medicamento.objects.filter(activo=True).order_by("pk"):
+            if faltan == 0:
+                return
+            if medicamento.pk in tiene:
+                continue
+            services.registrar_entrada(
+                usuario=demo.operador,
+                destino=entidad,
+                medicamento=medicamento,
+                cantidad=Decimal("5"),
+                origen_entrada="FAMILIAR",
+                entregado_por="Familiar de prueba",
+            )
+            faltan -= 1
+
+
+# El inicio de #resultados está dentro de la pantalla (con 1 px de tolerancia por los decimales)
+INICIO_DE_RESULTADOS_VISIBLE = """() => {
+    const arriba = document.querySelector('#resultados').getBoundingClientRect().top;
+    return arriba >= -1 && arriba < window.innerHeight;
+}"""
+
+
+def test_cambiar_de_pagina_en_vivo(pagina, live_server, demo):
+    # Scenario: Cambiar de página en vivo (revisión de TK-03, M2)
+    llevar_a_25_existencias(demo)
+    # Control: la consulta sin filtros tiene 2 páginas (20 y 5)
+    assert buscar_existencias().count() == 25
+    # 250 px de alto y no 600: la segunda página (5 renglones y la paginación) debe medir más
+    # que la pantalla; si no, sin "show:" la página se acorta, el navegador sube hasta el final
+    # y el inicio de #resultados queda a la vista igual
+    pagina.set_viewport_size({"width": 1280, "height": 250})
+    pagina.goto(f"{live_server.url}/existencias/")
+    pagina.wait_for_load_state("load")  # HTMX ya procesó los enlaces de paginación
+    expect(pagina.locator(RENGLONES)).to_have_count(20)
+    pagina.evaluate("window.__sin_recarga = true")
+    pagina.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+    # Control: al final de la primera página, el inicio de los resultados quedó arriba, fuera
+    # de la pantalla
+    assert pagina.evaluate("document.querySelector('#resultados').getBoundingClientRect().top < 0")
+    pagina.get_by_role("link", name="Siguiente").click()
+    expect(pagina).to_have_url(re.compile(r"[?&]page=2(&|$)"))
+    expect(pagina.locator(RENGLONES)).to_have_count(5)
+    assert pagina.evaluate("window.__sin_recarga === true")  # sin recargar la página
+    # HTMX desplaza después de asentar el contenido: se espera, no se mide una sola vez
+    pagina.wait_for_function(INICIO_DE_RESULTADOS_VISIBLE, timeout=5000)
+
+
+@pytest.mark.parametrize("forma", ["en_vivo", "por_url"])
+def test_atras_despues_de_cerrar_sesion(pagina, live_server, forma):
+    # Scenario: Atrás después de cerrar sesión (revisión de TK-03, m2; ADR-0021)
+    # De regresión: nace en verde: cerrar sesión desde la barra hace navegaciones completas, y
+    # Atrás vuelve a pedir la página al servidor; lo protege de una regresión
+    # en_vivo: la búsqueda escrita, como en el Scenario; por_url: la misma búsqueda abierta como
+    # página completa, que sin no-store el navegador podría guardar y mostrar con "Atrás"
+    if forma == "en_vivo":
+        buscar(pagina).fill("losartan")
+    else:
+        pagina.goto(f"{live_server.url}/existencias/?q=losartan")
+        pagina.wait_for_load_state("load")  # HTMX ya procesó la página
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=losartan(&|$)"))
+    pagina.get_by_role("button", name="Cerrar sesión").click()
+    expect(pagina).to_have_url(re.compile(r"/accounts/login/"))
+    pagina.go_back(wait_until="load")
+    # Sin sesión, la consulta lleva al login: el formulario de acceso a la vista y ningún
+    # renglón de Existencias
+    expect(pagina.locator("#id_username")).to_be_visible()
+    expect(pagina.locator(RENGLONES)).to_have_count(0)
+    expect(pagina.locator('[data-test="existencia"]')).to_have_count(0)
+
+
+def test_atras_con_la_sesion_cerrada_fuera_de_la_pagina(pagina):
+    # Scenario: Atrás con la sesión cerrada fuera de la página (revisión de TK-03, m2; ADR-0021)
+    # 2 búsquedas en vivo: HTMX pone 2 entradas de historial en el mismo documento, y sin
+    # historyCacheSize en 0 guarda en sessionStorage la instantánea de la primera
+    buscar(pagina).fill("losartan")
+    expect(pagina.locator(RENGLONES)).to_have_count(3)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=losartan(&|$)"))
+    buscar(pagina).fill("paracetamol")
+    # Paracetamol del Hogar y de Carmen (Tempra, con saldo 0, solo sale con "Incluir sin saldo")
+    expect(pagina.locator(RENGLONES)).to_have_count(2)
+    expect(pagina).to_have_url(re.compile(r"[?&]q=paracetamol(&|$)"))
+    # La sesión desaparece sin navegar, como si se hubiera cerrado en otra pestaña o hubiera
+    # vencido; sessionStorage sigue intacto
+    pagina.context.clear_cookies()
+    pagina.go_back()
+    # Control: "Atrás" sí volvió a la búsqueda de "losartan". Si HTMX sigue el HX-Redirect, la
+    # URL puede pasar después al login: cualquiera de las 2 prueba que ya no es la de paracetamol
+    expect(pagina).to_have_url(re.compile(r"/accounts/login/|[?&]q=losartan(&|$)"))
+    # Ningún renglón: to_have_count reintenta mientras HTMX pide la página al servidor. No se
+    # exige llegar al login: en la restauración del historial HTMX podría no seguir el
+    # HX-Redirect, y basta con que no se vean Existencias
+    expect(pagina.locator(RENGLONES)).to_have_count(0)
 
 
 def test_el_servidor_corre_como_app_user():

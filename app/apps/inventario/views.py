@@ -5,6 +5,8 @@ from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMix
 from django.http import QueryDict
 from django.shortcuts import render, resolve_url
 from django.utils.cache import patch_vary_headers
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from django.views.generic import ListView
 from django_htmx.http import HttpResponseClientRedirect, push_url, reswap
 
@@ -13,11 +15,16 @@ from .models import Existencia
 from .selectors import buscar_existencias
 
 
+# Sin caché del navegador (Cache-Control: no-store), en todas las respuestas, también la del
+# aviso y la redirección al login: tras cerrar sesión, "Atrás" no debe mostrar Existencias
+# guardadas (revisión de TK-03, m2; ADR-0021)
+@method_decorator(never_cache, name="dispatch")
 class ExistenciasView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
     """Consulta de Existencias (HU-02): la página completa o, por HTMX, el fragmento.
 
     La misma URL sirve las 2 respuestas, así la URL con filtros funciona sola (recargar,
-    compartir, botón Atrás). Todas varían según HX-Request (design, decisión 5).
+    compartir, botón Atrás). Todas varían según HX-Request y HX-History-Restore-Request
+    (design, decisión 5; revisión de TK-03, m2).
     """
 
     permission_required = "inventario.view_existencia"  # lo tienen los 2 grupos
@@ -26,9 +33,25 @@ class ExistenciasView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
 
     def dispatch(self, request, *args, **kwargs):
         respuesta = super().dispatch(request, *args, **kwargs)
-        # Que ni el navegador ni un proxy sirvan el fragmento como si fuera la página
-        patch_vary_headers(respuesta, ("HX-Request",))
+        # Que ni el navegador ni un proxy sirvan el fragmento como si fuera la página, ni la
+        # página de una restauración del historial como si fuera el fragmento
+        patch_vary_headers(respuesta, ("HX-Request", "HX-History-Restore-Request"))
         return respuesta
+
+    def paginate_queryset(self, queryset, page_size):
+        """Como ListView, pero una página fuera de rango da la última y una que no es un
+        número, la primera, en vez de un 404 que HTMX no muestra (revisión de TK-03, M2).
+
+        Ejemplo: con 25 renglones, ?page=99 da la página 2 y ?page=abc, la 1.
+        """
+        paginator = self.get_paginator(
+            queryset,
+            page_size,
+            orphans=self.get_paginate_orphans(),
+            allow_empty_first_page=self.get_allow_empty(),
+        )
+        page = paginator.get_page(self.request.GET.get(self.page_kwarg))
+        return (paginator, page, page.object_list, page.has_other_pages())
 
     def _es_fragmento(self) -> bool:
         """Petición HTMX que no restaura el historial (esa pide la página completa)."""

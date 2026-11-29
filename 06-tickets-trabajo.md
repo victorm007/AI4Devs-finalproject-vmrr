@@ -1718,6 +1718,50 @@ La revisión manual queda hecha: Chrome y Firefox, 390 px, Lighthouse y la conso
 
 ---
 
+## Prompt 61 — Usuario
+
+(Tras el CI en verde y la revisión adversarial de `19ac6cb`: 0 bloqueantes, 2 mayores, 10 menores y 5 *nits*.) Sí, hazlo. (Tras el plan:) ¿En el mock se agregarán homónimos? Apruebo el plan; no toques el mock. (Ante la disputa del e2e intermitente:) Esperar la carga.
+
+---
+
+## Respuesta 61 — Claude
+
+**El CI y el archivado:**
+- El *job* `e2e` corrió por primera vez y pasó. Su paso "Crear app_owner y app_user" terminó sin `connection refused`, y así se cierra la comprobación pendiente de HB-03.
+- El cambio `tk-03-pantalla-existencias` se archivó, con las specs sincronizadas.
+
+**Los ajustes** van en el cambio de OpenSpec `tk-03-ajustes-revision`, con `implementar-ticket`:
+- **M1:** el orden desempata por segundo apellido, segundo nombre y Entidad, en el selector y en la lista de entidades.
+- **M2:** una página fuera de rango muestra la última, en lugar del `404` que HTMX no muestra, y al paginar la vista vuelve al inicio de los resultados. Hay tests con 25 renglones.
+- **m1:** la etiqueta de "Incluir sin saldo" mide 44 px.
+- **m2:** sin caché (`never_cache`), `Vary` también por la restauración del historial y `historyCacheSize: 0`. Así, con la sesión cerrada fuera de la página, "Atrás" ya no restaura Existencias desde el navegador.
+- **m3:** el filtro de Medicamento se ve y se quita.
+- **m10:** el aviso cambia solo su contenido.
+- **Enter:** ya no recarga la página.
+- **m6:** los e2e quedan fuera de `testpaths`.
+- **Documentación (m4, m5, m7):** ADR-0002 y la ficha de TK-03.
+
+**El mock no se tocó.** Los homónimos y los renglones de la paginación los crea cada test con los servicios reales, dentro de su transacción. Cambiar el mock rompería las cifras de los criterios de HU-02 y los conteos de TK-01 y TK-02.
+
+**2 tests se rehicieron en el camino:**
+- **"Atrás tras cerrar sesión" nació en verde.** Cerrar sesión desde la barra hace navegaciones completas. Se agregó el caso real: 2 búsquedas en vivo, la sesión borrada sin salir de la página y "Atrás". Sin el ajuste, se veían los 3 renglones de "losartan".
+- **El e2e de Enter fallaba de vez en cuando.** El *fixture* escribía antes de que HTMX procesara el formulario. Ahora espera la carga completa: 14 e2e en verde en 3 corridas seguidas.
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 535 pasan y 1 se omite, con 99,05 % de cobertura |
+| `lento`, e2e y herramientas | 5, 14 y 107 en verde |
+| `pytest` sin rutas | 540 pasan y ningún e2e recogido |
+
+**Pasan a `pendientes.md`:**
+- **HB-10:** la huella de los estáticos (m9).
+- **TK-05:** la normalización de `q`.
+- **Al tocar el archivo:** el `change` repetido, el test del servidor como `app_user`, el `403` sin barra y el largo del requisito del `Makefile`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2209,7 +2253,8 @@ No agrega dependencias nuevas.
 3. **Vista** (`apps/inventario/views.py`, `ExistenciasView`, `ListView`):
    - `LoginRequiredMixin` + `PermissionRequiredMixin("inventario.view_existencia")`: los 2 grupos pueden consultar.
    - Paginación de 20.
-   - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
+   - Si la petición viene de HTMX (`request.htmx`, de `django-htmx`), responde solo el fragmento `inventario/_resultados.html`. Si no, o si HTMX restaura el historial (`HX-History-Restore-Request`), la página completa `inventario/existencias.html`, así la URL funciona sola, con el botón "Atrás" y al recargar.
+   - Las respuestas no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0` en HTMX): con la sesión cerrada, "Atrás" no muestra Existencias. Una página fuera de rango muestra la última.
    - Si `q` tiene 1 o 2 caracteres, responde la cabecera `HX-Reswap: none`, para que la lista no cambie, y muestra el aviso "Escribe al menos 3 caracteres" con `hx-swap-oob`.
 
 4. **Interacción HTMX** en el formulario:
