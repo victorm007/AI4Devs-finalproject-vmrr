@@ -2437,6 +2437,28 @@ El recordatorio de la guía pasó a ser el registro de esa reconciliación.
 
 ---
 
+## Prompt 84 — Usuario
+
+(Tras el push de `d63a608` al PR #3 y su revisión adversarial acotada, aprobable: 0 bloqueantes y 0 mayores, 2 menores y 3 *nits*:) Resumen de los hallazgos. ¿Qué recomiendas? (Tras la recomendación de corregirlos en un commit pequeño y cerrar la guía sin otra ronda completa:) Hazlo así.
+
+---
+
+## Respuesta 84 — Claude
+
+**Recomendé corregirlos ahora, sin pasarlos a `pendientes.md`.** No son trabajo para después: son imprecisiones del texto de la guía, que `implementar-ticket` y `test-writer` leen tal cual. Con la revisión ya aprobable, la guía se cierra sin otra ronda completa.
+
+**Lo que cambió:**
+- **"58 contadas" en el HTML (menor 1).** `test_continuar_el_conteo_2` lo comprueba como `consulta.demo`, que nunca tiene campo, así que vale igual en las 2 partes. La parte 2 suma `test_el_campo_trae_lo_contado`: el campo de Omeprazol trae 58, y los de los pendientes, vacíos.
+- **ADR-0028 (menor 2).** Su actualización dice que las correcciones se hicieron antes del merge, en el mismo PR que lo creó. Desde el merge, el texto ya no se reescribe y un cambio de alcance pide un ADR nuevo.
+- **Los *nits*:**
+  - `_renglon.html` se describe de una sola forma: se escribe completo desde la parte 1, y sin `fila.form` dibuja la rama de solo lectura.
+  - El paso 5 dice que la parte 2 agrega sus imports.
+  - La columna vacía del pendiente en la parte 1 queda aceptada.
+
+**La guía de TK-07 queda cerrada.** Según el orden acordado, sigue la parte A de HB-10 y después TK-07, en 2 partes.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
