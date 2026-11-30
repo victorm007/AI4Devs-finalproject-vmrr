@@ -25,6 +25,14 @@ sin services.py, sigue fallando la importación (paso 5.1 de tasks.md).
 Tests que, una vez importable el módulo, prueban lo que ya garantiza el esquema de TK-01 (no
 dependen de la lógica del servicio): test_resolver_una_diferencia_no_cambia_el_renglon (la foto
 del renglón no se sincroniza con el saldo). Se dejan porque son un Scenario de la spec.
+
+Ajustes de la revisión de TK-06 (410c1cb):
+- test_cerrar_el_conteo (menor 1; design, decisión 2): captura las consultas del cierre con
+  CaptureQueriesContext y exige un solo UPDATE de conteo_fisico, con
+  "cerrado_en" = STATEMENT_TIMESTAMP(), porque ningún valor distingue datetime.now(UTC) de
+  Now(). Nace en verde (regresión): el servicio ya usa Now(). Se valida cambiando
+  temporalmente Now() por timezone.now() en cerrar_conteo: el test debe fallar en la aserción
+  de STATEMENT_TIMESTAMP().
 """
 
 import logging
@@ -532,7 +540,20 @@ def test_cerrar_el_conteo(demo, conteo_2, monkeypatch):
     # de Python es la del año 2000, así que cerrado_en >= inicio solo se cumple con la de la base
     with monkeypatch.context() as parche:
         parche.setattr("django.utils.timezone.now", _hora_de_python_falsa)
-        cerrado = services.cerrar_conteo(conteo=conteo_2)
+        with CaptureQueriesContext(connection) as capturadas:
+            cerrado = services.cerrar_conteo(conteo=conteo_2)
+    # El parche solo atrapa timezone.now(), no datetime.now(UTC): la hora de Python y la de
+    # PostgreSQL salen del mismo reloj, así que ningún valor de cerrado_en distingue una hora
+    # calculada en Python de Now(). El SQL sí (menor 1 de la revisión de TK-06): Django 5.2
+    # escribe Now() en PostgreSQL como STATEMENT_TIMESTAMP(), y un valor de Python llegaría
+    # como una fecha literal
+    actualizaciones = [
+        sql
+        for sql in (consulta["sql"] or "" for consulta in capturadas.captured_queries)
+        if 'UPDATE "conteo_fisico"' in sql
+    ]
+    assert len(actualizaciones) == 1, [c["sql"] for c in capturadas.captured_queries]
+    assert '"cerrado_en" = STATEMENT_TIMESTAMP()' in actualizaciones[0], actualizaciones[0]
     assert isinstance(cerrado, ConteoFisico)
     assert cerrado.estado == ConteoFisico.Estado.CERRADO
     # cerrado_en ya leído de la base (no una expresión Now() sin evaluar), durante el test

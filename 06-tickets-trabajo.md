@@ -2163,6 +2163,99 @@ Implementar TK-06. (Durante la exploración:) Levanté Docker, confirma que lo v
 
 ---
 
+## Prompt 74 — Usuario
+
+Ya casi tenemos el TK-04 terminado, falta pasara las adversariales, es aconsejable crear el TK-05?
+
+---
+
+## Respuesta 74 — Claude
+
+Sí, conviene **escribir** la ficha y la guía de TK-05 ya, pero **no implementarlo** hasta cerrar las revisiones de TK-04:
+- **TK-05 no depende del código de TK-04.** Su base es el selector `buscar_existencias` de TK-03.
+- **Destraba 2 tickets más.** Su manejador *Problem Details* y su *helper* de contrato los reutilizan TK-10 y TK-08.
+- **Implementarlo ahora mezclaría las revisiones.** TK-04 y TK-05 irían en el mismo PR, y el diff adversarial tendría código de los 2.
+- **El cierre de TK-04 le pasa un pendiente:** las reglas de la cantidad en `services.py` para la API V2.
+
+Propuse un commit aparte, solo de documentación, después del de los ajustes de la revisión de TK-04.
+
+---
+
+## Prompt 75 — Usuario
+
+y que recomiendas para que sigue segun el plan TK-06?
+
+---
+
+## Respuesta 75 — Claude
+
+Sí, sigue TK-06 y no TK-05. TK-06 está en la cadena más larga (TK-04 → TK-06 → TK-07), y TK-07, el ticket más grande que queda, lo necesita cerrado. TK-05 → TK-10 es corta, de 3 puntos, y cabe en cualquier hueco. La guía de TK-06 se puede escribir en paralelo a la revisión de TK-04, porque no depende de su código.
+
+Además, la **parte A de HB-10 se quedó atrás.** El plan la ponía primero y todavía no existen sus scripts, y la parte B la necesita lista. Propuse este orden:
+1. Cerrar TK-04.
+2. TK-06.
+3. HB-10, parte A.
+4. TK-07.
+5. TK-05 → TK-10.
+6. HB-10, parte B.
+7. TK-08 → TK-09, TK-11 y HB-10, parte C.
+
+---
+
+## Prompt 76 — Usuario
+
+Actualiza el paso 5 del orden de ejecucion
+
+---
+
+## Respuesta 76 — Claude
+
+Actualicé el paso 5 del orden de ejecución (sección 6) al estado del 30 de noviembre: TK-04 cerrado y TK-06 implementado y en revisión. El orden queda así:
+1. Cerrar la revisión de TK-06.
+2. HB-10, parte A, antes de TK-07: no se adelantó, y la parte B la necesita.
+3. TK-07, que cierra HU-03 con lo que dejaron TK-04 y TK-06.
+4. TK-05 → TK-10, en cualquier hueco.
+5. HB-10, parte B.
+6. TK-08 → TK-09.
+7. TK-11, si alcanza.
+8. HB-10, parte C.
+
+Agregué la regla de no implementar un ticket hasta que el anterior cierre sus revisiones, aunque su guía se escriba antes. También ajusté la nota del paso 4 sobre la parte A, y la lista "Orden para lo que falta" del avance en la sección 5.
+
+---
+
+## Prompt 77 — Usuario
+
+(Tras el push de `410c1cb` al PR #3 y su revisión adversarial: 0 bloqueantes, 1 mayor, 5 menores y 6 *nits*, con la propuesta de corregir el mayor y los menores 1, 2, 3 y 5, y pasar el menor 4 y los *nits* a pendientes:) Hazlo así. (Tras el plan:) ¿Los *nits* en qué ticket van anotados? (Tras la tabla de destinos:) Apruebo el plan con n5 incluido.
+
+---
+
+## Respuesta 77 — Claude
+
+**Atendí la revisión de `410c1cb` con la skill `implementar-ticket`** (cambio de OpenSpec `tk-06-ajustes-revision`). Ningún hallazgo contradecía un ADR.
+
+**Lo que se corrigió:**
+- **M1 · La vuelta atrás de las migraciones con test:** el test de las migraciones revierte `conteos` hasta `0005` y comprueba que desaparecen `uq_conteo_en_proceso` y los permisos de los grupos, y que regresan al volver a migrar.
+- **m1 · La hora de cierre:** la de Python y la de PostgreSQL salen del mismo reloj, así que ningún valor las distingue. El test exige `"cerrado_en" = STATEMENT_TIMESTAMP()` en el `UPDATE` capturado, y la guía ya no afirma más de lo que el test garantiza.
+- **m2 · El `EXPLAIN` de la consulta 2a** explica la consulta que de verdad hace el selector, capturada al llamarlo.
+- **m3 · Un conteo cerrado no muestra pendientes** aunque la pantalla tenga una instancia leída antes del cierre: la consulta de los pendientes lleva un `Exists` del conteo en proceso. Siguen siendo 2 consultas.
+- **m5 · El Scenario de `inventario`** dice que su `EXPLAIN` quita antes los índices rivales.
+- **n5 · `CLAUDE.md`** menciona el escenario 8, y el párrafo de conteos quedó en su lugar.
+
+**Cómo se comprobó:** solo el test de m3 nació en rojo. Los de M1 y m1 se validaron quitando, por un momento, la reversa de `0006` y el `Now()` de `cerrar_conteo`: los 2 fallaron, y al restaurar volvieron al verde.
+
+**Pasaron a `pendientes.md`:**
+- m4, a TK-07: un Medicamento inactivo con saldo 0 queda como pendiente del conteo.
+- Los *nits*:
+  - n1, al tocar el archivo: las rutas del cambio archivado en los *docstrings*;
+  - n2, a TK-05: el `pickle` de las excepciones;
+  - n3, a TK-07: el alcance de "sin *deadlocks*";
+  - n4, a TK-05 y TK-07: la nota del conteo sin tope;
+  - n6: la validación duplicada de la cantidad, ya registrada.
+- La posible redundancia de `ix_movimiento_med_fecha`, al pendiente de TK-08.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2259,14 +2352,18 @@ flowchart LR
 1. **TK-01 después de HB-07 y HB-08, y sin paralelo entre los TK.** Crea las tablas, los permisos de los grupos y los *fixtures* de prueba que usan los otros 2. Se integra a `main` antes de empezar TK-02 o TK-03.
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
-4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que van primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron.
-5. **El backlog, primero lo *Must*, con HB-10 intercalado:**
-   1. **HB-10, parte A.** No depende de ningún ticket pendiente.
-   2. **Lo *Must*:** TK-04 → TK-06 → TK-07 (HU-01 y HU-03), que es la cadena más larga, y TK-05 → TK-10, que completa HU-02.
-   3. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   4. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
-   5. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
-   6. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que van primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va después de TK-06 (paso 5).
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 está cerrado y TK-06 implementado, en revisión):
+   1. **TK-06: cerrar su revisión adversarial.** Ya está implementado. Sigue en la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03), y TK-07 lo necesita cerrado.
+   2. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Va ahora, antes de TK-07: si se queda para el final, la parte B no puede empezar.
+   3. **TK-07 (HU-03).** Cierra la cadena más larga. Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
+   4. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. Su guía se puede escribir antes, porque no depende del código de TK-04 ni de TK-06.
+   5. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
+   6. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
+   7. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
+   8. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+
+   Un ticket se implementa solo cuando el anterior cerró sus revisiones, para que el diff que revisa el subagente adversarial no mezcle 2 tickets en el PR. Su ficha y su guía sí se pueden escribir antes, en un commit aparte de solo documentación.
 
    Las partes B y C dependen de que el servidor del hogar y la máquina de la demo estén disponibles, y eso no lo resuelve el ritmo de los tickets. Si el servidor no está listo al terminar TK-07, se sigue con TK-08 y TK-09 sin esperarlo, y la parte B se hace en cuanto lo esté.
 
@@ -3008,7 +3105,7 @@ No hay dependencias nuevas.
 - [x] La prueba de integración (8 escenarios) y los tests de TK-01 a TK-04 siguen en verde.
 - [x] Las specs de `conteos` y `accounts` actualizadas en el cambio de OpenSpec (los requisitos MODIFIED de la lista de índices y de los permisos).
 - [x] Los pendientes de TK-06 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
-- [ ] El PR avisa a TK-07 de los puntos de integración 12 y 18.
+- [x] El PR avisa a TK-07 de los puntos de integración 12 y 18.
 
 **Riesgos**
 - **Que un cierre y una captura simultáneos acaben en un `500`** (el *trigger* rechaza la captura) o en un conteo cerrado sin el renglón que se estaba guardando. Se cubre con el bloqueo de la fila del conteo antes de leer su estado, y con las 2 pruebas deterministas de espera.

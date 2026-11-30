@@ -249,7 +249,7 @@ Las consultas de Movimientos de una Entidad y un Medicamento en un período (con
 
 #### Scenario: Salidas y entradas de un período usan su índice (TK-01, criterio 11)
 
-- **GIVEN** el dataset mock cargado
+- **GIVEN** el dataset mock cargado, sin `ix_movimiento_med_fecha` ni `brin_movimiento_fecha`, que también sirven para un Medicamento y un período (con pocas filas el planificador puede preferirlos; cierre de TK-06)
 - **WHEN** se ejecuta `EXPLAIN` de las salidas y de las entradas de una Entidad y un Medicamento en un mes
 - **THEN** el plan usa `ix_movimiento_origen_med_fecha` y `ix_movimiento_dest_med_fecha`, respectivamente
 

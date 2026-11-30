@@ -7,7 +7,7 @@ ix_conteo_entidad_periodo. Ninguna escribe.
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Exists, Q, QuerySet
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
@@ -43,9 +43,11 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
     Un conteo CERRADO muestra solo lo que se capturó: es la evidencia de lo que se encontró.
     Ordenados por nombre sin acentos, concentración e id. 2 consultas, sin N+1.
 
-    Usa el estado de la instancia que recibe, sin releerlo: pásale el conteo recién leído de
-    la base (la vista lo lee en cada petición) o el que devuelve cerrar_conteo, nunca una
-    instancia anterior a un cierre.
+    El estado lo decide la base, no la instancia que recibe (revisión de TK-06, menor 3): la
+    consulta de los pendientes lleva un Exists del conteo EN_PROCESO, así que una instancia leída
+    antes de un cierre (el de otro usuario, por ejemplo) tampoco muestra pendientes. Usa solo
+    conteo.pk y conteo.entidad_id, sin releer el conteo. Un conteo cerrado también hace 2
+    consultas: la de los pendientes devuelve vacío.
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
@@ -63,14 +65,15 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
             "medicamento__presentacion"
         )
     ]
-    pendientes = []
-    if conteo.estado == ConteoFisico.Estado.EN_PROCESO:
-        pendientes = [
-            Renglon(medicamento=m)
-            for m in Medicamento.objects.filter(existencias__entidad_id=conteo.entidad_id)
-            .exclude(pk__in=[r.medicamento.pk for r in capturados])
-            .select_related("presentacion")
-        ]
+    en_proceso = Exists(
+        ConteoFisico.objects.filter(pk=conteo.pk, estado=ConteoFisico.Estado.EN_PROCESO)
+    )
+    pendientes = [
+        Renglon(medicamento=m)
+        for m in Medicamento.objects.filter(en_proceso, existencias__entidad_id=conteo.entidad_id)
+        .exclude(pk__in=[r.medicamento.pk for r in capturados])
+        .select_related("presentacion")
+    ]
     return sorted(capturados + pendientes, key=_orden)
 
 

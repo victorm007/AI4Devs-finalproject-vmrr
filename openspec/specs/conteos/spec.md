@@ -423,7 +423,7 @@ El servicio DEBE (MUST) registrar `conteo_iniciado`, `renglon_capturado` y `cont
 
 ### Requirement: Renglones del conteo a ciegas
 
-Los renglones de un conteo DEBEN (MUST) ser los capturados (contadas, registradas y diferencia) y, solo si sigue `EN_PROCESO`, los pendientes: los medicamentos con fila de saldo de la Entidad, incluidos los agotados, sin renglón. Un pendiente NO DEBE (MUST NOT) traer lo registrado. Van ordenados por nombre sin acentos, en 2 consultas sin N+1.
+Los renglones de un conteo DEBEN (MUST) ser los capturados (contadas, registradas y diferencia) y, solo si sigue `EN_PROCESO` según la base (no según la instancia que se consulta), los pendientes: los medicamentos con fila de saldo de la Entidad, incluidos los agotados, sin renglón. Un pendiente NO DEBE (MUST NOT) traer lo registrado. Van ordenados por nombre sin acentos, en 2 consultas sin N+1.
 
 #### Scenario: Al iniciar, los pendientes no muestran lo registrado (HU-03; TK-06, criterio 1)
 
@@ -455,6 +455,12 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados (contadas, registrada
 - **WHEN** consulto sus renglones
 - **THEN** son solo Aspirina Protect, Omeprazol y Paracetamol
 
+#### Scenario: Una instancia leída antes del cierre no muestra pendientes (revisión de TK-06, menor 3)
+
+- **GIVEN** una pantalla que leyó el conteo 2 `EN_PROCESO`, y otro usuario que lo cerró después con Losartán y Tempra sin capturar
+- **WHEN** consulto los renglones con lo que leyó la pantalla
+- **THEN** son solo Aspirina Protect, Omeprazol y Paracetamol, sin pendientes
+
 #### Scenario: Los renglones sin N+1 (TK-06, pruebas)
 
 - **GIVEN** el conteo 2 del Hogar
@@ -464,7 +470,7 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados (contadas, registrada
 #### Scenario: Los renglones capturados usan uq_detalle_conteo (TK-06, pruebas; consulta 2a)
 
 - **GIVEN** los recorridos secuenciales desalentados
-- **WHEN** se explica la consulta de los renglones capturados del conteo 2
+- **WHEN** se explica la consulta de los renglones capturados del conteo 2 tal como la hace el selector
 - **THEN** el plan usa `uq_detalle_conteo`
 
 ### Requirement: Lista de conteos

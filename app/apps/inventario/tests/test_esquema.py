@@ -67,6 +67,16 @@ Ajuste de TK-06 (cierre):
   no que el planificador lo prefiera con pocas filas (eso queda para TK-08). Rojo comprobado:
   con un test que carga el mock antes (`dtest -m lento`), entradas-de-maria elegía
   ix_movimiento_med_fecha; regresión para salidas-del-hogar.
+
+Ajustes de la revisión de TK-06 (410c1cb):
+- test_revertir_y_volver_a_aplicar_las_migraciones (mayor 1; design, decisión 1): un paso
+  nuevo, conteos/0005_detalle_conteo_bloqueo, antes de 0004: sin uq_conteo_en_proceso en
+  pg_indexes y sin permisos de la app conteos en ningún grupo; al volver a migrar, el índice y
+  exactamente los 2 permisos de Solo lectura y los 6 de Lectura y escritura. Con un control al
+  inicio (base migrada: índice y permisos presentes), para que su desaparición no sea casual.
+  Nace en verde (regresión): las reversas de 0006 y 0007 ya existen. Se valida dejando sin
+  efecto, temporalmente, la reversa de 0006 (retirar_permisos): el test debe fallar en la
+  aserción de los permisos con conteos en 0005.
 """
 
 import re
@@ -759,6 +769,46 @@ def cuerpo_de_fn_detalle_conteo_cerrado() -> str:
     return " ".join(definicion.split()).upper()
 
 
+def hay_uq_conteo_en_proceso() -> bool:
+    """Si el índice parcial uq_conteo_en_proceso (TK-06) existe en pg_indexes."""
+    return ejecutar_sql(
+        "SELECT count(*) FROM pg_indexes "
+        "WHERE schemaname = 'public' AND indexname = 'uq_conteo_en_proceso'"
+    ) == [(1,)]
+
+
+def permisos_de_conteos_por_grupo() -> dict[str, set[str]]:
+    """Los permisos de la app conteos de cada grupo, leídos de la base (conteos/0006).
+
+    Solo aparecen los grupos que tienen alguno: sin permisos de conteos, el resultado es {}.
+    """
+    filas = ejecutar_sql(
+        """SELECT g.name, p.codename
+           FROM auth_group g
+           JOIN auth_group_permissions gp ON gp.group_id = g.id
+           JOIN auth_permission p ON p.id = gp.permission_id
+           JOIN django_content_type ct ON ct.id = p.content_type_id
+           WHERE ct.app_label = 'conteos'"""
+    )
+    por_grupo: dict[str, set[str]] = {}
+    for grupo, codename in filas:
+        por_grupo.setdefault(grupo, set()).add(codename)
+    return por_grupo
+
+
+CONTEOS_VER = {"view_conteofisico", "view_detalleconteo"}
+PERMISOS_DE_CONTEOS = {
+    "Solo lectura": CONTEOS_VER,
+    "Lectura y escritura": CONTEOS_VER
+    | {
+        "add_conteofisico",
+        "change_conteofisico",
+        "add_detalleconteo",
+        "change_detalleconteo",
+    },
+}
+
+
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_revertir_y_volver_a_aplicar_las_migraciones():
     # Scenario: Revertir y volver a aplicar (TK-01, criterio 1), de inventario y de conteos, y
@@ -772,10 +822,23 @@ def test_revertir_y_volver_a_aplicar_las_migraciones():
     assert funciones_existentes() == set(FUNCIONES)
     assert hay_trigger_de_baja()
     assert "V_CONTEO" not in cuerpo_de_fn_detalle_conteo_cerrado()
+    # Scenario: Revertir los permisos y el índice del conteo en proceso (TK-06, criterio 19;
+    # revisión de TK-06, mayor 1)
+    # Control: en la base migrada están el índice y los permisos de conteos de los 2 grupos, así
+    # que su ausencia en 0005 se debe a la reversa, no a que nunca estuvieran
+    assert hay_uq_conteo_en_proceso()
+    assert permisos_de_conteos_por_grupo() == PERMISOS_DE_CONTEOS
 
     # Si una aserción o una migración falla a medias, el finally deja la base migrada para los
     # tests siguientes (migrate sin argumentos no hace nada si ya está al día)
     try:
+        # Con 0005_detalle_conteo_bloqueo (reversas de 0006 y 0007), ni el índice del conteo en
+        # proceso ni permisos de conteos en ningún grupo; las tablas de conteos siguen
+        call_command("migrate", "conteos", "0005_detalle_conteo_bloqueo", verbosity=0)
+        assert existentes(TABLAS_DE_CONTEOS) == set(TABLAS_DE_CONTEOS)
+        assert not hay_uq_conteo_en_proceso()
+        assert permisos_de_conteos_por_grupo() == {}
+
         # Con 0004_fk_sin_indice (reversa de 0005), la función es la de 0003: mira por separado
         # el conteo de OLD y el de NEW, sin bloquear y sin la variable v_conteo
         call_command("migrate", "conteos", "0004_fk_sin_indice", verbosity=0)
@@ -830,6 +893,11 @@ def test_revertir_y_volver_a_aplicar_las_migraciones():
         assert "OLD.CONTEO_ID" in cuerpo, cuerpo
         assert "NEW.CONTEO_ID" in cuerpo, cuerpo
         assert cuerpo.count("FOR SHARE") == 2, cuerpo
+        # Al volver a migrar regresan el índice del conteo en proceso y exactamente los 2
+        # permisos de conteos de Solo lectura y los 6 de Lectura y escritura (mayor 1 de la
+        # revisión de TK-06)
+        assert hay_uq_conteo_en_proceso()
+        assert permisos_de_conteos_por_grupo() == PERMISOS_DE_CONTEOS
     finally:
         call_command("migrate", verbosity=0)
 

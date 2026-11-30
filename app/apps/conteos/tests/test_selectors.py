@@ -15,6 +15,17 @@ planificador lo elija con estas pocas filas: es la misma limitación aceptada en
 
 Rojo esperado: apps.conteos.selectors (y apps.conteos.services) no existen, así que falla la
 importación del módulo (ModuleNotFoundError) y ningún test llega a correr.
+
+Ajustes de la revisión de TK-06 (410c1cb):
+- test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes (menor 3; design, decisión
+  4): una instancia leída EN_PROCESO antes de que otra instancia cierre el conteo 2 no muestra
+  pendientes, porque el estado lo decide la base. Rojo real: renglones_del_conteo confía en el
+  estado de la instancia, así que la lista incluye Losartán y Tempra como pendientes.
+- test_los_renglones_usan_uq_detalle_conteo (menor 2; design, decisión 3): explica la consulta
+  de detalle_conteo que de verdad hace renglones_del_conteo (capturada con
+  CaptureQueriesContext), no una copia escrita en el test. Nace en verde: es la regresión de un
+  test de plan (la consulta del selector ya puede usar uq_detalle_conteo).
+- test_los_renglones_sin_n_mas_1 no cambia: siguen siendo 2 consultas.
 """
 
 import dataclasses
@@ -22,9 +33,11 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.conteos import selectors, services
-from apps.conteos.models import ConteoFisico, DetalleConteo
+from apps.conteos.models import ConteoFisico
 from apps.entidades.models import Entidad
 from pruebas import ejecutar_sql
 
@@ -120,6 +133,25 @@ def test_un_conteo_cerrado_no_muestra_pendientes(demo):
     ]
 
 
+def test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes(demo):
+    # Scenario: Una instancia leída antes del cierre no muestra pendientes (revisión de TK-06,
+    # menor 3)
+    # La pantalla leyó el conteo 2 EN_PROCESO
+    vieja = ConteoFisico.objects.get(pk=2)
+    assert vieja.estado == ConteoFisico.Estado.EN_PROCESO
+    # Otro usuario lo cierra después, con otra instancia, con Losartán y Tempra sin capturar
+    services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    # Control: la base lo tiene CERRADO y la instancia vieja no se enteró del cierre
+    assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.CERRADO
+    assert vieja.estado == ConteoFisico.Estado.EN_PROCESO
+    # Los mismos renglones que test_un_conteo_cerrado_no_muestra_pendientes: sin pendientes
+    assert resumen(selectors.renglones_del_conteo(conteo=vieja)) == [
+        ("Aspirina Protect", Decimal("58"), Decimal("58"), Decimal("0")),
+        ("Omeprazol", Decimal("58"), Decimal("59"), Decimal("-1")),
+        ("Paracetamol", Decimal("80"), Decimal("80"), Decimal("0")),
+    ]
+
+
 def test_los_renglones_sin_n_mas_1(demo, django_assert_num_queries):
     # Scenario: Los renglones sin N+1 (TK-06, pruebas): capturados + pendientes
     conteo = ConteoFisico.objects.get(pk=2)
@@ -205,13 +237,37 @@ def test_listar_por_entidad_usa_su_indice(demo):
     assert "ix_conteo_entidad_periodo" in plan, plan
 
 
+def _desde_detalle_conteo(sql: str) -> bool:
+    """Si la consulta principal (su primer FROM) lee detalle_conteo.
+
+    No basta con que el SQL contenga FROM "detalle_conteo": la consulta de los pendientes puede
+    llevarlo en una subconsulta (los medicamentos sin renglón), y esa no es la consulta 2a.
+    """
+    partes = sql.split(" FROM ", 1)
+    return len(partes) == 2 and partes[1].startswith('"detalle_conteo"')
+
+
 @pytest.mark.lento
 def test_los_renglones_usan_uq_detalle_conteo(demo):
     # Scenario: Los renglones capturados usan uq_detalle_conteo (TK-06, pruebas; consulta 2a)
+    # Se explica la consulta que de verdad hace renglones_del_conteo, no una copia (menor 2 de
+    # la revisión de TK-06). CaptureQueriesContext guarda cada sentencia ya compuesta, con sus
+    # valores, así que se explica tal cual, como el EXPLAIN de la búsqueda del conteo abierto
+    # en test_services.py. El conteo se lee antes, para no capturar su SELECT
+    conteo = ConteoFisico.objects.get(pk=2)
+    with CaptureQueriesContext(connection) as capturadas:
+        renglones = selectors.renglones_del_conteo(conteo=conteo)
+    # Control: el selector sí devolvió los 5 renglones del conteo 2, 3 de ellos capturados
+    assert len(renglones) == 5
+    assert sum(not r.pendiente for r in renglones) == 3
+    capturados = [
+        sql
+        for sql in (consulta["sql"] or "" for consulta in capturadas.captured_queries)
+        if sql.lstrip().upper().startswith("SELECT") and _desde_detalle_conteo(sql)
+    ]
+    assert len(capturados) == 1, [c["sql"] for c in capturadas.captured_queries]
+    # Control: la consulta capturada, ejecutada tal cual, encuentra los 3 renglones capturados
+    assert len(ejecutar_sql(capturados[0])) == 3
     _preparar_plan()
-    # La consulta de los capturados de renglones_del_conteo (consulta 2a de la sección 3.3)
-    consulta = DetalleConteo.objects.filter(conteo_id=2).select_related("medicamento__presentacion")
-    # Control: la consulta sí encuentra los 3 renglones capturados del conteo 2
-    assert len(list(consulta)) == 3
-    plan = consulta.explain()
-    assert "uq_detalle_conteo" in plan, plan
+    plan = "\n".join(fila[0] for fila in ejecutar_sql("EXPLAIN " + capturados[0]))
+    assert "uq_detalle_conteo" in plan, (capturados[0], plan)

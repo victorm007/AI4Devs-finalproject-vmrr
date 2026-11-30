@@ -103,7 +103,7 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-06).
 1. **El `git grep` del paso 3:** el patrón suma `exactamente (los )?(8|19)` y `entidades e inventario`, y la tabla, el comentario de `test_grupos.py:102-103`.
 2. **Que `uq_conteo_en_proceso` atienda la búsqueda del conteo abierto:** `_conteo_en_proceso` ya no usa `.first()`, que agregaba `ORDER BY id`. Lee con `_primero()` (`consulta[:1]`, sin orden), y `test_buscar_el_conteo_abierto_usa_uq_conteo_en_proceso` (`lento`, `test_services.py`) captura la consulta real del servicio y comprueba su plan.
 3. **El `EXPLAIN` de la 2b** agrega `SET LOCAL enable_nestloop = off` (sección 3.4, punto 6).
-4. **`test_cerrar_el_conteo`** sustituye `django.utils.timezone.now` por una fecha de 2000 durante el cierre: solo pasa si la hora la pone la base (`Now()`, que en Django 5.2 es `STATEMENT_TIMESTAMP()`).
+4. **`test_cerrar_el_conteo`** sustituye `django.utils.timezone.now` por una fecha de 2000 durante el cierre: detecta `timezone.now()`, pero no `datetime.now(UTC)`, porque la hora de Python y la de PostgreSQL salen del mismo reloj. Por eso, desde la revisión de `410c1cb` (menor 1), el test exige además que el `UPDATE` capturado asigne `"cerrado_en" = STATEMENT_TIMESTAMP()`, que es como Django 5.2 escribe `Now()`.
 5. **Paso 6:** `services.py` se escribió completo de una vez.
 6. **`integracion.md`** ya documentaba el escenario 8: en el paso 8 solo se comprobó que el test coincide.
 
@@ -684,7 +684,7 @@ ix_conteo_entidad_periodo. Ninguna escribe.
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Exists, Q, QuerySet
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
@@ -720,9 +720,10 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
     Un conteo CERRADO muestra solo lo que se capturó: es la evidencia de lo que se encontró.
     Ordenados por nombre sin acentos, concentración e id. 2 consultas, sin N+1.
 
-    Usa el estado de la instancia que recibe, sin releerlo: pásale el conteo recién leído de
-    la base (la vista lo lee en cada petición) o el que devuelve cerrar_conteo, nunca una
-    instancia anterior a un cierre.
+    El estado lo decide la base, no la instancia que recibe (revisión de TK-06, menor 3): la
+    consulta de los pendientes lleva un Exists del conteo EN_PROCESO, así que una instancia leída
+    antes de un cierre (el de otro usuario, por ejemplo) tampoco muestra pendientes. Un conteo
+    cerrado también hace 2 consultas: la de los pendientes devuelve vacío.
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
@@ -740,14 +741,15 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
             "medicamento__presentacion"
         )
     ]
-    pendientes = []
-    if conteo.estado == ConteoFisico.Estado.EN_PROCESO:
-        pendientes = [
-            Renglon(medicamento=m)
-            for m in Medicamento.objects.filter(existencias__entidad_id=conteo.entidad_id)
-            .exclude(pk__in=[r.medicamento.pk for r in capturados])
-            .select_related("presentacion")
-        ]
+    en_proceso = Exists(
+        ConteoFisico.objects.filter(pk=conteo.pk, estado=ConteoFisico.Estado.EN_PROCESO)
+    )
+    pendientes = [
+        Renglon(medicamento=m)
+        for m in Medicamento.objects.filter(en_proceso, existencias__entidad_id=conteo.entidad_id)
+        .exclude(pk__in=[r.medicamento.pk for r in capturados])
+        .select_related("presentacion")
+    ]
     return sorted(capturados + pendientes, key=_orden)
 
 
@@ -1092,7 +1094,7 @@ def test_un_conteo_cerrado_no_se_captura(demo):
                                   medicamento=demo.med["Metformina"], cantidad_fisica=2)
 ```
 
-> **Implementado:** `test_cerrar_el_conteo` sustituye además `django.utils.timezone.now` por una fecha de 2000 durante el cierre (ajuste 4 de la sección 0.4), y compara con una instancia leída antes del cierre, distinta de la que cambia el servicio.
+> **Implementado:** `test_cerrar_el_conteo` sustituye además `django.utils.timezone.now` por una fecha de 2000 durante el cierre (ajuste 4 de la sección 0.4), exige `"cerrado_en" = STATEMENT_TIMESTAMP()` en el `UPDATE` capturado (revisión de `410c1cb`, menor 1), y compara con una instancia leída antes del cierre, distinta de la que cambia el servicio.
 
 Completa con los casos que faltan para cubrir cada rama de `services.py` y cumplir los criterios del ticket (la cobertura te dice cuáles). Cada uno, con su nombre de la tabla de la sección 3:
 
@@ -1557,7 +1559,7 @@ CERRADO
 | `IntegrityError ... uq_conteo_en_proceso` sale del servicio | El `create` no está en un *savepoint*, o el nombre de la restricción no coincide | `with transaction.atomic():` alrededor del `create`, y compara con `exc.__cause__.diag.constraint_name` |
 | `test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]` falla después del paso 4 | El test esperaba solo `ix_conteo_entidad_periodo` | Es parte del cambio: el test y la spec pasan a esperar también `uq_conteo_en_proceso` |
 | Los tests de `accounts` fallan con 10/25, o con `{"catalogo", "entidades", "inventario"}` | No actualizaste los conjuntos exactos o la aserción de las apps de los permisos | Paso 3: la tabla de lo que cambia, el `git grep` y la spec de `accounts` |
-| `renglones_del_conteo` muestra pendientes en un conteo ya cerrado | Le pasaste una instancia leída antes del cierre | Pásale la que devuelve `cerrar_conteo` o vuelve a leer el conteo (su *docstring*) |
+| `renglones_del_conteo` muestra pendientes en un conteo ya cerrado | La consulta de los pendientes no filtra por el estado del conteo en la base | El `Exists` del conteo `EN_PROCESO` en esa consulta (paso 7; revisión de `410c1cb`, menor 3) |
 | Un test de concurrencia se queda colgado | Un hilo espera un bloqueo que nadie suelta (la conexión de psycopg no se confirmó ni se revirtió) | El `finally` con `rollback()` y `close()`; `TIEMPO_LIMITE` hace que falle en vez de colgarse |
 | `esperar_a_que_espere` falla con "nadie esperó" | El servicio no esperó en el `FOR NO KEY UPDATE`: falta el bloqueo, o espera en otra sentencia (el `INSERT` del *trigger*) | Revisa `_bloquear_conteo`; con `SELECT query, wait_event_type FROM pg_stat_activity` ves dónde espera |
 | Después de un test de concurrencia, otros fallan con "Falta la entidad HOGAR" | Falta `serialized_rollback=True` | Usa el `pytestmark` de la sección 3.3 |

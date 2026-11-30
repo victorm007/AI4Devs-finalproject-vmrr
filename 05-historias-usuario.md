@@ -707,12 +707,14 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   - TK-06, TK-07 y HB-10 valen 5 puntos cada uno.
   - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
-  1. HB-10, parte A.
-  2. Lo *Must*: TK-04 → TK-06 → TK-07 y TK-05 → TK-10.
-  3. HB-10, parte B, en el servidor del hogar.
-  4. TK-08 → TK-09 (HU-04).
-  5. TK-11 (HU-05), si alcanza.
-  6. HB-10, parte C: la demo.
+  1. TK-06: cerrar su revisión adversarial.
+  2. HB-10, parte A.
+  3. TK-07 (cierra HU-03).
+  4. TK-05 → TK-10 (completan HU-02), en cualquier hueco.
+  5. HB-10, parte B, en el servidor del hogar.
+  6. TK-08 → TK-09 (HU-04).
+  7. TK-11 (HU-05), si alcanza.
+  8. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
 
