@@ -2755,17 +2755,17 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 
 | # | Punto de integración | Lo provee | Lo consume | Contrato | Cómo se verifica |
 |---|---|---|---|---|---|
-| 1 | Modelos `Existencia`, `Movimiento`, `MotivoBaja` | TK-01 | TK-02, TK-03 | Nombres de campos de la sección 3.2; `Movimiento.Tipo` y `Movimiento.OrigenEntrada`; relaciones `existencias` y `correcciones` | Los tests de TK-02 y TK-03 importan los modelos |
-| 2 | Escritura de saldos | TK-02 | TK-03, TK-04 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee, y los formularios de TK-04 solo llaman al servicio | `git grep` de TK-02 y prueba de integración |
+| 1 | Modelos `Existencia`, `Movimiento`, `MotivoBaja` | TK-01 | TK-02, TK-03, TK-06 (lee `existencia.saldo` para la foto) | Nombres de campos de la sección 3.2; `Movimiento.Tipo` y `Movimiento.OrigenEntrada`; relaciones `existencias` y `correcciones` | Los tests de TK-02 y TK-03 importan los modelos |
+| 2 | Escritura de saldos | TK-02 | TK-03, TK-04, TK-06 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee, los formularios de TK-04 solo llaman al servicio, y el conteo de TK-06 solo lee el saldo (nunca lo ajusta) | `git grep` de TK-02 y prueba de integración |
 | 3 | Restricciones de la base ↔ excepciones de dominio | TK-01 (y TK-06, `uq_conteo_en_proceso`) | TK-02, TK-06 | El servicio valida antes de escribir; la base es la última barrera. `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido`, y `uq_conteo_en_proceso`, a `ConteoEnProceso`; los *triggers* del conteo cerrado nunca llegan al usuario, porque el servicio responde antes `ConteoCerrado` | Tests de esquema (TK-01, TK-06) y de servicios (TK-02, TK-06) |
-| 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03 | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
+| 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03, TK-06 (su `UPDATE` sobre `conteo_fisico` permite el `FOR NO KEY UPDATE` del conteo) | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
 | 5 | Permisos de los grupos | TK-01 (migración `0003`, sobre los grupos de HB-08) | TK-03 (y TK-04) | Los 2 grupos tienen `view_existencia`; *Lectura y escritura* además `add_movimiento` | Tests de vista de TK-03 con `consulta.demo` |
 | 6 | Búsqueda sin acentos | HB-05 (`f_unaccent`, índices trigram) | TK-03 | El ORM usa exactamente `f_unaccent(lower(campo))` | Plan de ejecución (TK-03, verificación 4) |
-| 7 | *Fixtures* de prueba | TK-01 (`ejecutar_sql` desde HB-03) | TK-02, TK-03 | `datos_demo`, `demo`, `como_app_user`, `ejecutar_sql`, `saldo` | Los 3 tickets los usan sin modificarlos |
-| 8 | Vista de conciliación | TK-01 | TK-02, prueba de integración | `v_conciliacion_existencia` vacía = todo cuadra | *Fixture* `autouse` de TK-02 |
+| 7 | *Fixtures* de prueba | TK-01 (`ejecutar_sql` desde HB-03) | TK-02, TK-03 y los tickets siguientes (TK-04, TK-06) | `datos_demo`, `demo`, `como_app_user`, `ejecutar_sql`, `saldo` | Los tickets los usan sin modificarlos |
+| 8 | Vista de conciliación | TK-01 | TK-02, TK-06, prueba de integración | `v_conciliacion_existencia` vacía = todo cuadra | *Fixture* `autouse` de TK-02 |
 | 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
-| 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
+| 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
@@ -4028,10 +4028,10 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 | Campo | Valor |
 |---|---|
-| Rama | `feature/TK-06-servicio-conteos` → `main` |
+| Rama | `final-project-vmrr` → `main` (el PR #3, que reúne TK-01 a TK-06); `feature/TK-06-servicio-conteos` → `main` si se empezara desde `main` |
 | Ticket / historia | TK-06 / HU-03 (Ticket 6 de la sección 6, 5 puntos) · guía [`TK-06-servicio-conteos.md`](docs/tickets/TK-06-servicio-conteos.md). La pantalla del conteo llega en TK-07 |
 | Depende de | PR de TK-01 (tablas y *triggers* de conteos) y PR 1 (TK-02), ya integrados |
-| Puntos de integración | Consume 1, 2, 3, 4, 7, 8 y 11. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
+| Puntos de integración | Consume 1, 2, 3, 4, 7, 8 y 11, y amplía el 3 con `uq_conteo_en_proceso`. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
 
 **Qué cambia y por qué.** Implementa la mecánica del conteo de HU-03 (sección 5): iniciar un conteo por entidad y período, capturar o recapturar cada renglón guardando la **foto** del saldo registrado en ese momento, y cerrarlo. La diferencia la calcula la base de datos (columna generada). El conteo **no ajusta existencias**: TK-07 resolverá cada diferencia con los formularios de TK-04, que llaman a `services.dar_de_baja` o `registrar_entrada` de TK-02. Los selectores entregan a la pantalla los renglones, con los pendientes sin lo registrado (conteo a ciegas). Incluye la migración de permisos de los grupos para `conteos`, con el mismo patrón que `inventario/0003`, y la de `uq_conteo_en_proceso`.
 
@@ -4039,7 +4039,9 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 ```bash
 dtest apps/conteos apps/accounts -q
-dtest apps/conteos --cov=apps.conteos.services --cov=apps.conteos.selectors --cov-branch --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.services --cov-branch --cov-fail-under=90      # un umbral por archivo
+dtest apps/conteos --cov=apps.conteos.selectors --cov-branch --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.exceptions --cov-branch --cov-fail-under=100
 dtest -m integracion -q                                     # los 8 escenarios, con el del conteo
 ```
 
@@ -4068,7 +4070,7 @@ dtest -m integracion -q                                     # los 8 escenarios, 
 | Respuestas `500` por cerrar 2 veces el mismo conteo | 0: siempre `ConteoCerrado` |
 | Respuestas `500` por iniciar un segundo conteo del Hogar con el conteo 2 abierto | 0: siempre `ConteoEnProceso` |
 
-**Riesgos y cómo revertir:** ejecutar `./scripts/migrate.sh conteos 0005` para quitar el índice y los permisos, y después revertir el *squash*. No toca datos de inventario: el conteo nunca ajusta existencias.
+**Riesgos y cómo revertir:** ejecutar `./scripts/migrate.sh conteos 0005` para quitar el índice y los permisos, y después revertir los commits de TK-06 en la rama (con `git revert`, sin reescribir la historia del PR #3; ya en `main`, el *squash* del PR). No toca datos de inventario: el conteo nunca ajusta existencias.
 
 **Revisión:** 2 bloqueantes (resueltos), 1 sugerencia
 

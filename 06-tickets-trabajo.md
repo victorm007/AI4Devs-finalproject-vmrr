@@ -2110,6 +2110,32 @@ La documentación de TK-06 se subió al PR #3 en el mismo commit.
 
 ---
 
+## Prompt 72 — Usuario
+
+(Tras el commit `f1b5c6e`, su push al PR #3 y la propuesta de una revisión adversarial acotada:) Sí. (Tras la revisión: 0 bloqueantes, 0 mayores, 1 menor y 9 *nits*, y la propuesta de corregir el menor y los *nits* 2, 4 y 9, y pasar los demás a pendientes:) Hazlo así.
+
+---
+
+## Respuesta 72 — Claude
+
+**La revisión acotada** verificó cada uno de los 21 hallazgos atendidos en `f1b5c6e`: 20 resueltos y 1 a medias. No encontró regresiones ni contradicciones con los ADR. Quedó registrada en el PR #3.
+
+**Lo que se corrigió:**
+- **El menor 1 (m5 a medias):** el ejemplo del PR 3 en la sección 7 ya tiene un umbral de cobertura por archivo, como la guía.
+- **Nit 2:** los puntos de integración 1, 2, 4, 7, 8 y 11 incluyen a TK-06 entre quienes los consumen. TK-06 amplía el punto 3, con `uq_conteo_en_proceso`, y los requisitos previos de la guía nombran a TK-03, que usa el escenario 8.
+- **Nit 4:** la rama y la vuelta atrás del PR 3 son las del PR #3 real: `final-project-vmrr` y `git revert`, sin reescribir la historia.
+- **Nit 9:** en `pendientes.md`, la fila del `EXPLAIN` de la consulta 2b dice lo que hará el ticket, y la de TK-05 incluye la cantidad contada del conteo.
+
+**Pasan a `pendientes.md`, sección TK-06, y a la sección 0.4 de la guía:** son los ajustes al código de la guía que se resuelven al implementarla.
+- Ampliar el `git grep` del paso 3.
+- El `EXPLAIN` de la búsqueda del conteo abierto.
+- El *nested loop* posible en el `EXPLAIN` de la 2b.
+- Distinguir en el test del cierre si la hora la pone la base o Python.
+- Escribir `services.py` de una vez, para que el hook de formato no borre imports.
+- `integracion.md`, que ya documenta el escenario 8.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2233,17 +2259,17 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 
 | # | Punto de integración | Lo provee | Lo consume | Contrato | Cómo se verifica |
 |---|---|---|---|---|---|
-| 1 | Modelos `Existencia`, `Movimiento`, `MotivoBaja` | TK-01 | TK-02, TK-03 | Nombres de campos de la sección 3.2; `Movimiento.Tipo` y `Movimiento.OrigenEntrada`; relaciones `existencias` y `correcciones` | Los tests de TK-02 y TK-03 importan los modelos |
-| 2 | Escritura de saldos | TK-02 | TK-03, TK-04 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee, y los formularios de TK-04 solo llaman al servicio | `git grep` de TK-02 y prueba de integración |
+| 1 | Modelos `Existencia`, `Movimiento`, `MotivoBaja` | TK-01 | TK-02, TK-03, TK-06 (lee `existencia.saldo` para la foto) | Nombres de campos de la sección 3.2; `Movimiento.Tipo` y `Movimiento.OrigenEntrada`; relaciones `existencias` y `correcciones` | Los tests de TK-02 y TK-03 importan los modelos |
+| 2 | Escritura de saldos | TK-02 | TK-03, TK-04, TK-06 | Solo `services.py` escribe `existencia.saldo` (≥ 0, 2 decimales) y `actualizado_en` en cada movimiento; TK-03 solo lee, los formularios de TK-04 solo llaman al servicio, y el conteo de TK-06 solo lee el saldo (nunca lo ajusta) | `git grep` de TK-02 y prueba de integración |
 | 3 | Restricciones de la base ↔ excepciones de dominio | TK-01 (y TK-06, `uq_conteo_en_proceso`) | TK-02, TK-06 | El servicio valida antes de escribir; la base es la última barrera. `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido`, y `uq_conteo_en_proceso`, a `ConteoEnProceso`; los *triggers* del conteo cerrado nunca llegan al usuario, porque el servicio responde antes `ConteoCerrado` | Tests de esquema (TK-01, TK-06) y de servicios (TK-02, TK-06) |
-| 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03 | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
+| 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03, TK-06 (su `UPDATE` sobre `conteo_fisico` permite el `FOR NO KEY UPDATE` del conteo) | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
 | 5 | Permisos de los grupos | TK-01 (migración `0003`, sobre los grupos de HB-08) | TK-03 (y TK-04) | Los 2 grupos tienen `view_existencia`; *Lectura y escritura* además `add_movimiento` | Tests de vista de TK-03 con `consulta.demo` |
 | 6 | Búsqueda sin acentos | HB-05 (`f_unaccent`, índices trigram) | TK-03 | El ORM usa exactamente `f_unaccent(lower(campo))` | Plan de ejecución (TK-03, verificación 4) |
-| 7 | *Fixtures* de prueba | TK-01 (`ejecutar_sql` desde HB-03) | TK-02, TK-03 | `datos_demo`, `demo`, `como_app_user`, `ejecutar_sql`, `saldo` | Los 3 tickets los usan sin modificarlos |
-| 8 | Vista de conciliación | TK-01 | TK-02, prueba de integración | `v_conciliacion_existencia` vacía = todo cuadra | *Fixture* `autouse` de TK-02 |
+| 7 | *Fixtures* de prueba | TK-01 (`ejecutar_sql` desde HB-03) | TK-02, TK-03 y los tickets siguientes (TK-04, TK-06) | `datos_demo`, `demo`, `como_app_user`, `ejecutar_sql`, `saldo` | Los tickets los usan sin modificarlos |
+| 8 | Vista de conciliación | TK-01 | TK-02, TK-06, prueba de integración | `v_conciliacion_existencia` vacía = todo cuadra | *Fixture* `autouse` de TK-02 |
 | 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
-| 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
+| 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |

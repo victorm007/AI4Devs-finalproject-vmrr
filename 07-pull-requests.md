@@ -490,10 +490,10 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 | Campo | Valor |
 |---|---|
-| Rama | `feature/TK-06-servicio-conteos` → `main` |
+| Rama | `final-project-vmrr` → `main` (el PR #3, que reúne TK-01 a TK-06); `feature/TK-06-servicio-conteos` → `main` si se empezara desde `main` |
 | Ticket / historia | TK-06 / HU-03 (Ticket 6 de la sección 6, 5 puntos) · guía [`TK-06-servicio-conteos.md`](docs/tickets/TK-06-servicio-conteos.md). La pantalla del conteo llega en TK-07 |
 | Depende de | PR de TK-01 (tablas y *triggers* de conteos) y PR 1 (TK-02), ya integrados |
-| Puntos de integración | Consume 1, 2, 3, 4, 7, 8 y 11. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
+| Puntos de integración | Consume 1, 2, 3, 4, 7, 8 y 11, y amplía el 3 con `uq_conteo_en_proceso`. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
 
 **Qué cambia y por qué.** Implementa la mecánica del conteo de HU-03 (sección 5): iniciar un conteo por entidad y período, capturar o recapturar cada renglón guardando la **foto** del saldo registrado en ese momento, y cerrarlo. La diferencia la calcula la base de datos (columna generada). El conteo **no ajusta existencias**: TK-07 resolverá cada diferencia con los formularios de TK-04, que llaman a `services.dar_de_baja` o `registrar_entrada` de TK-02. Los selectores entregan a la pantalla los renglones, con los pendientes sin lo registrado (conteo a ciegas). Incluye la migración de permisos de los grupos para `conteos`, con el mismo patrón que `inventario/0003`, y la de `uq_conteo_en_proceso`.
 
@@ -501,7 +501,9 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 ```bash
 dtest apps/conteos apps/accounts -q
-dtest apps/conteos --cov=apps.conteos.services --cov=apps.conteos.selectors --cov-branch --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.services --cov-branch --cov-fail-under=90      # un umbral por archivo
+dtest apps/conteos --cov=apps.conteos.selectors --cov-branch --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.exceptions --cov-branch --cov-fail-under=100
 dtest -m integracion -q                                     # los 8 escenarios, con el del conteo
 ```
 
@@ -530,7 +532,7 @@ dtest -m integracion -q                                     # los 8 escenarios, 
 | Respuestas `500` por cerrar 2 veces el mismo conteo | 0: siempre `ConteoCerrado` |
 | Respuestas `500` por iniciar un segundo conteo del Hogar con el conteo 2 abierto | 0: siempre `ConteoEnProceso` |
 
-**Riesgos y cómo revertir:** ejecutar `./scripts/migrate.sh conteos 0005` para quitar el índice y los permisos, y después revertir el *squash*. No toca datos de inventario: el conteo nunca ajusta existencias.
+**Riesgos y cómo revertir:** ejecutar `./scripts/migrate.sh conteos 0005` para quitar el índice y los permisos, y después revertir los commits de TK-06 en la rama (con `git revert`, sin reescribir la historia del PR #3; ya en `main`, el *squash* del PR). No toca datos de inventario: el conteo nunca ajusta existencias.
 
 **Revisión:** 2 bloqueantes (resueltos), 1 sugerencia
 

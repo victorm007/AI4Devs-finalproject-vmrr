@@ -4,7 +4,7 @@
 >
 > Esta guía explica **cómo** hacerlo. El **qué** y el **porqué** están en el ticket, en HU-03 (sección 5), en la sección 3.2 ("Conteos físicos") y en ADR-0015. Si algo de esta guía contradice al readme, manda el readme: avisa en el PR.
 >
-> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** los puntos 12 (servicio y selectores del conteo) y 18 (permisos de los grupos sobre `conteos`), y **consume** los puntos 1, 2, 3, 4, 7, 8 y 11. No cambies un punto que provees sin avisar en el PR. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 8: del conteo a la baja que resuelve su diferencia.
+> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** los puntos 12 (servicio y selectores del conteo) y 18 (permisos de los grupos sobre `conteos`), **amplía** el 3 con `uq_conteo_en_proceso` → `ConteoEnProceso`, y **consume** los puntos 1, 2, 3, 4, 7, 8 y 11. No cambies un punto que provees sin avisar en el PR. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 8: del conteo a la baja que resuelve su diferencia.
 
 **Resultado al terminar:**
 - **El conteo, de punta a punta, sin pantallas.** `apps/conteos/services.py` inicia un conteo por Entidad y período, captura o recaptura cada renglón con la **foto** del saldo registrado en ese momento, y lo cierra. Cada regla de HU-03 tiene su excepción con un `code` estable, para que la pantalla de TK-07 muestre un mensaje y nunca un `500`.
@@ -34,6 +34,7 @@
 ### 0.2 Requisitos previos
 
 - TK-01 y TK-02 integrados: las tablas, restricciones y *triggers* de conteos (`conteos/0001` a `0005`), los *fixtures* `datos_demo`, `demo` y `como_app_user`, y `inventario/services.py`.
+- TK-03 integrado: el escenario 8 de la prueba de integración consulta la pantalla de Existencias (`pantalla()` y el *fixture* `cliente` de `test_integracion.py`).
 - **El código de este ticket no necesita TK-04** (formularios), pero va después de él en el camino crítico, y su escenario de integración se suma a los 7 de TK-03 y TK-04. TK-07 necesita los 2.
 - El mock cargado en tu base de desarrollo (`make mock`), para la prueba manual de la sección 5.
 - **La rama** (`CLAUDE.md`, sección Git): si ya estás en una rama de trabajo que no es `main` (hoy `final-project-vmrr`, con el PR #3 abierto), sigue en ella. Solo desde `main` se crea `feature/TK-06-servicio-conteos`.
@@ -96,6 +97,15 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-06).
 | La próxima migración de `conteos` es la `0006` | Segunda revisión de TK-01, menor 4 | `0006_permisos_grupos.py`, que depende de `0005_detalle_conteo_bloqueo` y de `accounts/0003_grupos` (paso 3) |
 | Un solo conteo `EN_PROCESO` por Entidad: `ConteoEnProceso` en el servicio y `uq_conteo_en_proceso` en la base; hoy la spec y `test_esquema.py` fijan la lista exacta de índices de `conteo_fisico` | Decisión del dueño del producto al completar HU-03 | `0007_conteo_en_proceso.py` (paso 4); se suma a la lista exacta del test y de la spec (requisito MODIFIED); se prueban los 2 lados: el mensaje del servicio y el rechazo de la base con 2 inserciones simultáneas |
 | El cierre ya espera a las capturas en curso (`FOR SHARE` de `0005`); quedan 2 riesgos de bloqueo: (a) capturar y cerrar en la misma transacción, y (b) un orden distinto entre el conteo y `existencia` | Segunda y tercera revisión de TK-01, menores 5 y 2 | Los 2 desaparecen por diseño (ideas 2 y 3 de la sección 0.3): un solo bloqueo, la fila del conteo, y `existencia` nunca se bloquea. Los fijan 2 tests deterministas de `test_concurrencia.py` |
+
+**Ajustes a esta guía que quedan para la implementación** (revisión acotada de `f1b5c6e`, PR #3, *nits*; también en [`pendientes.md`](pendientes.md), sección TK-06). Resuélvelos en el plan de `implementar-ticket`:
+
+1. **El `git grep` del paso 3** no encuentra los Scenarios de 8 y 19 permisos de `openspec/specs/accounts/spec.md` ni el comentario de `test_grupos.py:102-103`. Amplía el patrón y suma el comentario a la tabla.
+2. **Que `uq_conteo_en_proceso` atienda la búsqueda del conteo abierto** (paso 4) no tiene `EXPLAIN`. Agrega un test `lento` o suaviza el texto.
+3. **El `EXPLAIN` de la 2b** (sección 3.4, punto 6) puede elegir `conteo_fisico` → `uq_detalle_conteo` con *nested loop* al quitar `ix_detalle_medicamento_conteo`. Agrega `SET LOCAL enable_nestloop = off` o acota lo que el test acepta.
+4. **`test_cerrar_el_conteo`** también pasaría si el servicio usara `timezone.now()` de Python. Compara contra `clock_timestamp()` o revisa en el PR que se asigna `Now()`.
+5. **Paso 6:** crear `services.py` solo con las funciones privadas deja imports sin usar, que el hook de formato borra (F401). Escribe el archivo completo de una vez.
+6. **`integracion.md`** ya documenta el escenario 8: en el paso 8 solo se comprueba que el test coincide.
 
 ---
 
