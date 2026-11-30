@@ -2413,6 +2413,30 @@ El recordatorio de la guía pasó a ser el registro de esa reconciliación.
 
 ---
 
+## Prompt 83 — Usuario
+
+(Tras el push de `77be9b3` al PR #3 y su revisión adversarial acotada, no aprobable: 1 mayor, 3 menores y 6 *nits*:) ¿Resumen de los *findings*? (Tras el resumen:) Sí, por favor.
+
+---
+
+## Respuesta 83 — Claude
+
+**Corregí los hallazgos de la revisión acotada de `77be9b3`, todos en la documentación:**
+- **El test de la parte 1 que la parte 2 rompía (mayor).** La marca "Pendiente de contar" pasa del lugar del campo a `#resultado-N`, que se reemplaza al guardar. Así está igual en las 2 partes, y desaparece en cuanto el renglón se captura. `test_continuar_el_conteo_2` solo mira el resultado y el contexto, y `test_iniciar_muestra_pendientes_a_ciegas` ya puede pedir la marca y el campo a la vez.
+- **Los menores:**
+  - El aviso de conexión. Cuando la respuesta reemplaza el `<form>`, HTMX emite el fin de la petición desde un ancestro. Por eso `avisos.js` lee `requestConfig.elt` (comprobado en `htmx.min.js`), y el e2e cubre el camino después de un error.
+  - La parte 1 tiene su propio código de partida: los imports, una `Fila` sin `form` y un `ConteoMixin` mínimo. Así no nombra nada de la parte 2: la anotación `CapturaForm | None` daba `NameError`.
+  - La actualización de ADR-0028 dice que amplió **Supersede a** y el estado de ADR-0002.
+- **Los *nits*:**
+  - Quité el caso de 20 de la fila del e2e del Tab.
+  - `test_permisos_de_iniciar` comprueba que el operador sí ve "Iniciar conteo".
+  - Un test nuevo de la parte 1 prueba el 404 del detalle y de los movimientos.
+  - Las filas 6 y 8 de la tabla 0.4 citan el paso correcto.
+  - Si la parte 2 pasa de ~400 líneas, se parte en 2a (iniciar, captura y cierre) y 2b (agregar, resolución y escenario 9).
+  - La posición perdida al agregar queda documentada y aceptada.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3289,7 +3313,7 @@ No hay dependencias nuevas.
 | Depende de | TK-04 (formularios prellenados, *mixins* e historial: puntos 15 a 17) y TK-06 (servicio, selectores y permisos: puntos 12 y 18), los 2 cerrados. Según el orden de ejecución (paso 5), se implementa después de HB-10, parte A |
 | Bloquea a | TK-11 (conteo impreso, punto 19) |
 
-**Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía). Después atendió la revisión adversarial de `f064942`: la captura sin reemplazar el campo, ADR-0028, el CSRF y el `EXPLAIN` del período, el menú medido y la entrega en 2 partes. Y la revisión acotada de `5e7d800`: agregar con HTMX redirige sin el ancla del renglón, iniciar pasa a la parte de captura (la de lectura no escribe en los conteos), el aviso de conexión se limita a la captura y "Ya registrado" no cuenta los Movimientos corregidos.
+**Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía). Después atendió la revisión adversarial de `f064942`: la captura sin reemplazar el campo, ADR-0028, el CSRF y el `EXPLAIN` del período, el menú medido y la entrega en 2 partes. Y la revisión acotada de `5e7d800`: agregar con HTMX redirige sin el ancla del renglón, iniciar pasa a la parte de captura (la de lectura no escribe en los conteos), el aviso de conexión se limita a la captura y "Ya registrado" no cuenta los Movimientos corregidos. Y la de `77be9b3`: la marca de pendiente va en el resultado del renglón (igual en las 2 partes), el aviso reconoce la captura aunque la respuesta reemplace el `<form>`, y la parte 1 tiene su propio código de partida.
 
 **Contexto.** TK-06 dejó listo el servicio del conteo, pero solo el mock y los tests lo usan. Este ticket le pone pantallas, para que el operador cuente frente al anaquel con el celular en la mano. La regla que más cuida es el conteo a ciegas: un pendiente nunca muestra lo registrado, así el número contado no se acomoda a lo que dice el sistema. Además, cada renglón se guarda al salir del campo, para no perder lo capturado si el operador se interrumpe.
 

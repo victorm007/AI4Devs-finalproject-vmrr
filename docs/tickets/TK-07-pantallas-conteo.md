@@ -88,7 +88,7 @@ services.capturar_renglon(conteo=..., medicamento=..., cantidad_fisica=Decimal("
 - **Después de un error**, el `<form>` vuelve con un campo oculto `habia_error`. La siguiente captura correcta responde, además del resultado, el `<form>` limpio (sin `aria-invalid` ni el texto del error). El campo y "Guardar" tienen `id`, así que HTMX les devuelve el foco.
 - **Una sola representación por renglón** (ADR-0028). Cada renglón es un `<li>` con una cuadrícula de Bootstrap: en el celular se lee como tarjeta, y desde 768 px las columnas se alinean como una tabla, con una fila de encabezados. No hay una `<table>` y unas tarjetas a la vez (como en el historial), porque cada campo de captura debe existir **una sola vez** en la página: con 2 copias habría 2 `id` iguales, 2 `<label>` para lo mismo, y al guardar solo se actualizaría una (decisión 3).
 - **Sin perder lo capturado.** Cada renglón se guarda en la base en cuanto se sale del campo. Si el operador se interrumpe, el conteo sigue `EN_PROCESO` y al volver encuentra lo capturado. Si una captura falla por la red o por un error del servidor, un aviso lo dice y nombra el renglón, y se queda hasta que ese renglón se guarda (`static/js/avisos.js`, paso 8): HTMX 2 no muestra nada ante un `4xx`, un `5xx` o la red caída.
-- **La captura no sigue *Post/Redirect/Get* con HTMX** (ADR-0028): es una actualización en su lugar, como un filtro en vivo, y es idempotente (sobrescribe el renglón), así que tampoco necesita bloquear el doble envío. Sin HTMX, sí: `302` al detalle, al renglón (`#renglon-2`). Iniciar, agregar un Medicamento y cerrar sí siguen PRG y bloquean el doble envío, como los formularios de TK-04. Agregar, con HTMX, redirige al detalle **sin** el ancla `#renglon-N`: su `<form>` está en el detalle, y un `HX-Redirect` a la misma página con un ancla solo saltaría a ella, sin recargar (revisión de `5e7d800`, M-A).
+- **La captura no sigue *Post/Redirect/Get* con HTMX** (ADR-0028): es una actualización en su lugar, como un filtro en vivo, y es idempotente (sobrescribe el renglón), así que tampoco necesita bloquear el doble envío. Sin HTMX, sí: `302` al detalle, al renglón (`#renglon-2`). Iniciar, agregar un Medicamento y cerrar sí siguen PRG y bloquean el doble envío, como los formularios de TK-04. Agregar, con HTMX, redirige al detalle **sin** el ancla `#renglon-N`: su `<form>` está en el detalle, y un `HX-Redirect` a la misma página con un ancla solo saltaría a ella, sin recargar (revisión de `5e7d800`, M-A). Se pierde la posición de desplazamiento: la página recargada empieza arriba, donde está el mensaje que nombra lo agregado con su cifra. Se acepta, porque agregar es raro frente a capturar (revisión de `77be9b3`, *nit*).
 - **El límite de la cola** (revisión de `5e7d800`, m1). Hay 2 respuestas que sí reemplazan el `<form>`: la de un error, y la de la primera captura correcta después de un error. Si mientras viaja una de ellas el operador escribe otra cifra en ese renglón, la petición en cola se descarta con el `<form>` viejo. Por ejemplo: −1 da error; escribe 20 y sale del campo; antes de la respuesta cambia a 21: queda 20. La pantalla nunca contradice a la base, porque el `<form>` nuevo trae la cifra de la respuesta (20, o el −1 con su error), y el operador la ve y la recaptura. Se acepta: hace falta un error y 2 cambios en lo que tarda una respuesta en la red del hogar. Lo fija `test_tras_un_error_la_pantalla_coincide_con_la_base` (e2e).
 - **El foco después de un error de captura** (revisión de `5e7d800`, *nit* 4). El `<form>` con el error trae `autofocus`: si el operador ya pasó a otro renglón cuando llega la respuesta, el foco vuelve al campo con el error. Es a propósito: un renglón con un error no está guardado, y conviene corregirlo antes de seguir. El aviso de conexión, en cambio, no mueve el foco (paso 8).
 - **Escribir y pulsar "Cerrar conteo" sin salir del campo** (m5). El clic saca el foco del campo y la captura sale, pero la navegación puede cortarla. Por eso la confirmación del cierre lista **lo contado con su cifra** y lo que queda sin contar: el operador ve si falta un renglón antes de confirmar.
@@ -104,9 +104,9 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-07).
 | 3 | El foco y el anuncio cubren solo los errores de campo: un error general no recibe el foco, y "Este movimiento ya fue corregido." va en `role="status"` | Revisión acotada de `e9fe4eb`, menor 2 | `FormularioBootstrap.solo_errores_generales` y `role="alert"`, `tabindex="-1"` y `autofocus` en el aviso general, en las plantillas del conteo y en las 3 de TK-04 (paso 7), con un e2e del foco |
 | 4 | Ningún test envía los `POST` con `enforce_csrf_checks=True` | Revisión adversarial de TK-04, *nit* 6 | `apps/inventario/tests/test_views_csrf.py` (nuevo, sección 3.7): los `POST` de TK-04 y de TK-07, sin token `403` y con token la respuesta normal |
 | 5 | El menú, con 7 entradas, no se revisó entre 768 y 991 px | Revisión adversarial de TK-04, *nit* 6 | **Decisión 6**, medida: "Conteos" en el menú, "Registrar entrada", "Transferencia" y "Baja" agrupados en el desplegable "Registrar", y `navbar-expand-xl` (paso 8), con `test_menu_en_una_linea_o_colapsado` (e2e) |
-| 6 | Los movimientos del período reutilizan `historial_movimientos` | Cierre de TK-04 (punto 17) | `desde` y `hasta` opcionales (paso 2), sin cambiar lo que devuelve sin ellos |
+| 6 | Los movimientos del período reutilizan `historial_movimientos` | Cierre de TK-04 (punto 17) | `desde` y `hasta` opcionales (paso 3), sin cambiar lo que devuelve sin ellos |
 | 7 | Las pantallas solo llaman a `conteos/services.py` y `selectors.py`, atrapan `ErrorConteo`, ponen cada `DatoInvalido` en su campo y piden los permisos del punto 18; `ConteoEnProceso.conteo_id` para "abrir el que está abierto" | Guía de TK-06 | Pasos 4 y 5; `test_permisos_*` (sección 3.3) |
-| 8 | La cantidad contada acepta lo que acepta `Decimal` (`" 5 "`, `"1_0"`, `"1e2"`, dígitos de otros alfabetos) | Revisión de `728a88c`, menor 11; revisión de `410c1cb`, *nit* 6 | `CantidadContadaField` (paso 3): como `CantidadField`, pero acepta el 0. Las reglas en `services.py` siguen esperando a la API V2 (pendiente de TK-05) |
+| 8 | La cantidad contada acepta lo que acepta `Decimal` (`" 5 "`, `"1_0"`, `"1e2"`, dígitos de otros alfabetos) | Revisión de `728a88c`, menor 11; revisión de `410c1cb`, *nit* 6 | `CantidadContadaField` (paso 4.2): como `CantidadField`, pero acepta el 0. Las reglas en `services.py` siguen esperando a la API V2 (pendiente de TK-05) |
 | 9 | Un Medicamento dado de baja con saldo 0 aparece como pendiente en cada conteo | Revisión de `410c1cb`, menor 4 | **Decisión 2** (confirmada por el dueño del producto): se queda como pendiente, para confirmar que no queda nada, con la marca "Dado de baja"; el selector no cambia |
 | 10 | "Sin *deadlocks* posibles" vale para una operación sobre un conteo, no para 2 en la misma transacción | Revisión de `410c1cb`, *nit* 3 | Cada vista llama al servicio una sola vez por petición (criterio de revisión, sección 4). El *docstring* de `services.py` no se toca aquí: el pendiente pasa a "Al tocar el archivo" |
 | 11 | La nota del conteo no tiene tope, y un `\x00` daría un `DataError` (`500`) | Revisión de `410c1cb`, *nit* 4 | `IniciarConteoForm.nota` usa `campo_nota()` de TK-04: hasta `LARGO_NOTA` (1000) y sin `\x00` (el `CharField` de Django lo rechaza), con sus tests de formulario |
@@ -164,7 +164,9 @@ El ticket es uno (5 puntos, una ficha), pero se implementa en **2 cambios de Ope
 | Tests | 3.1; de 3.2, los 3 de los filtros de presentación (`test_periodo_en_palabras`, `test_fecha_hora_larga_en_la_hora_del_hogar` y `test_diferencia_con_signo_palabra_y_clase`) y `test_solo_errores_generales`; de 3.3, los 4 de la lista y `test_permisos_de_la_lista`; de 3.4, los marcados con **(1)**; 3.5; de 3.6, la lista, el detalle y los movimientos; de 3.9, `test_movimientos_del_periodo_sin_recargar`, `test_el_foco_va_al_error_general_de_la_correccion` y `test_menu_en_una_linea_o_colapsado` | El resto de 3.2, 3.3 y 3.4; de 3.6, iniciar, agregar y cierre; 3.7 (los 8 `POST`); 3.8; el resto de 3.9 |
 | Pendientes de la tabla 0.4 | 1 (las 3 pantallas de lectura), 3 (las plantillas de TK-04), 5, 6, 7 (lectura) y 12 | 1 (las 4 que escriben), 2, 3 (las plantillas del conteo), 4, 7 (iniciar, captura y cierre), 8, 9, 10 y 11 |
 
-**Cómo se usa el código de referencia.** Los pasos 4 a 8 muestran el código de las 2 partes juntas. En la parte 1 se escribe solo lo que dice la tabla. Lo de la parte 2 no existe todavía, así que tampoco se importa: por ejemplo, `views.py` importa solo `FiltroConteosForm`, y la `Fila` de la parte 1 deja `form`, `url_resolver` y `resuelto_con` en sus valores por omisión. La parte 2 agrega lo demás. Además, en 2 tests de la parte 1 solo agrega parámetros a sus listas: `PANTALLAS` de 3.6 y las pantallas de `test_sin_javascript_en_linea_y_con_labels`. No cambia ningún otro test de la parte 1.
+**Cómo se usa el código de referencia.** Los pasos 4 a 8 muestran el código de las 2 partes juntas. En la parte 1 se escribe solo lo que dice la tabla. Lo de la parte 2 no existe todavía, así que tampoco se nombra: el paso 5 tiene los imports, la `Fila` (sin `form`) y el `ConteoMixin` de la parte 1, y `urls.py` importa solo sus 3 vistas. La parte 2 agrega lo demás. Además, en 2 tests de la parte 1 solo agrega parámetros a sus listas: `PANTALLAS` de 3.6 y las pantallas de `test_sin_javascript_en_linea_y_con_labels`. No cambia ningún otro test de la parte 1.
+
+**Si la parte 2 pasa de ~400 líneas de Python** (con iniciar ahora en ella; revisión de `77be9b3`, *nit*), se parte otra vez, con la misma regla de no dejar un conteo sin salida: 2a, iniciar, la captura y el cierre; 2b, agregar, "Registrar baja/entrada" con "Ya registrado" (4.3 `url_para_resolver` y 4.4) y el escenario 9. Se decide al terminar el plan de la parte 2, contando el código de los pasos 4 a 6 que le tocan.
 
 La parte 1 no se despliega sola en el servidor del hogar (HB-10, parte B): sin la parte 2, no hay forma de crear conteos para consultarlos. Se revisa con los conteos 1 y 2 del mock.
 
@@ -1130,6 +1132,57 @@ class MovimientosDelPeriodoView(
         )
 ```
 
+**En la parte 1** (sección 0.6), `views.py` no puede nombrar nada de la parte 2: las anotaciones de tipo de una `dataclass` y de un método se evalúan al cargar el módulo (el archivo no usa `from __future__ import annotations`), así que `CapturaForm | None` daría `NameError` sin su import (revisión de `77be9b3`, menor 3). Sus imports y sus piezas comunes son estas, y ruff avisa si sobra algo:
+
+```python
+from dataclasses import dataclass, field
+from urllib.parse import urlencode
+
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils.functional import cached_property
+from django.views.generic import ListView, TemplateView
+
+from apps.catalogo.models import Medicamento
+from apps.inventario.selectors import historial_movimientos
+from apps.vistas import HtmxLoginMixin, PaginaToleranteMixin, SinCacheMixin
+
+from .forms import FiltroConteosForm
+from .models import ConteoFisico
+from .selectors import Renglon, listar_conteos, renglones_del_conteo
+
+MOVIMIENTOS_DEL_RENGLON = 50
+
+
+@dataclass(frozen=True)
+class Fila:
+    """Lo que dibujan _renglon.html y _resultado.html. La parte 2 agrega el campo form."""
+
+    renglon: Renglon
+    url_resolver: str = ""
+    resuelto_con: list[int] = field(default_factory=list)
+
+
+class ConteoMixin:
+    """El conteo de la URL, leído de la base en cada petición, y cómo se dibuja un renglón."""
+
+    @cached_property
+    def conteo(self) -> ConteoFisico:
+        return get_object_or_404(
+            ConteoFisico.objects.select_related("entidad__residente", "usuario"),
+            pk=self.kwargs["pk"],
+        )
+
+    def url_detalle(self) -> str:
+        return reverse("conteos:detalle", args=[self.conteo.pk])
+
+    def fila(self, renglon: Renglon) -> Fila:
+        return Fila(renglon=renglon)  # parte 2: el campo, url_resolver y resuelto_con
+```
+
+`ListaConteosView` y `MovimientosDelPeriodoView` son las de arriba, sin cambios. `DetalleConteoView` pasa al contexto solo `conteo`, `filas` y `url_detalle`. En `_renglon.html`, `fila.form` no existe: la plantilla lo toma como vacío y dibuja la rama de solo lectura. La parte 2 agrega `form: CapturaForm | None = None` a `Fila` (antes de `url_resolver`), y reemplaza `fila()` y el contexto del detalle por los de arriba.
+
 `apps/conteos/urls.py` (nuevo):
 
 ```python
@@ -1210,9 +1263,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
       <div class="col-12 col-md-3">
         {% if fila.form %}
           {% include "conteos/_captura_form.html" %}
-        {% elif r.pendiente %}
-          <span class="text-body-secondary" data-test="pendiente">Pendiente de contar</span>
-        {% else %}
+        {% elif not r.pendiente %}
           <span class="etiqueta">Contadas: </span><span data-test="contadas">{{ r.cantidad_fisica|dosis }}</span>
         {% endif %}
       </div>
@@ -1266,7 +1317,10 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
   <div id="resultado-{{ m.pk }}"
        class="col-12 col-md-5 d-flex flex-wrap align-items-center gap-2"
        {% if oob %}hx-swap-oob="true"{% endif %}>
-    {% if not r.pendiente %}
+    {% if r.pendiente %}
+      {# La marca va aquí y no en el <li>: al guardar, este <div> se reemplaza y la marca se va #}
+      <span class="text-body-secondary" data-test="pendiente">Pendiente de contar</span>
+    {% else %}
       <span><span class="etiqueta">Registradas: </span><span data-test="registradas">{{ r.cantidad_sistema|dosis }}</span></span>
       <span class="badge {{ r.diferencia|clase_diferencia }}" data-test="diferencia">{{ r.diferencia|con_signo }} · {{ r.diferencia|resultado }}</span>
     {% endif %}
@@ -1414,7 +1468,11 @@ En `base.html`, dentro de `<main>`, antes de los mensajes, `<div id="aviso-conex
   var fallidos = {}; // id del <form> ("captura-2") -> nombre del Medicamento
 
   function captura(evento) {
-    var elemento = evento.detail.elt;
+    // requestConfig.elt es el elemento que hizo la petición, aunque la respuesta ya lo haya
+    // reemplazado: entonces HTMX emite afterRequest desde un ancestro y detail.elt es ese
+    // ancestro, no el <form> (revisión de 77be9b3, menor 2)
+    var config = evento.detail.requestConfig;
+    var elemento = (config && config.elt) || evento.detail.elt;
     return elemento && elemento.closest ? elemento.closest("form.captura") : null;
   }
 
@@ -1454,7 +1512,7 @@ En `base.html`, dentro de `<main>`, antes de los mensajes, `<div id="aviso-conex
 })();
 ```
 
-> La CSP (`script-src 'self'`) permite archivos propios de `static/`. No hay formateador de JavaScript en el proyecto (`CLAUDE.md`): escríbelo a mano con 2 espacios, como arriba. El `id` del `<form>` no cambia cuando la respuesta lo reemplaza (`captura-2`), así que la clave de `fallidos` sigue valiendo.
+> La CSP (`script-src 'self'`) permite archivos propios de `static/`. No hay formateador de JavaScript en el proyecto (`CLAUDE.md`): escríbelo a mano con 2 espacios, como arriba. El `id` del `<form>` no cambia cuando la respuesta lo reemplaza (`captura-2`), así que la clave de `fallidos` sigue valiendo. `closest()` también funciona sobre el `<form>` viejo, ya fuera de la página, porque empieza por el propio elemento.
 
 **Los estilos**, al final de `app/static/css/app.css`:
 
@@ -1635,7 +1693,7 @@ En `apps/conteos/tests/test_selectors.py` (se agregan):
 | `test_iniciar_prellena_entidad_y_periodo` | Descripción técnica | `?entidad=101` elige a María; sin parámetros, del 1 del mes a hoy |
 | `test_iniciar_con_htmx` | PRG con HTMX | Un error responde solo el `<form id="formulario-conteo"`; guardar responde `HX-Redirect` |
 | `test_permisos_de_la_lista` | HU-03, "Usuario de solo lectura" | `consulta.demo`: la lista `200` sin "Iniciar conteo". Sin sesión, `302` al login (con HTMX, `HX-Redirect`) |
-| `test_permisos_de_iniciar` | HU-03, "Usuario de solo lectura" | `consulta.demo`: `GET` y `POST` de iniciar → `403` sin conteo nuevo. Sin sesión, `302` al login |
+| `test_permisos_de_iniciar` | HU-03, "Usuario de solo lectura" | `consulta.demo`: `GET` y `POST` de iniciar → `403` sin conteo nuevo. Sin sesión, `302` al login. `operador.demo` sí ve "Iniciar conteo" en la lista, con el enlace a `conteos:iniciar` (así la ausencia que comprueba `test_permisos_de_la_lista` depende del permiso: revisión de `77be9b3`, *nit*) |
 
 De esta tabla, la parte 1 (sección 0.6) lleva los 4 de la lista (`test_lista_de_conteos`, `test_lista_filtrada_por_entidad_y_estado`, `test_lista_con_htmx_devuelve_solo_los_resultados` y `test_lista_sin_n_mas_1`) y `test_permisos_de_la_lista`; el resto es de la parte 2.
 
@@ -1645,8 +1703,8 @@ Los marcados con **(1)** son de la parte 1 (sección 0.6); los demás, de la par
 
 | Test | Scenario o criterio | Qué comprueba |
 |---|---|---|
-| `test_iniciar_muestra_pendientes_a_ciegas` | HU-03, "Iniciar un conteo" | Un conteo nuevo de Carmen: Eutirox, Exelon y Paracetamol con `data-test="pendiente"` y un campo de captura cada uno, sin `data-test="registradas"` ni `"diferencia"`, y ningún `Renglon` del contexto con `cantidad_sistema` |
-| `test_continuar_el_conteo_2` **(1)** | HU-03, "Continuar un conteo en proceso y ver diferencias" | Aspirina Protect y Paracetamol "0 · Cuadra"; Omeprazol 58 contadas, 59 registradas, "−1 · Faltante" con `text-bg-danger`; Losartán y Tempra pendientes |
+| `test_iniciar_muestra_pendientes_a_ciegas` | HU-03, "Iniciar un conteo" | Un conteo nuevo de Carmen: Eutirox, Exelon y Paracetamol con `data-test="pendiente"` (en `#resultado-N`) y un campo de captura cada uno, sin `data-test="registradas"` ni `"diferencia"`, y ningún `Renglon` del contexto con `cantidad_sistema` |
+| `test_continuar_el_conteo_2` **(1)** | HU-03, "Continuar un conteo en proceso y ver diferencias" | Como `operador.demo`: Aspirina Protect y Paracetamol "0 · Cuadra"; Omeprazol 59 registradas y "−1 · Faltante" con `text-bg-danger`, y 58 contadas en el contexto (`fila.renglon.cantidad_fisica`); Losartán y Tempra con `data-test="pendiente"`. Solo mira `#resultado-N` y el contexto, que son iguales en las 2 partes: la parte 2 dibuja el campo, pero no cambia nada de eso (revisión de `77be9b3`, mayor 1) |
 | `test_capturar_un_renglon_que_cuadra` | HU-03, "Capturar un renglón que cuadra" | `POST` con HTMX de 20 Losartán: `200` con `no-store`; el HTML es solo `<div id="resultado-2"`, con 20 registradas y "0 · Cuadra", sin `<form`, `<li` ni `<html` (el campo no se reemplaza: M1 y M2) |
 | `test_capturar_18_da_menos_2` | Sección 2.6 | 18 Losartán: "−2 · Faltante" |
 | `test_recapturar_un_renglon` | HU-03, "Recapturar un renglón" | Omeprazol con 59: el mismo renglón (un solo `DetalleConteo`), 59 registradas y "0 · Cuadra" |
@@ -1671,7 +1729,8 @@ Los marcados con **(1)** son de la parte 1 (sección 0.6); los demás, de la par
 | `test_detalle_sin_n_mas_1` **(1)** | Sin N+1 | Las mismas consultas en el conteo 2 con 5 y con 6 renglones |
 | `test_solo_lectura_ve_el_conteo` **(1)** | HU-03, "Usuario de solo lectura" | `consulta.demo`: el detalle del conteo 2 con sus diferencias, sin campos, "Agregar", "Cerrar conteo" ni "Registrar baja" |
 | `test_solo_lectura_no_cambia` | HU-03, "Usuario de solo lectura" | `consulta.demo`: `POST` a la captura, agregar y cierre → `403` sin cambios |
-| `test_permisos_y_404` | ADR-0021 | `operador.demo`: `/conteos/999/` → `404`; `consulta.demo`: el cierre de `/conteos/999/` → `403` (el permiso antes que la búsqueda) |
+| `test_conteo_inexistente` **(1)** | ADR-0021 | `operador.demo` y `consulta.demo`: `/conteos/999/` y `/conteos/999/movimientos/5/` → `404`; `/conteos/2/movimientos/999/` → `404` |
+| `test_permisos_y_404` | ADR-0021 | `consulta.demo`: el cierre de `/conteos/999/` → `403` (el permiso antes que la búsqueda); `operador.demo`: la captura, agregar y el cierre de `/conteos/999/` → `404` |
 | `test_sin_javascript_en_linea_y_con_labels` **(1)** | ADR-0002 | En el detalle, la lista y los movimientos del período (parte 1; la parte 2 agrega iniciar y el cierre a su lista): ningún `<script>` sin `src`, ningún atributo `on...=` ni `style=`; cada campo visible con su `<label for>`, y sin `id` repetidos |
 
 ```python
@@ -1895,12 +1954,12 @@ Con `pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True, seri
 | Test | Scenario o criterio | Qué hace |
 |---|---|---|
 | `test_guion_de_demo_paso_6` | HU-03, Definición de terminado (paso 6 del guion de la sección 3.4) | Abre "Conteos" en el menú y el conteo 2; captura 20 Losartán y 0 Tempra; cierra con la confirmación; el detalle queda "Cerrado" y sin campos |
-| `test_captura_al_salir_del_campo_sin_recargar` | HU-03, requisito no funcional | Escribe 18 en Losartán y pulsa Tab: el resultado muestra 20 registradas y "−2 · Faltante", la marca `window.__sin_recarga` sigue, el foco está en "Guardar" de ese renglón (`to_be_focused()`, no en `<body>`), y otro Tab lo lleva a "Registrar baja" del mismo renglón, que ya trae la diferencia (no al menú; revisión de `5e7d800`, m2); en la base, un renglón (revisión de `f064942`, M1). Con 20 (cuadra, sin acciones), el Tab desde "Guardar" lleva al campo del renglón siguiente |
+| `test_captura_al_salir_del_campo_sin_recargar` | HU-03, requisito no funcional | Escribe 18 en Losartán y pulsa Tab: el resultado muestra 20 registradas y "−2 · Faltante", la marca `window.__sin_recarga` sigue, el foco está en "Guardar" de ese renglón (`to_be_focused()`, no en `<body>`), y otro Tab lo lleva a "Registrar baja" del mismo renglón, que ya trae la diferencia (no al menú; revisión de `5e7d800`, m2); en la base, un renglón (revisión de `f064942`, M1). |
 | `test_dos_cambios_rapidos_guardan_el_ultimo` | Revisión de `f064942`, M2 | Con la respuesta de la captura retrasada (`page.route` que espera 500 ms), escribe 18, sale del campo, vuelve y escribe 19 antes de que llegue la primera respuesta: al final, la base tiene 19, el campo sigue mostrando 19 y el resultado "−1 · Faltante" |
 | `test_el_error_vuelve_al_campo` | HU-03, "Cantidad contada inválida" | −1 y Tab: el error aparece bajo el campo y el foco vuelve a él; después, 20 y Tab: el error desaparece y el resultado dice "0 · Cuadra" |
 | `test_tras_un_error_la_pantalla_coincide_con_la_base` | Sección 0.3, el límite de la cola; revisión de `5e7d800`, m1 | Con la respuesta retrasada (`page.route`, 500 ms): −1 y Tab (error); 20 y Tab; antes de la respuesta, 21 y Tab. Al final, lo que muestra el campo es lo que tiene la base (20), y el resultado corresponde a esa cifra |
 | `test_cerrar_sin_salir_del_campo` | Revisión de `f064942`, m5 | Escribe 20 en Losartán y pulsa "Cerrar conteo" sin salir del campo: la confirmación muestra Losartán en la lista de lo contado (con 20) o en "Quedan sin contar", nunca en ninguna |
-| `test_aviso_si_la_captura_falla` | Revisiones de `f064942`, m4, y de `5e7d800`, m3 | Con la captura respondiendo `500` (`page.route` con `fulfill(status=500)`) en Losartán: aparece `#aviso-conexion` con "No se guardó: Losartán 50 mg", y el foco sigue donde estaba. Con la red cortada (`route.abort()`), una captura en Tempra suma su nombre. Capturar en Aspirina Protect (que sí se guarda) no oculta el aviso; guardar Losartán y Tempra de nuevo, ya sin `route`, lo oculta. Un filtro en vivo de la lista de conteos que responde `500` no lo muestra |
+| `test_aviso_si_la_captura_falla` | Revisiones de `f064942`, m4, y de `5e7d800`, m3 | Con la captura respondiendo `500` (`page.route` con `fulfill(status=500)`) en Losartán: aparece `#aviso-conexion` con "No se guardó: Losartán 50 mg", y el foco sigue donde estaba. Con la red cortada (`route.abort()`), una captura en Tempra suma su nombre. Capturar en Aspirina Protect (que sí se guarda) no oculta el aviso; guardar Losartán y Tempra de nuevo, ya sin `route`, lo oculta. También después de un error: −1 en Paracetamol, la red cortada al capturar 20 (el aviso lo nombra) y, con la red de vuelta, "Guardar" responde el `<form>` limpio y el aviso se va (revisión de `77be9b3`, menor 2). Un filtro en vivo de la lista de conteos que responde `500` no lo muestra |
 | `test_lo_capturado_no_se_pierde` | HU-03, requisito no funcional | Captura 18 Losartán, cierra la página y abre otra en un contexto nuevo con sesión: el conteo 2 sigue "En proceso", el campo de Losartán muestra 18 y el resultado "−2 · Faltante" |
 | `test_resolver_una_diferencia_desde_el_renglon` | HU-03, "Resolver una diferencia" | "Registrar baja" en Omeprazol: el formulario trae el Hogar, Omeprazol, 1 y la nota; "Cancelar" vuelve al conteo; con "Merma" y "Guardar", el historial del Hogar con el mensaje de éxito; de vuelta en el conteo, "Ya registrado: #29" |
 | `test_agregar_un_medicamento` | HU-03, "Agregar un medicamento que no está registrado"; revisión de `5e7d800`, M-A | Inicia un conteo de Carmen, elige Ventolin, escribe 2 y pulsa "Agregar": la página se recarga (la marca `window.__sin_recarga` desaparece) con el mensaje de éxito y el renglón de Ventolin con 0 registradas y "+2 · Sobrante", y el formulario de agregar vuelve habilitado y ya no ofrece Ventolin |
