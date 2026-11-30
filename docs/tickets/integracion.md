@@ -27,9 +27,17 @@ Comprueba los puntos de integración antes de escribir la prueba:
 | # | Comprobación | Comando | Esperado |
 |---|---|---|---|
 | 1 | Los *fixtures* de TK-01 existen | `dtest --fixtures apps/inventario \| grep -E "datos_demo\|como_app_user"` | Aparecen los 2 |
-| 2 | Solo `services.py` escribe en inventario | `git grep -nE "(Movimiento\|Existencia)\.objects\.(create\|bulk_create\|update)" -- app/apps ':!*/tests/*' ':!*/migrations/*'` | Solo `services.py` |
+| 2 | Una sola vía de escritura (ADR-0011): fuera de los tests y las migraciones, solo `apps/inventario/services.py` crea o cambia Movimientos y Existencias con el ORM | `git grep -nE "(Movimiento\|Existencia)\.objects\.(create\|bulk_create\|update)" -- app/apps ':!*/tests/*' ':!*/migrations/*'` (ver la nota debajo de la tabla) | 2 líneas, las 2 de `apps/inventario/services.py`: `Existencia.objects.bulk_create(` y `Movimiento.objects.create(`. Ningún otro archivo, tampoco `apps/conteos/services.py` (TK-06): el conteo solo lee el saldo y nunca lo ajusta (ADR-0015). No detecta un `save()` sobre una instancia ni SQL escrito a mano: eso lo cubren la revisión del PR y la conciliación vacía |
 | 3 | Las migraciones están en orden y sin huecos | `dj showmigrations inventario conteos accounts` | Todas con `[X]`, sin duplicados de número |
 | 4 | Los grupos tienen los permisos | `dj shell -c "from django.contrib.auth.models import Group; print(sorted(Group.objects.get(name='Solo lectura').permissions.values_list('codename', flat=True)))"` | Incluye `view_existencia` |
+
+> **Los comandos de la tabla llevan `\|`** porque en Markdown el `|` separa columnas. En la terminal se escriben con `|` simple. La comprobación 2, lista para copiar:
+>
+> ```bash
+> git grep -nE "(Movimiento|Existencia)\.objects\.(create|bulk_create|update)" -- app/apps ':!*/tests/*' ':!*/migrations/*'
+> # app/apps/inventario/services.py:117:    Existencia.objects.bulk_create(
+> # app/apps/inventario/services.py:152:    movimiento = Movimiento.objects.create(**campos)
+> ```
 
 ---
 
@@ -156,6 +164,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > **Ampliación de TK-04 (flujo por HTTP):** TK-04, la primera pantalla que escribe, agregó al final de `test_integracion.py` 2 escenarios que registran desde los formularios con el cliente de pruebas, como `operador.demo` y `app_user`: formulario → `services.py` → base → pantalla de Existencias → `v_conciliacion_existencia` (readme, sección 6, prueba de integración, escenarios 6 y 7). `test_lo_que_se_registra_en_los_formularios_aparece_en_la_pantalla` registra una entrada de 30 Eutirox a Carmen y la corrige desde el historial (la pantalla muestra 63 y después 33), y `test_una_baja_rechazada_en_el_formulario_no_cambia_nada` intenta dar de baja 5 Atorvastatina de María (el formulario responde con el error y la pantalla sigue mostrando 1).
 
+> **Ampliación de TK-06 (del conteo a la baja):** el servicio del conteo agregó el escenario 8 (readme, sección 6, prueba de integración), `test_una_diferencia_del_conteo_se_resuelve_con_una_baja`: `conteos/services.py` → base (*triggers* del conteo y columna generada) → `inventario/services.py` → pantalla de Existencias → `v_conciliacion_existencia`. En el conteo 2 se capturan 18 Losartán contra 20 registradas y se cierra: la pantalla sigue mostrando 20 en el Hogar, porque el conteo no ajusta (ADR-0015). Una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" la deja en 18, y el renglón conserva 20 registradas y diferencia −2 como evidencia. Importa `apps.conteos.services` dentro del test, para que el rojo de TK-06 no tumbe los 7 escenarios anteriores. El código está en la [guía de TK-06](TK-06-servicio-conteos.md), sección 3.5.
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -173,7 +183,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 7 escenarios en PASSED (5 de TK-03 y 2 de TK-04)
+dtest apps/inventario/tests/test_integracion.py -v           # los 8 escenarios en PASSED (5 de TK-03, 2 de TK-04 y 1 de TK-06)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE
@@ -243,3 +253,5 @@ dpsql -c 'SELECT count(*) FROM v_conciliacion_existencia'               # 0
 | `v_conciliacion_existencia` no está vacía | 2 y 8 | Algún código fuera de `services.py` escribió en `existencia`; comando 2 de la sección 1 |
 | `fixture 'demo' not found` en TK-03 | 7 | El `conftest.py` de `main` (TK-01) y que TK-03 no lo haya sobrescrito al resolver conflictos |
 | Dos migraciones con el mismo número | — | Renumera la de tu rama después del *rebase* y vuelve a ejecutar `./scripts/migrate.sh` |
+| El escenario 8 falla con `InternalError: El conteo 2 está cerrado` | 12 | El servicio del conteo no bloqueó y releyó el conteo antes de mirar su estado (guía de TK-06, sección 0.3) |
+| Después del escenario 8, el saldo del Hogar cambió al cerrar el conteo | 2 | Algún código de `conteos` escribió en `existencia`: el conteo nunca ajusta (ADR-0015) |

@@ -489,30 +489,32 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 | Campo | Valor |
 |---|---|
 | Rama | `feature/TK-06-servicio-conteos` → `main` |
-| Ticket / historia | TK-06 / HU-03 (backlog de la sección 6, 3 puntos). La pantalla del conteo llega en TK-07 |
+| Ticket / historia | TK-06 / HU-03 (Ticket 6 de la sección 6, 5 puntos) · guía [`TK-06-servicio-conteos.md`](docs/tickets/TK-06-servicio-conteos.md). La pantalla del conteo llega en TK-07 |
 | Depende de | PR de TK-01 (tablas y *triggers* de conteos) y PR 1 (TK-02), ya integrados |
-| Puntos de integración | Consume 1, 2, 4, 7 y 8. **Provee uno nuevo:** `apps/conteos/services.py` y sus excepciones, que consumirá TK-07 (se agregó como punto 12 en la sección 6) |
+| Puntos de integración | Consume 1, 2, 4, 7, 8 y 11. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
 
-**Qué cambia y por qué.** Implementa la mecánica del conteo de HU-03 (sección 5): iniciar un conteo por entidad y período, capturar o recapturar cada renglón guardando la **foto** del saldo registrado en ese momento, y cerrarlo. La diferencia la calcula la base de datos (columna generada). El conteo **no ajusta existencias**: TK-07 resolverá cada diferencia llamando a `services.dar_de_baja` o `registrar_entrada` de TK-02. Incluye la migración de permisos de los grupos para `conteos`, con el mismo patrón que `inventario/0003`.
+**Qué cambia y por qué.** Implementa la mecánica del conteo de HU-03 (sección 5): iniciar un conteo por entidad y período, capturar o recapturar cada renglón guardando la **foto** del saldo registrado en ese momento, y cerrarlo. La diferencia la calcula la base de datos (columna generada). El conteo **no ajusta existencias**: TK-07 resolverá cada diferencia con los formularios de TK-04, que llaman a `services.dar_de_baja` o `registrar_entrada` de TK-02. Los selectores entregan a la pantalla los renglones, con los pendientes sin lo registrado (conteo a ciegas). Incluye la migración de permisos de los grupos para `conteos`, con el mismo patrón que `inventario/0003`, y la de `uq_conteo_en_proceso`.
 
 **Cómo probarlo**
 
 ```bash
-dtest apps/conteos -q
-dtest apps/conteos --cov=apps.conteos.services --cov-branch --cov-fail-under=90
-dtest apps/inventario/tests/test_integracion.py -q          # la integración de las 3 capas sigue en verde
+dtest apps/conteos apps/accounts -q
+dtest apps/conteos --cov=apps.conteos.services --cov=apps.conteos.selectors --cov-branch --cov-fail-under=90
+dtest -m integracion -q                                     # los 8 escenarios, con el del conteo
 ```
 
 **Archivos modificados**
 
 | Capa | Archivo | Cambio |
 |---|---|---|
-| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `ConteoEnProceso` (`CONTEO_EN_PROCESO`), `CantidadInvalida` |
+| Backend | `app/apps/conteos/exceptions.py` | Nuevo: `ErrorConteo` y `ConteoCerrado` (`CONTEO_CERRADO`), `ConteoSinRenglones` (`CONTEO_SIN_RENGLONES`), `ConteoEnProceso` (`CONTEO_EN_PROCESO`), `DatoInvalido` y `CantidadInvalida` |
 | Backend | `app/apps/conteos/services.py` | Nuevo: `iniciar_conteo`, `capturar_renglon` (crea o recaptura y toma la foto del saldo) y `cerrar_conteo` |
+| Backend | `app/apps/conteos/selectors.py` | Nuevo: `renglones_del_conteo` (capturados y pendientes, a ciegas) y `listar_conteos` |
+| BD | `app/apps/conteos/models.py` y `migrations/0007_conteo_en_proceso.py` | `uq_conteo_en_proceso`, índice único parcial `(entidad_id) WHERE estado = 'EN_PROCESO'` |
 | BD | `app/apps/conteos/migrations/0006_permisos_grupos.py` | Nuevo: `view_*` para los 2 grupos; `add_*` y `change_*` de conteos para *Lectura y escritura* |
-| BD | `app/apps/conteos/migrations/0007_conteo_en_proceso.py` | Nuevo: `uq_conteo_en_proceso`, índice único parcial `(entidad_id) WHERE estado = 'EN_PROCESO'` |
-| Tests | `app/apps/conteos/tests/test_services.py` | Nuevo: los escenarios de HU-03 sobre el conteo 2 del mock, como `app_user` |
-| Docs | `readme.md` (sección 6) | Punto de integración 12: servicio de conteos → TK-07 |
+| Tests | `app/apps/conteos/tests/test_services.py`, `test_selectors.py`, `test_concurrencia.py` | Nuevos: los escenarios de HU-03 sobre los conteos del mock, como `app_user`, y las carreras de inicio, cierre y captura |
+| Tests | `app/apps/conteos/tests/test_esquema.py`, `apps/accounts/tests/test_grupos.py`, `test_admin_usuarios.py`, `apps/inventario/tests/test_integracion.py` | Modificados: el índice nuevo, los permisos (10 y 25) y el escenario 8 de integración |
+| Docs | `readme.md` (sección 6), `docs/tickets/integracion.md` | Puntos de integración 12 y 18; escenario 8 de la prueba de integración |
 
 **Checklist del autor:** definición de hecho común ✔ · escenarios de HU-03 que no dependen de la pantalla, cada uno con su test ✔ · migración reversible ✔ · cobertura de `services.py` ≥ 90 % ✔ · prueba de integración en verde ✔.
 
@@ -526,13 +528,13 @@ dtest apps/inventario/tests/test_integracion.py -q          # la integración de
 | Respuestas `500` por cerrar 2 veces el mismo conteo | 0: siempre `ConteoCerrado` |
 | Respuestas `500` por iniciar un segundo conteo del Hogar con el conteo 2 abierto | 0: siempre `ConteoEnProceso` |
 
-**Riesgos y cómo revertir:** revertir el *squash* y ejecutar `./scripts/migrate.sh conteos 0002` para quitar los permisos. No toca datos de inventario: el conteo nunca ajusta existencias.
+**Riesgos y cómo revertir:** ejecutar `./scripts/migrate.sh conteos 0005` para quitar el índice y los permisos, y después revertir el *squash*. No toca datos de inventario: el conteo nunca ajusta existencias.
 
 **Revisión:** 2 bloqueantes (resueltos), 1 sugerencia
 
 | # | Severidad | Archivo | Comentario | Resolución |
 |---|---|---|---|---|
-| 1 | [bloqueante] | `services.py` | Si 2 usuarios cierran el mismo conteo a la vez, el segundo choca con el *trigger* `tg_conteo_cerrado` y la pantalla mostraría un error `500` | `cerrar_conteo` bloquea el conteo con `select_for_update()` (`app_user` sí tiene `UPDATE` en `conteo_fisico`), valida el estado y lanza `ConteoCerrado`; test con 2 hilos |
+| 1 | [bloqueante] | `services.py` | Si 2 usuarios cierran el mismo conteo a la vez, el segundo choca con el *trigger* `tg_conteo_cerrado` y la pantalla mostraría un error `500` | `cerrar_conteo` (y `capturar_renglon`) bloquean el conteo con `select_for_update(no_key=True)` (`app_user` sí tiene `UPDATE` en `conteo_fisico`), validan el estado y lanzan `ConteoCerrado`; test con 2 hilos y una prueba determinista de espera |
 | 2 | [bloqueante] | `services.py` | `cerrar_conteo` permitía cerrar un conteo sin renglones | Lanza `ConteoSinRenglones`, con el mensaje de HU-03 |
 | 3 | [sugerencia] | `services.py` | La foto del saldo se calculaba sumando movimientos; `existencia.saldo` ya es ese dato y está conciliado | Se lee `existencia.saldo` (0 si la fila no existe) |
 

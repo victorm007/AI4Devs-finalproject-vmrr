@@ -577,7 +577,7 @@ Corregí la fila de TK-09 en `docs/tickets/pendientes.md`. Ahora pide decidir en
 |---|---|---|---|---|
 | HU-01 | Registrar movimientos de inventario | Desde el primer día queda registrado quién trajo cada medicamento, a quién pertenece y en qué se usó | Must | 10 |
 | HU-02 | Consultar existencias | Responder en segundos "¿cuánto le queda a este residente?" desde la computadora o el celular | Must | 6 |
-| HU-03 | Conteo físico contra lo registrado | Detectar faltantes y mermas en cada corte, con evidencia por medicamento | Must | 8 |
+| HU-03 | Conteo físico contra lo registrado | Detectar faltantes y mermas en cada corte, con evidencia por medicamento | Must | 10 |
 
 **Historias que completan EP-04** (también se documentan abajo, después de las 3 principales):
 
@@ -599,9 +599,9 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
 | **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
-| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 15 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
+| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 17 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **64** | | |
+| **Total** | | | | **66** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -691,20 +691,20 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 3 | **TK-01**: esquema de existencias, movimientos y conteos (sección 6) | 5 |
 | 3–4 | **HU-01** (servicios, pantallas y tests de concurrencia) | 10 |
 | 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
-| 5–6 | **HU-03** (captura, diferencias y cierre) | 8 |
+| 5–6 | **HU-03** (servicio del conteo, captura, diferencias y cierre) | 10 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 64 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
 
 **Avance al 29 de noviembre de 2026:**
 - **Terminado:** 12 tickets (HB-01 a HB-09 y TK-01 a TK-03), con 36 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 9 tickets con 28 puntos (26 sin HU-05). TK-04 pasó de 3 a 5 puntos al detallarse.
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe justo hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días, contra 28 pendientes. Si no alcanza, HU-05 es lo primero que sale.
+- **Pendiente:** 9 tickets con 30 puntos (28 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe justo hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días, contra 30 pendientes. Si no alcanza, HU-05 es lo primero que sale.
 - **Margen:** es poco, por 3 motivos:
   - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
-  - TK-07 y HB-10 valen 5 puntos cada uno.
+  - TK-06, TK-07 y HB-10 valen 5 puntos cada uno.
   - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A.
@@ -871,10 +871,10 @@ Escenario: La API devuelve lo mismo que la pantalla
 |---|---|
 | Épica | EP-04 · Conteos físicos y reportes para la dirección |
 | Prioridad | Must (3 de 3) |
-| Estimación | 8 puntos |
+| Estimación | 10 puntos (TK-06 y TK-07) |
 | Funcionalidades | 6 (inventario físico a demanda, existencia contra registrado) de la sección 1.2 |
 | Depende de | HU-01 y HU-02 |
-| Módulo | `conteos` |
+| Módulo | `conteos` (`services.py`: `iniciar_conteo`, `capturar_renglon`, `cerrar_conteo`; `selectors.py`: `renglones_del_conteo`, `listar_conteos`, de TK-06; pantallas de TK-07) |
 
 **Reglas de negocio**
 - Un conteo es de **una entidad** y un **período** (fecha de inicio y fin) elegidos a demanda. La fecha de fin no puede ser anterior a la de inicio.

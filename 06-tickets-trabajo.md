@@ -1997,13 +1997,89 @@ El usuario las aceptó, el autor de los tests los corrigió y la huella se volvi
 
 ---
 
+## Prompt 69 — Usuario
+
+Como Tech Lead Experimentado, a partir de las historias de usuario crea el ticket TK-06, de la EP-04 y HU-03,clasificalo segun su tipo (backend,frontend,etc.)
+
+Toma encuenta el estado actual del proyecto como las actualizaciones del readme.md y tickets ya trabajados. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto.
+Incluye en cada ticket:
+- Descripcion tecnica
+- Criterios de aceptacion
+- Definicion de hecho (definition of done)
+- Estimacion en story points
+
+Para que un desarrollador junior pueda hacer el ticket sin bloqueos, detalla cada ticket con:
+- Tareas especificas paso a paso
+- Archivos y estructura de codigo a crear
+- Test requeridos con ejemplos
+- Criterios de calidad
+- Comandos/pasos especificos para la verificacion
+
+Define(si no lo esta ya):
+- Tecnologias y librerias a utilizar en el apartado de Descripcion Tecnica
+- Dependencias entre tickets y orden de ejecución
+- Puntos de integración entre frontend/backend/database
+- Criterios de revisión de código
+
+Asegúrate de que se integre perfectamente al final.
+
+---
+
+## Respuesta 69 — Claude
+
+Creé TK-06 con el mismo detalle que TK-01 a TK-04: la ficha en la sección 6 del readme (Ticket 6) y la guía paso a paso en `docs/tickets/TK-06-servicio-conteos.md`.
+
+**Clasificación y estimación.** Es **Backend** (capa de servicios, selectores y 2 migraciones, sin pantallas), de HU-03 (EP-04). Lo **reestimé de 3 a 5 puntos**, porque su alcance real se parece al de TK-02, que valió 5:
+- 3 operaciones (iniciar, capturar o recapturar, y cerrar), cada una con sus carreras entre 2 usuarios.
+- Los selectores que necesita la pantalla de TK-07: los renglones, con los pendientes a ciegas, y la lista de conteos.
+- 2 migraciones: los permisos de los grupos y `uq_conteo_en_proceso`.
+- Los conjuntos exactos de permisos de `accounts`, que cambian (lección de TK-01).
+
+Con eso, HU-03 pasa a 10 puntos, EP-04 a 17 y el MVP a 66. Lo pendiente queda en 30 puntos, que todavía caben hasta el 5 de diciembre al ritmo observado, sin margen: si no alcanza, HU-05 es lo primero que sale.
+
+**Decisiones de diseño:**
+- **Un solo bloqueo, la fila del conteo** (`select_for_update(no_key=True)`), tomado antes de leer su estado, en la captura y en el cierre. Una captura que llega durante un cierre espera y recibe `ConteoCerrado`, en lugar del error del *trigger*. Con un solo bloqueo no hay *deadlocks* posibles, y así se cierran los 2 riesgos que dejaron las revisiones de TK-01.
+- **La foto se lee de `existencia.saldo` sin bloquearla.** El conteo nunca escribe en `existencia` ni en `movimiento` (ADR-0015): TK-07 resuelve cada diferencia con un formulario de TK-04.
+- **El conteo a ciegas empieza en el backend.** El selector no lee lo registrado de un pendiente, así la pantalla no puede mostrarlo por error.
+- **2 inicios simultáneos:** el índice único parcial rechaza al segundo, y el servicio traduce su `IntegrityError` a `ConteoEnProceso`, como `corregir` con `uq_movimiento_corrige`.
+- **Pruebas deterministas de las carreras.** Otra conexión tiene el bloqueo, y `pg_stat_activity` confirma dónde espera el servicio. Fallan si se quita el bloqueo, a diferencia de las de 2 hilos.
+- **Sin selector para la consulta 2b.** Ninguna pantalla del MVP la usa. El `EXPLAIN` pendiente de TK-01 se prueba con la consulta escrita como la escribe el ORM y como la sección 3.3.
+
+**Integración:**
+- El punto 12 queda con las firmas, las excepciones (con `campo` y `conteo_id`) y los selectores, y nace el punto 18: los permisos de los grupos sobre los conteos, con los que pedirá cada pantalla de TK-07.
+- El escenario 8 de la prueba de integración: del conteo a la baja que resuelve su diferencia, con la pantalla de Existencias y la conciliación.
+- Los criterios de revisión de backend y de BD incluyen las reglas del conteo.
+- El ejemplo del PR 3 (sección 7) se puso al día: la vuelta atrás a `conteos 0005` y los archivos nuevos.
+- Los 6 pendientes de TK-06 están en la sección 0.4 de la guía, con lo que hace cada uno. Pasan a TK-05 los textos de ejemplo de `openapi.yaml`, que no coinciden con los mensajes del servicio, y a TK-07, cómo consumir el servicio y sus permisos.
+
+---
+
+## Prompt 70 — Usuario
+
+(Tras la explicación de la comprobación 2 de `docs/tickets/integracion.md`, la de "Solo `services.py` escribe en inventario".) Reescribe la celda para que sea más clara. Luego agrega lo que falte a staging y ejecuta commit y push.
+
+---
+
+## Respuesta 70 — Claude
+
+**La comprobación 2 ahora dice qué protege y qué esperar:**
+- **Qué comprueba:** una sola vía de escritura (ADR-0011). Fuera de los tests y las migraciones, solo `apps/inventario/services.py` crea o cambia Movimientos y Existencias con el ORM.
+- **Qué debe salir:** exactamente 2 líneas, las 2 de ese archivo (`Existencia.objects.bulk_create(` y `Movimiento.objects.create(`). Ningún otro archivo, tampoco `apps/conteos/services.py` de TK-06, porque el conteo solo lee el saldo (ADR-0015).
+- **Qué no detecta:** un `save()` sobre una instancia o SQL escrito a mano. Eso lo cubren la revisión del PR y la conciliación vacía.
+
+**Debajo de la tabla** hay una nota que explica los `\|`: los lleva el comando porque en Markdown el `|` separa columnas. La nota incluye el comando listo para copiar, con su salida.
+
+La documentación de TK-06 se subió al PR #3 en el mismo commit.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2015,7 +2091,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-02 | Backend | HU-01 | 5 | TK-01 | TK-04, TK-06 |
 | TK-03 | Frontend | HU-02 | 3 | TK-01 (y TK-02 para tener saldos reales) | TK-05 |
 
-**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **64 puntos**: 31 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
+**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **66 puntos**: 33 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
 
 **Backlog del MVP** (tickets restantes, se detallan al planear su sprint):
 
@@ -2023,7 +2099,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 |---|---|---|---|---|---|
 | TK-04 | Frontend | HU-01 | 5 | TK-02, TK-03 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y doble envío bloqueado con HTMX; acciones en cada renglón de Existencias; mixins comunes. **Ficha completa abajo (Ticket 4) y [guía](docs/tickets/TK-04-formularios-movimientos.md)** |
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
-| TK-06 | Backend | HU-03 | 3 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`); migración de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3) |
+| TK-06 | Backend | HU-03 | 5 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`) y el bloqueo de la fila del conteo; selectores de los renglones (a ciegas) y de la lista; migraciones de los permisos de los grupos y de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3). **Ficha completa abajo (Ticket 6) y [guía](docs/tickets/TK-06-servicio-conteos.md)** |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas, movimientos del período y "Registrar baja/entrada" desde el renglón |
 | TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
@@ -2034,12 +2110,12 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 |---|---|---|
 | HU-01 | 10 | TK-02 (5) + TK-04 (5) |
 | HU-02 | 6 | TK-03 (3) + TK-05 (2) + TK-10 (1) |
-| HU-03 | 8 | TK-06 (3) + TK-07 (5) |
+| HU-03 | 10 | TK-06 (5) + TK-07 (5) |
 | HU-04 | 5 | TK-08 (2) + TK-09 (3) |
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **64** | 13 en los 3 tickets documentados abajo + 23 en el backlog (TK-04, que también se documenta abajo, y TK-05 a TK-11) + 28 de habilitación |
+| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04 y TK-06, que también se documentan abajo, y TK-05, TK-07 a TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -2131,12 +2207,13 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03 | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
-| 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
+| 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
 | 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` y los tests de `volver` de TK-04 |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`) | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL |
 | 17 | Selector `historial_movimientos` | TK-04 | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`; TK-07 puede agregar `desde` y `hasta` opcionales | Tests de selector de TK-04 |
+| 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` para capturar y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
 
 #### Prueba de integración final
 
@@ -2151,6 +2228,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 5 | Al final de cada escenario | `v_conciliacion_existencia` vacía |
 | 6 | TK-04, por HTTP como `app_user`: entrada de 30 Eutirox a Carmen desde el formulario y corrección desde el historial | La pantalla muestra 63 y después 33; la conciliación queda vacía |
 | 7 | TK-04: baja de 5 Atorvastatina de María desde el formulario | El formulario responde con el error y la pantalla sigue mostrando 1 |
+| 8 | TK-06: en el conteo 2 se capturan 18 Losartán (registradas 20) y se cierra; después, una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" | Al cerrar, la pantalla sigue mostrando 20 en el Hogar (el conteo no ajusta); tras la baja, 18; el renglón conserva 20 registradas y diferencia −2 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -2167,8 +2245,8 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | Seguridad | Sin secretos, sin datos personales en logs, permisos validados en el servidor, sin el filtro `safe` ni SQL armado con texto del usuario | Bloqueante |
 | Datos | Cantidades en `Decimal`; escrituras de inventario solo por `services.py`, dentro de una transacción | Bloqueante |
 | **Infra** (HB-01 a HB-04) | Sin secretos en el repositorio, en la imagen ni en Compose; solo `nginx` publica puertos; `web` corre sin `root` y solo recibe sus variables; imágenes y dependencias con versión fija | Bloqueante |
-| **BD** (TK-01, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos | Bloqueante |
-| **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo | Bloqueante |
+| **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
+| **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
 | **Frontend** (TK-03, TK-04, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío; toda pantalla usa `SinCacheMixin` | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
@@ -2729,6 +2807,119 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - **Que la vista termine con reglas de negocio** (por ejemplo, comparar el saldo antes de llamar al servicio). Se cubre con la revisión del PR: el formulario solo valida formato.
 - **Que el doble envío pase si HTMX no carga.** Se cubre con el e2e del doble clic y con la consola sin errores. Sin HTMX el formulario sigue funcionando, pero sin esa protección.
 - **Que las acciones por renglón rompan la consulta de TK-03 en el celular.** Se cubre con el e2e a 390 px como `operador.demo`.
+
+---
+
+**Ticket 6**
+
+**TK-06 · [Backend] Servicio de conteos físicos: iniciar, capturar con foto del saldo y cerrar**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Backend (capa de servicios, selectores y 2 migraciones; sin pantallas) |
+| Historia | HU-03 (EP-04) |
+| Prioridad | Must, camino crítico (TK-04 → TK-06 → TK-07) |
+| Estimación | **5 puntos** (el backlog lo estimaba en 3; el alcance real son 3 operaciones con sus carreras, los selectores que necesita la pantalla, 2 migraciones y los permisos que cambian los conjuntos exactos de `accounts`: comparable a TK-02) |
+| Rama | `feature/TK-06-servicio-conteos` |
+| Depende de | TK-01 (tablas, *triggers* y *fixtures* de conteos) y TK-02 (el servicio de movimientos con el que se resuelven las diferencias, y su patrón) |
+| Bloquea a | TK-07 (pantallas del conteo) y, a través de él, TK-11 (conteo impreso) |
+
+**Guía paso a paso:** [`docs/tickets/TK-06-servicio-conteos.md`](docs/tickets/TK-06-servicio-conteos.md).
+
+**Contexto.** El esquema del conteo existe desde TK-01, con sus *triggers* de conteo cerrado, pero nadie lo escribe todavía: el mock es el único que ha creado conteos. Este ticket construye la capa que lo hará, para que TK-07 solo dibuje pantallas. Es el corte con el que la dirección se entera de lo que falta en el anaquel, así que cada regla de HU-03 debe tener su mensaje claro, y ninguna carrera entre 2 usuarios puede acabar en un `500` ni en un conteo cerrado con un renglón de más.
+
+**Descripción técnica**
+
+**Tecnologías y librerías**
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| Python | 3.12 | `Decimal` para las cantidades, `dataclass` para los renglones, `date` para el período |
+| Django ORM | 5.2 LTS | `transaction.atomic`, `select_for_update(no_key=True)`, `UniqueConstraint(condition=...)`, `GeneratedField` (la diferencia), `Count(filter=...)`, `QuerySet.explain()`, `transaction.on_commit` |
+| PostgreSQL | 17 | Índice único parcial, bloqueo de fila `FOR NO KEY UPDATE` frente al `FOR SHARE` de `tg_detalle_conteo_cerrado`, columna generada, `pg_stat_activity` en las pruebas de espera |
+| psycopg | 3.x | Conexiones propias en las pruebas de bloqueo (`conectar_como_app_user` de TK-01) y el diagnóstico `constraint_name` del `IntegrityError` |
+| pytest, pytest-django, pytest-cov | Los del proyecto | Tests de servicio, selectores y esquema como `app_user`; `transaction=True` con hilos; `django_assert_num_queries`, `django_capture_on_commit_callbacks` y `caplog` |
+
+No hay dependencias nuevas.
+
+1. **Excepciones** (`apps/conteos/exceptions.py`), todas bajo `ErrorConteo`, con su `code` de la sección 4.4 y el mensaje de HU-03:
+
+   | Excepción | `code` | Cuándo | Mensaje |
+   |---|---|---|---|
+   | `ConteoEnProceso` | `CONTEO_EN_PROCESO` | La Entidad ya tiene un conteo `EN_PROCESO`; lleva `conteo_id` | "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro." |
+   | `ConteoCerrado` | `CONTEO_CERRADO` | Capturar o cerrar un conteo que ya está `CERRADO` | "El conteo #1 está cerrado y ya no se puede modificar." |
+   | `ConteoSinRenglones` | `CONTEO_SIN_RENGLONES` | Cerrar un conteo sin renglones | "Captura al menos un medicamento antes de cerrar el conteo." |
+   | `CantidadInvalida` | `VALIDACION` (`campo="cantidad_fisica"`) | Cantidad negativa, con más de 2 decimales, no numérica (también `float` y `bool`) o mayor que 99999999.99 | "La cantidad debe ser 0 o mayor." (y uno por cada otra causa) |
+   | `DatoInvalido` | `VALIDACION` (con `campo`) | Fechas que no son de calendario, fin anterior al inicio, o un medicamento nuevo en el conteo, sin existencia y dado de baja | "La fecha de fin no puede ser anterior a la de inicio." |
+
+2. **Servicio** (`apps/conteos/services.py`), el único que escribe en `conteo_fisico` y `detalle_conteo` (ADR-0011). Cada función recibe argumentos solo por nombre, corre en `transaction.atomic` y valida con el estado actual de la base:
+   - `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota="")`: valida el período y que no haya otro conteo `EN_PROCESO` de la Entidad. Un residente egresado se puede contar. No crea renglones. Si 2 usuarios lo inician a la vez, `uq_conteo_en_proceso` rechaza al segundo y el servicio traduce su `IntegrityError` a `ConteoEnProceso`.
+   - `capturar_renglon(*, conteo, medicamento, cantidad_fisica)`: bloquea la fila del conteo, valida que siga `EN_PROCESO`, toma la **foto** de `existencia.saldo` (0 si la Entidad no tiene fila de ese medicamento) y crea o sobrescribe el renglón. La base calcula la `diferencia`. Recapturar vuelve a tomar la foto.
+   - `cerrar_conteo(*, conteo)`: bloquea la fila del conteo, valida que siga `EN_PROCESO` y que tenga al menos un renglón, y lo deja `CERRADO` con `cerrado_en = now()`. No exige que las diferencias estén resueltas.
+   - **Un solo bloqueo, siempre el mismo:** `select_for_update(no_key=True)` sobre la fila del conteo, antes de leer su estado. Choca con el `FOR SHARE` de `tg_detalle_conteo_cerrado` (una captura en curso) y con otra captura o cierre, así que el segundo espera, vuelve a leer y recibe la excepción, en vez del error del *trigger*. Como es el único bloqueo, no hay orden que cuidar ni *deadlocks* posibles. `existencia` no se bloquea: el conteo solo la lee.
+   - **No ajusta Existencias** (ADR-0015): no escribe en `existencia` ni en `movimiento`, ni llama a `inventario.services`. TK-07 resuelve cada diferencia con un formulario de TK-04, una transacción por movimiento.
+   - Registra `conteo_iniciado`, `renglon_capturado` y `conteo_cerrado` con `transaction.on_commit`, solo con identificadores (LFPDPPP).
+
+3. **Selectores** (`apps/conteos/selectors.py`, punto de integración 12), las lecturas que usará la pantalla de TK-07:
+   - `renglones_del_conteo(*, conteo)`: los renglones capturados y, si el conteo sigue `EN_PROCESO`, los pendientes: los medicamentos con fila de saldo de la Entidad (incluidos los agotados) que aún no tienen renglón. Un pendiente no lleva lo registrado, ni siquiera se lee (**conteo a ciegas** desde el backend). Ordenados por nombre sin acentos. 2 consultas, sin N+1.
+   - `listar_conteos(*, entidad=None, estado=None)`: del período más reciente al más antiguo (`ix_conteo_entidad_periodo`), con la Entidad y el usuario cargados y las anotaciones `renglones` y `con_diferencia`.
+
+4. **Migraciones:**
+   - `conteos/migrations/0006_permisos_grupos.py` (`RunPython` reversible, el patrón de `inventario/0003`): `view_conteofisico` y `view_detalleconteo` para los 2 grupos, y `add_` y `change_` de los 2 modelos para *Lectura y escritura* (punto de integración 18). Ningún `delete_`. Los conjuntos exactos de `apps/accounts/tests/test_grupos.py`, `test_admin_usuarios.py` y la spec de `accounts` pasan a 10 y 25 permisos.
+   - `conteos/migrations/0007_conteo_en_proceso.py` (generada): `uq_conteo_en_proceso`, `UniqueConstraint(fields=["entidad"], condition=Q(estado="EN_PROCESO"))`, que Django crea como el índice único parcial de la sección 3.3. La lista exacta de índices sobre `conteo_fisico.entidad_id` de `test_esquema.py` y de la spec de `conteos` lo suma.
+
+5. **Pendientes que atiende** (`docs/tickets/pendientes.md`, sección TK-06): los 6, detallados en la sección 0.4 de la guía. Entre ellos, el `EXPLAIN` de la consulta 2b (`ix_detalle_con_diferencia` sirve para `NOT (diferencia = 0)`, como lo escribe Django, y para `diferencia <> 0`, como la sección 3.3) y los 2 riesgos de bloqueo entre la captura y el cierre, que el diseño de un solo bloqueo elimina.
+
+**Fuera de alcance:**
+- Las pantallas del conteo, el resaltado de las diferencias, los movimientos del período de un renglón y "Registrar baja/entrada" (TK-07).
+- El conteo impreso (TK-11).
+- La API de conteos (`/conteos`, V2) y los textos de sus `detail` de ejemplo en `openapi.yaml`, que no coinciden con los mensajes del servicio (pendiente de TK-05).
+- Quitar un renglón capturado por error (`DELETE /conteos/{id}/detalles/{medicamento_id}`, V2): en el MVP se recaptura.
+- Un selector para la consulta 2b (historial de diferencias de un medicamento): ninguna pantalla del MVP lo usa. El test de su plan escribe la consulta tal como la escribirá la V2.
+
+**Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-03 que no dependen de la pantalla)
+- [ ] Como `operador.demo`, un conteo de Carmen del 1 al 31 de octubre de 2026 queda `EN_PROCESO`, y sus renglones son Eutirox, Exelon y Paracetamol, pendientes y sin lo registrado.
+- [ ] Iniciar otro conteo del Hogar con el conteo 2 en proceso lanza `ConteoEnProceso` con "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro." y `conteo_id = 2`, y no crea nada. Con 2 inicios simultáneos de la misma Entidad, uno se crea y el otro recibe `ConteoEnProceso`, y en la base `uq_conteo_en_proceso` rechaza un segundo conteo en proceso.
+- [ ] Un período del 31 al 1 de octubre lanza `DatoInvalido` en `periodo_fin` con "La fecha de fin no puede ser anterior a la de inicio." y no crea el conteo; un período de un solo día sí vale.
+- [ ] Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
+- [ ] Los renglones del conteo 2 son Aspirina Protect y Paracetamol con diferencia 0, Omeprazol con 58 contadas, 59 registradas y −1, y Losartán y Tempra pendientes.
+- [ ] Capturar 20 Losartán en el conteo 2 da 20 registradas y diferencia 0, y 18 da −2 (sección 2.6).
+- [ ] Recapturar Omeprazol con 59 da 59 registradas y diferencia 0, en el mismo renglón; si entre las 2 capturas se registró una baja, la foto nueva es la del momento de la recaptura.
+- [ ] Ventolin, sin existencia de Carmen, se agrega con 2 contadas: 0 registradas y diferencia +2, sin crear su fila de saldo.
+- [ ] −1 lanza `CantidadInvalida` en `cantidad_fisica` con "La cantidad debe ser 0 o mayor." y no guarda el renglón; 0.5 y 0 se aceptan; un `float` se rechaza.
+- [ ] Cerrar el conteo 2 lo deja `CERRADO` con la fecha y hora de cierre, y las Existencias del Hogar no cambian. Después, capturar o volver a cerrar lanza `ConteoCerrado`, también con una instancia leída antes del cierre.
+- [ ] Cerrar un conteo sin renglones lanza `ConteoSinRenglones` con "Captura al menos un medicamento antes de cerrar el conteo." y el conteo sigue `EN_PROCESO`.
+- [ ] El conteo 1 de María muestra Metformina con diferencia 0 y Atorvastatina con 0 contadas contra 1 registrada (−1), sin pendientes; capturar en él lanza `ConteoCerrado`, no el error del *trigger*.
+- [ ] La lista de conteos trae primero el conteo 2 del Hogar y después el conteo 1 de María, y se filtra por Entidad y por estado.
+- [ ] Una baja de 1 Omeprazol del Hogar con motivo `MERMA` deja el saldo en 58, y el renglón del conteo 2 conserva 59 registradas y diferencia −1.
+- [ ] *Solo lectura* tiene `view_conteofisico` y `view_detalleconteo` (10 permisos en total), y *Lectura y escritura*, además `add_` y `change_` de los 2 modelos (25), sin ningún `delete_`.
+- [ ] 2 cierres simultáneos del mismo conteo dan uno bien y un `ConteoCerrado`; una captura que llega durante un cierre espera y recibe `ConteoCerrado`; un cierre que llega durante la captura del primer renglón espera y cierra con ese renglón.
+- [ ] Ninguna operación del conteo escribe en `existencia` ni en `movimiento`, y `v_conciliacion_existencia` queda vacía después de cada test.
+- [ ] `migrate conteos 0005` y `migrate` revierten y vuelven a aplicar las 2 migraciones, y `makemigrations --check` no detecta cambios.
+
+**Pruebas**
+- `apps/conteos/tests/test_services.py`: cada criterio de arriba que no es de concurrencia ni de permisos, como `app_user`, comparando el mensaje completo. También la nota recortada, las fechas que no son de calendario, el `IntegrityError` de `uq_conteo_en_proceso` traducido (determinista, con `monkeypatch`) y los eventos solo con identificadores.
+- `apps/conteos/tests/test_selectors.py`: los renglones del conteo 1, del 2 y de uno nuevo (a ciegas), los pendientes del egresado, la lista con sus filtros y anotaciones, sin N+1, y un `EXPLAIN` `lento` con `ix_conteo_entidad_periodo`.
+- `apps/conteos/tests/test_concurrencia.py` (`transaction=True` y hilos como `app_user`): 2 inicios y 2 cierres simultáneos, y 2 pruebas deterministas de espera (otra conexión tiene el bloqueo y `pg_stat_activity` confirma que el servicio espera en el `FOR NO KEY UPDATE`), que fallan si se quita el bloqueo.
+- `apps/conteos/tests/test_esquema.py` (se agregan): el rechazo de `uq_conteo_en_proceso` y su control, su definición, 2 inserciones en paralelo y el `EXPLAIN` `lento` de la consulta 2b.
+- `apps/accounts/tests/test_grupos.py` y `test_admin_usuarios.py`: los conjuntos de 10 y 25 permisos.
+- `apps/inventario/tests/test_integracion.py`: el escenario 8, del conteo a la baja que resuelve su diferencia.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Cobertura ≥ 90 % en `services.py` y `selectors.py` de `conteos`, y 100 % de ramas en `exceptions.py`.
+- [ ] Los tests de concurrencia pasan 20 veces seguidas, y las 2 pruebas de espera fallan sin el bloqueo (comprobado y anotado en el PR).
+- [ ] `sqlmigrate conteos 0007` coincide con el DDL de la sección 3.3, y las 2 migraciones se revierten.
+- [ ] La prueba de integración (8 escenarios) y los tests de TK-01 a TK-04 siguen en verde.
+- [ ] Las specs de `conteos` y `accounts` actualizadas en el cambio de OpenSpec (los requisitos MODIFIED de la lista de índices y de los permisos).
+- [ ] Los pendientes de TK-06 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
+- [ ] El PR avisa a TK-07 de los puntos de integración 12 y 18.
+
+**Riesgos**
+- **Que un cierre y una captura simultáneos acaben en un `500`** (el *trigger* rechaza la captura) o en un conteo cerrado sin el renglón que se estaba guardando. Se cubre con el bloqueo de la fila del conteo antes de leer su estado, y con las 2 pruebas deterministas de espera.
+- **Que la pantalla muestre lo registrado de un pendiente** y el conteo deje de ser a ciegas. Se cubre desde el backend: el selector no lo lee, y un test exige `None`.
+- **Que alguien "ajuste" el saldo desde el conteo** para ahorrar un paso. Se cubre con ADR-0015, con el `git grep` de la verificación y con `test_el_conteo_no_escribe_en_el_inventario`.
+- **Que los permisos nuevos rompan tests de `accounts`** que fijan conjuntos exactos. Se cubre actualizándolos en el mismo cambio (lección de TK-01).
 
 ---
 
