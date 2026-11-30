@@ -3238,7 +3238,7 @@ No agrega dependencias nuevas.
 |---|---|---|
 | Django | 5.2 LTS | `FormView`, `ListView`, `LoginRequiredMixin`, `PermissionRequiredMixin`, formularios con validación de formato, `messages` y `get_object_or_404` |
 | Bootstrap | 5.3.9 (de `base.html`, HB-08) | Formularios (`form-control`, `form-select`, `is-invalid`), tabla en escritorio y `list-group` en el celular |
-| HTMX | 2.0.11, servido desde `static/` (TK-03) | `hx-post`, `hx-target="this"`, `hx-swap="outerHTML"`, `hx-sync="this:drop"` y `hx-disabled-elt` contra el doble envío |
+| HTMX | 2.0.11, servido desde `static/` (TK-03) | `hx-post`, `hx-target="this"` (en la corrección, `hx-target="#correccion"`), `hx-swap="outerHTML"`, `hx-sync="this:drop"` y `hx-disabled-elt` contra el doble envío |
 | django-htmx | 1.29.0 (TK-03) | `request.htmx` y `HttpResponseClientRedirect` (`HX-Redirect`, el *Post/Redirect/Get* con HTMX) |
 | pytest-django y pytest-playwright | Los del proyecto | Tests de formulario, de vista (`client`, `django_assert_num_queries`) y e2e con doble clic real |
 
@@ -3263,9 +3263,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    - `cantidad` es un `CantidadField`: solo dígitos ASCII y un punto con hasta 2 decimales, mayor que 0. Rechaza `1_0` y los dígitos de otros alfabetos, que `Decimal` aceptaría (pendiente de TK-02).
    - `nota` es opcional y de hasta 1000 caracteres en los 4 formularios, el `maxLength` del esquema `Nota` de `docs/api/openapi.yaml` (un par de párrafos de una nota operativa). La columna `movimiento.nota` sigue siendo `text`.
    - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`. Las listas sí se filtran (el destino solo ofrece entidades activas, la baja no ofrece `CORRECCION`) como ayuda de interfaz, y el servicio lo vuelve a validar.
-   - La nota cuenta cada salto de línea como 1 carácter, igual que el navegador (`
-` se guarda como `
-`).
+   - La nota cuenta cada salto de línea como 1 carácter, igual que el navegador (`\r\n` se guarda como `\n`).
 
 3. **Vistas** (`apps/inventario/views.py`), sin reglas de negocio:
    - `EntradaView`, `TransferenciaView` y `BajaView` heredan de `RegistrarMovimientoView`, con `PermissionRequiredMixin("inventario.add_movimiento")`.

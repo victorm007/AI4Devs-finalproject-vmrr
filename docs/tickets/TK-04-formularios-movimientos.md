@@ -906,9 +906,7 @@ Ejecuta la sección 5 completa, revisa la lista de la sección 6, actualiza el r
 >   - **"Cancelar" vuelve a la pantalla de origen** con el parámetro `volver`: las acciones de cada renglón de Existencias (paso 7) y "Corregir" del historial (paso 6) lo agregan con `{{ request.get_full_path|urlencode }}`. `url_segura()` de `views.py` solo lo acepta si es una ruta del mismo sitio (empieza con `/`, no con `//` ni `/\`, y pasa `url_has_allowed_host_and_scheme`), y las vistas lo dan como `url_cancelar`: si no vale, los formularios llevan a Existencias y la corrección al historial de la Entidad. Guardar sigue yendo al historial (punto de integración 15).
 > - **Ajustes de la revisión adversarial de `73e8b1d`** (cambio de OpenSpec `tk-04-ajustes-revision`; los *nits* 2 y 6 pasaron a `pendientes.md`):
 >   - **"Quién lo entregó"** empieza con la opción vacía ("---------") y es obligatorio: ya no llega "Familiar" elegido de antemano.
->   - **`NotaField`** cambia `
-` y `` por `
-` antes de validar los 1000 caracteres, como cuenta el `maxlength` del navegador.
+>   - **`NotaField`** cambia `\r\n` y `\r` por `\n` antes de validar los 1000 caracteres, como cuenta el `maxlength` del navegador.
 >   - **Errores accesibles:** el texto de los errores de cada campo va en `<div id="error-<campo>" role="alert">` (solo si hay errores, con `data-test="error-<campo>"` en cada uno), y `FormularioBootstrap.add_error` pone `aria-describedby="error-<campo>"` en el control y `autofocus` solo en el primero con error, que HTMX enfoca tras el intercambio (sin JavaScript propio).
 >   - **Corrección:** el aviso, el efecto y el formulario van en `_correccion.html`, dentro de `<div id="correccion">`; el `<form>` apunta `hx-target="#correccion"` y, ante un error del servicio, la vista relee el Movimiento (borra la `cached_property`) para mostrar su estado actual.
 >   - **Historial:** toma la Entidad y el Medicamento de `form.cleaned_data.get(...)`, así un Medicamento inválido se ignora.
