@@ -2,7 +2,8 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-30
-- **Supersede a:** en parte [ADR-0002](0002-renderizado-en-servidor-con-htmx.md), solo en las pantallas de captura del conteo, en 2 puntos: "*Responsive*: tarjetas `list-group` en el celular y tabla en el escritorio" y "Doble envío en el MVP: después de guardar se redirige (PRG) y el botón de enviar se desactiva".
+- **Actualización:** 2026-11-30, revisión acotada de `5e7d800`: las citas de ADR-0002 quedan literales; se reconoce el límite de la cola en las 2 respuestas que sí reemplazan el `<form>` (un error, y la primera captura correcta después de un error), y el aviso de conexión se limita a la captura y nombra los renglones que no se guardaron. No cambia la decisión
+- **Supersede a:** en parte [ADR-0002](0002-renderizado-en-servidor-con-htmx.md), solo en las pantallas de captura del conteo, en 2 puntos de su **Decisión**: "*Responsive*: tarjetas `list-group` en el celular y tabla en el escritorio" y "Doble envío en el MVP: después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo". Además, deja sin efecto para esas pantallas una de sus **Consecuencias negativas**, "Toda interactividad nueva tiene que resolverse con HTMX y sin JavaScript en línea": el aviso de conexión es JavaScript propio, servido desde `static/` (sin JavaScript en línea).
 - **Capabilities afectadas:** `conteos`
 - **Fuentes:** `readme.md` §5 (HU-03, requisito no funcional: "un campo numérico por renglón que se guarda al salir del campo") y §6 (TK-07 y criterios de revisión); guía de TK-07 (`docs/tickets/TK-07-pantallas-conteo.md`, secciones 0.3 y 0.4, decisiones 3 y 5); revisión adversarial de `f064942` (PR #3), bloqueante 1 y mayores 1 y 2
 
@@ -18,9 +19,9 @@ Además, HTMX 2 solo devuelve el foco a un elemento reemplazado si tiene `id`, y
 
 En las pantallas de captura del conteo (TK-07):
 - **Una cuadrícula por renglón.** Cada renglón es un `list-group-item` con columnas de Bootstrap (`row`, `col-md-*`). En el celular se lee como tarjeta; desde 768 px, las columnas se alinean como una tabla, con una fila de encabezados oculta al lector de pantalla y una etiqueta por celda que en escritorio queda solo para el lector de pantalla. Cada campo existe una sola vez.
-- **Guardar sin PRG.** Con HTMX, la captura responde solo el resultado del renglón (registradas, diferencia y acciones) y no reemplaza el `<form>`: el foco, lo escrito y la petición en cola (`hx-sync="this:queue last"`) se conservan. Un error responde el `<form>` con el error en su lugar (`HX-Retarget`), y el foco vuelve al campo. Sin HTMX, la captura sí sigue PRG (`302` al renglón).
+- **Guardar sin PRG.** Con HTMX, la captura responde solo el resultado del renglón (registradas, diferencia y acciones) y no reemplaza el `<form>`: el foco, lo escrito y la petición en cola (`hx-sync="this:queue last"`) se conservan. Un error responde el `<form>` con el error en su lugar (`HX-Retarget`), y el foco vuelve al campo; la primera captura correcta después de un error también responde el `<form>`, limpio, con el resultado fuera de banda. Sin HTMX, la captura sí sigue PRG (`302` al renglón).
 - **Sin bloqueo del doble envío en la captura**, porque es idempotente. Iniciar un conteo, agregar un Medicamento y cerrar el conteo siguen las reglas de ADR-0002 (PRG y doble envío bloqueado).
-- **Un aviso cuando una petición de HTMX falla** (red, `4xx` o `5xx`), desde un archivo propio en `static/js/`, sin JavaScript en línea: si no, una captura que no se guardó se vería igual que una que sí.
+- **Un aviso cuando una captura no se guarda** (red, `4xx` o `5xx`), desde un archivo propio en `static/js/`, sin JavaScript en línea: si no, una captura que no se guardó se vería igual que una que sí. Solo escucha la captura, nombra los renglones que fallaron y se queda hasta que cada uno se guarda; no mueve el foco.
 
 El resto de ADR-0002 sigue vigente: renderizado en el servidor, cero SPA, sin JavaScript en línea, Bootstrap y HTMX desde `static/`, sin desplazamiento horizontal a 390 px y un `<label>` por campo. Los listados de solo lectura del conteo (la lista de conteos y los movimientos del período) siguen con tabla en el escritorio y tarjetas en el celular.
 
@@ -35,10 +36,11 @@ El resto de ADR-0002 sigue vigente: renderizado en el servidor, cero SPA, sin Ja
 
 **Positivas:**
 - Cada campo existe una vez: `id` únicos, un `<label>` por campo y una sola fuente de lo capturado.
-- La captura no pierde ni el foco ni la última cifra, y lo capturado queda en la base en cuanto se sale del campo.
+- Al guardar, la captura no pierde ni el foco ni la última cifra, y lo capturado queda en la base en cuanto se sale del campo.
 - Un fallo de la red o del servidor no pasa inadvertido.
 
 **Negativas:**
 - La captura tiene 3 respuestas distintas: el resultado, el `<form>` con error, y el `<form>` limpio con el resultado fuera de banda tras un error. Cada una necesita su test de vista y su e2e.
 - La regla de *responsive* del proyecto tiene una excepción, que el criterio de revisión **Frontend** del readme nombra.
+- En las 2 respuestas que sí reemplazan el `<form>` (un error, y la primera captura correcta después de un error), una cifra escrita mientras viaja la respuesta se descarta con la cola. La pantalla no contradice a la base, porque el `<form>` nuevo trae la cifra de la respuesta, y el operador la recaptura. Se acepta porque hacen falta un error y 2 cambios en lo que tarda una respuesta; lo fija un e2e (guía de TK-07, sección 0.3).
 - Aparece el primer JavaScript propio del proyecto (`static/js/avisos.js`), sin cambiar la regla de no tener JavaScript en línea.
