@@ -83,7 +83,7 @@ Cuatro ideas que debes tener claras:
    - como cada transacción toma un solo bloqueo, no puede haber *deadlock*, ni siquiera si alguien captura y cierra en la misma transacción (pendiente de TK-01, riesgo a).
 4. **`FOR NO KEY UPDATE`, no `FOR UPDATE`.** Es `select_for_update(no_key=True)` en Django. Choca con el `FOR SHARE` de `tg_detalle_conteo_cerrado` (una captura en curso) y con otro `FOR NO KEY UPDATE` (otro cierre o captura), pero no con el `FOR KEY SHARE` que toma la FK diferida de un renglón al confirmarse. Lo exige `app_user` con su permiso de `UPDATE` sobre `conteo_fisico`, que sí tiene (HB-03). Nunca se bloquea `movimiento` (ADR-0006).
 
-> **Conteo a ciegas, desde el backend.** Un renglón pendiente no lleva lo registrado: `renglones_del_conteo` ni siquiera lo lee. Así la pantalla de TK-07 no puede mostrarlo por error, aunque una plantilla se equivoque.
+> **Conteo a ciegas, desde el backend.** Un renglón pendiente no lleva lo registrado: `renglones_del_conteo` ni siquiera lo lee. Así la pantalla de TK-07 no puede mostrarlo por error, aunque una plantilla se equivoque. Y los pendientes solo salen si el conteo sigue `EN_PROCESO` **según la base**, no según la instancia que recibe el selector: una pantalla abierta antes de un cierre ya no los muestra.
 
 ### 0.4 Pendientes que retoma este ticket
 
@@ -722,8 +722,9 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
 
     El estado lo decide la base, no la instancia que recibe (revisión de TK-06, menor 3): la
     consulta de los pendientes lleva un Exists del conteo EN_PROCESO, así que una instancia leída
-    antes de un cierre (el de otro usuario, por ejemplo) tampoco muestra pendientes. Un conteo
-    cerrado también hace 2 consultas: la de los pendientes devuelve vacío.
+    antes de un cierre (el de otro usuario, por ejemplo) tampoco muestra pendientes. Usa solo
+    conteo.pk y conteo.entidad_id, sin releer el conteo. Un conteo cerrado también hace 2
+    consultas: la de los pendientes devuelve vacío.
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
@@ -824,7 +825,7 @@ Todos corren contra PostgreSQL real y **como `app_user`** (`como_app_user`, o `S
 | Cantidad contada inválida | `test_cantidades_invalidas` y `test_cantidades_validas` | `test_services.py` |
 | Cerrar el conteo (y las Existencias no cambian) | `test_cerrar_el_conteo` | `test_services.py` |
 | Cerrar sin renglones | `test_cerrar_sin_renglones` | `test_services.py` |
-| Consultar un conteo cerrado | `test_los_renglones_de_un_conteo_cerrado`, `test_un_conteo_cerrado_no_muestra_pendientes` y `test_un_conteo_cerrado_no_se_captura` | `test_selectors.py`, `test_services.py` |
+| Consultar un conteo cerrado | `test_los_renglones_de_un_conteo_cerrado`, `test_un_conteo_cerrado_no_muestra_pendientes`, `test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes` y `test_un_conteo_cerrado_no_se_captura` | `test_selectors.py`, `test_services.py` |
 | Lista de conteos | `test_la_lista_de_conteos` | `test_selectors.py` |
 | Resolver una diferencia (el renglón conserva su foto) | `test_resolver_una_diferencia_no_cambia_el_renglon` y el escenario 8 de integración | `test_services.py`, `test_integracion.py` |
 | Usuario de solo lectura (sus permisos) | `test_solo_lectura_solo_puede_ver` y `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra` | `accounts/tests/test_grupos.py` |
@@ -1209,7 +1210,8 @@ Completa con:
 - **`test_la_lista_sin_n_mas_1`:** `django_assert_num_queries(1)` al recorrer la lista y leer `str(c.entidad)` y `c.usuario.username` de cada conteo.
 - **`test_la_lista_desempata_por_id`:** 2 conteos con el mismo `periodo_fin` (uno de Carmen y uno de José Luis) salen del más nuevo al más viejo.
 - **`test_listar_por_entidad_usa_su_indice`** (`@pytest.mark.lento`): con `SET LOCAL enable_seqscan = off`, `selectors.listar_conteos(entidad=demo.maria).explain()` contiene `ix_conteo_entidad_periodo`.
-- **`test_los_renglones_usan_uq_detalle_conteo`** (`@pytest.mark.lento`, consulta 2a): con `SET LOCAL enable_seqscan = off`, `DetalleConteo.objects.filter(conteo_id=2).select_related("medicamento__presentacion").explain()` (la consulta de los capturados de `renglones_del_conteo`) contiene `uq_detalle_conteo`.
+- **`test_los_renglones_usan_uq_detalle_conteo`** (`@pytest.mark.lento`, consulta 2a): captura con `CaptureQueriesContext` las consultas de `renglones_del_conteo` sobre el conteo 2, toma la de los capturados (la única cuyo primer `FROM` es `"detalle_conteo"`) y, con `SET LOCAL enable_seqscan = off`, su `EXPLAIN` contiene `uq_detalle_conteo`. Explica la consulta real del selector, no una copia (revisión de `410c1cb`, menor 2).
+- **`test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes`:** una instancia del conteo 2 leída antes de que otro usuario lo cierre (con Losartán y Tempra sin capturar) da solo los 3 capturados: el estado lo decide la base (revisión de `410c1cb`, menor 3).
 
 Los 2 usan la técnica de `inventario/tests/test_selectors.py` (TK-03), con su misma limitación: prueban que el índice sirve, no que el planificador lo elija con estas pocas filas.
 

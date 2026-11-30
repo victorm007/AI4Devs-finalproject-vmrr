@@ -2256,6 +2256,27 @@ Agregué la regla de no implementar un ticket hasta que el anterior cierre sus r
 
 ---
 
+## Prompt 78 — Usuario
+
+(Tras el commit `24c6695`:) Haz el push y corre una revisión adversarial acotada. (Tras la revisión: aprobable, 0 bloqueantes y 0 mayores, 2 menores y 4 *nits*, con la propuesta de corregir los 2 menores y el *nit* del orden de ejecución, y pasar a TK-07 el de las 2 consultas del selector:) Hazlo así.
+
+---
+
+## Respuesta 78 — Claude
+
+**La revisión acotada de `24c6695`** encontró resueltos los 6 hallazgos atendidos (M1, m1, m2, m3, m5 y n5), sin regresiones y sin contradicciones con los ADR. Quedó registrada en el PR #3.
+
+**Lo que se corrigió, solo en la documentación:**
+- **Menor 1:** la guía de TK-06 refleja m2 y m3. El `EXPLAIN` de la consulta 2a usa la consulta capturada del selector, el test de la instancia leída antes del cierre está en la lista y en la tabla, y el *docstring* del selector es el del código.
+- **Menor 2:** la ficha y la guía (sección 0.3) dicen que los pendientes dependen del estado del conteo según la base, no según la instancia.
+- **El *nit* del orden de ejecución:** el paso 4 del readme dice que la parte A de HB-10 "estaba prevista primero", y `CLAUDE.md` pone HB-10 intercalado en el backlog, como el paso 5.
+
+**Pasa a `pendientes.md`, sección TK-07:** las 2 consultas de `renglones_del_conteo` no van en una lectura consistente. La vista del detalle decide si lo acepta o si las lee en `REPEATABLE READ`.
+
+**Se quedan como están 2 *nits*:** el test de la hora de cierre depende de cómo Django 5.2 escribe `Now()`, riesgo ya anotado en el design; y la casilla del aviso a TK-07 se comprueba en el comentario del PR #3.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2352,7 +2373,7 @@ flowchart LR
 1. **TK-01 después de HB-07 y HB-08, y sin paralelo entre los TK.** Crea las tablas, los permisos de los grupos y los *fixtures* de prueba que usan los otros 2. Se integra a `main` antes de empezar TK-02 o TK-03.
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
-4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que van primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va después de TK-06 (paso 5).
+4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstas primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va después de TK-06 (paso 5).
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 está cerrado y TK-06 implementado, en revisión):
    1. **TK-06: cerrar su revisión adversarial.** Ya está implementado. Sigue en la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03), y TK-07 lo necesita cerrado.
    2. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Va ahora, antes de TK-07: si se queda para el final, la parte B no puede empezar.
@@ -3048,7 +3069,7 @@ No hay dependencias nuevas.
    - Registra `conteo_iniciado`, `renglon_capturado` y `conteo_cerrado` con `transaction.on_commit`, solo con identificadores (LFPDPPP).
 
 3. **Selectores** (`apps/conteos/selectors.py`, punto de integración 12), las lecturas que usará la pantalla de TK-07:
-   - `renglones_del_conteo(*, conteo)`: los renglones capturados y, si el conteo sigue `EN_PROCESO`, los pendientes: los medicamentos con fila de saldo de la Entidad (incluidos los agotados) que aún no tienen renglón. Un pendiente no lleva lo registrado, ni siquiera se lee (**conteo a ciegas** desde el backend). Ordenados por nombre sin acentos. 2 consultas, sin N+1.
+   - `renglones_del_conteo(*, conteo)`: los renglones capturados y, si el conteo sigue `EN_PROCESO` según la base (no según la instancia que recibe), los pendientes: los medicamentos con fila de saldo de la Entidad (incluidos los agotados) que aún no tienen renglón. Un pendiente no lleva lo registrado, ni siquiera se lee (**conteo a ciegas** desde el backend). Ordenados por nombre sin acentos. 2 consultas, sin N+1.
    - `listar_conteos(*, entidad=None, estado=None)`: del período más reciente al más antiguo (`ix_conteo_entidad_periodo`), con la Entidad y el usuario cargados y las anotaciones `renglones` y `con_diferencia`.
 
 4. **Migraciones:**

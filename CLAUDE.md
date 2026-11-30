@@ -110,7 +110,7 @@ El entregable del curso exige mostrar los prompts usados con IA, y por eso cada 
 
 ## Tickets y pruebas
 
-Orden de ejecución: tickets de habilitación HB-01 a HB-09 (semanas 1 y 2: contenedores, conexión con los 2 usuarios de BD, catálogo, residentes, pautas, login y `/admin/`) → TK-01 (BD) → TK-02 (backend) y TK-03 (frontend) → prueba de integración → backlog (TK-04 a TK-11; primero lo *Must*, después HU-04 y HU-05) → HB-10 (semana 6: despliegue en el servidor del hogar, respaldos y demo en una máquina local, sin VPS; ADR-0026). Las guías paso a paso están en `docs/tickets/` (`HB-*.md` y `TK-*.md`), y `integracion.md` tiene la prueba conjunta.
+Orden de ejecución: tickets de habilitación HB-01 a HB-09 (semanas 1 y 2: contenedores, conexión con los 2 usuarios de BD, catálogo, residentes, pautas, login y `/admin/`) → TK-01 (BD) → TK-02 (backend) y TK-03 (frontend) → prueba de integración → backlog (TK-04 a TK-11; primero lo *Must*, después HU-04 y HU-05), con HB-10 intercalado (ADR-0026: despliegue en el servidor del hogar, respaldos y demo en una máquina local, sin VPS): la parte A antes de TK-07, la B cuando lo *Must* está integrado y la C, la demo, al final (readme, sección 6, "Orden de ejecución", paso 5). Las guías paso a paso están en `docs/tickets/` (`HB-*.md` y `TK-*.md`), y `integracion.md` tiene la prueba conjunta.
 
 Los pendientes que un ticket deja para otro (hallazgos de revisión, comprobaciones) se siguen en `docs/tickets/pendientes.md`, por ticket destino: `implementar-ticket` los lee al explorar y los actualiza al cerrar.
 
