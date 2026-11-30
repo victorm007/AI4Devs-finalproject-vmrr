@@ -2136,6 +2136,33 @@ La documentación de TK-06 se subió al PR #3 en el mismo commit.
 
 ---
 
+## Prompt 73 — Usuario
+
+Implementar TK-06. (Durante la exploración:) Levanté Docker, confirma que lo ves arriba después de que plantees el plan. (Tras el plan:) Apruebo el plan. (Al cierre, cuando un `EXPLAIN` `lento` de TK-01 falló por el orden de los tests:) Arreglarlo aquí.
+
+---
+
+## Respuesta 73 — Claude
+
+**TK-06 quedó implementado con la skill `implementar-ticket`** (cambio de OpenSpec `tk-06-servicio-conteos`), sin pantallas: TK-07 solo tendrá que dibujarlas.
+
+**Lo que se construyó:**
+- `apps/conteos/exceptions.py`: `ErrorConteo` y sus subclases, cada una con su `code` de la sección 4.4 y el mensaje de HU-03.
+- `apps/conteos/services.py`: `iniciar_conteo`, `capturar_renglon` (con la foto de `existencia.saldo`) y `cerrar_conteo` (con la hora de la base). Un solo bloqueo, la fila del conteo con `FOR NO KEY UPDATE`, así que no hay *deadlocks* posibles; el conteo nunca escribe en `existencia` ni en `movimiento` (ADR-0015).
+- `apps/conteos/selectors.py`: los renglones del conteo, con los pendientes sin lo registrado (conteo a ciegas), y la lista de conteos.
+- Migraciones `conteos/0006_permisos_grupos` (10 y 25 permisos) y `0007_conteo_en_proceso` (`uq_conteo_en_proceso`, traducido a `ConteoEnProceso`).
+- El escenario 8 de la prueba de integración: del conteo a la baja que resuelve su diferencia.
+
+**Cómo se hizo:** `test-writer` escribió los tests (3 archivos nuevos y 4 ampliados); el rojo se comprobó archivo por archivo, los tests se congelaron por su huella, e `implementer` llegó al verde sin disputas. El código de la guía funcionó al ejecutarlo.
+
+**Los 6 ajustes que dejó la revisión de la guía se resolvieron en el plan:** la búsqueda del conteo abierto ya no usa `.first()` (que agregaba `ORDER BY id`) y tiene su `EXPLAIN`; el de la consulta 2b apaga también los *nested loops*; el test del cierre sustituye la hora de Python para comprobar que la pone la base; `services.py` se escribió de una vez, y `integracion.md` ya estaba al día.
+
+**Un ajuste fuera del plan, aprobado al cerrar:** `test_los_movimientos_de_un_periodo_usan_indice` (TK-01) solo pasaba si era el primero en cargar el mock. Con los `lento` de `conteos` delante, `dtest -m lento` fallaba siempre. Ahora quita en su transacción los 2 índices rivales.
+
+**Resultado:** 797 tests sin los `lento` (99.08 % de cobertura) y los 10 `lento` en verde; 100 % en `services.py`, `selectors.py` y `exceptions.py` de `conteos`; las 20 corridas seguidas de concurrencia pasan, y las 2 pruebas de espera fallan si se quita el bloqueo. Los pendientes de TK-06 se cerraron; la limitación de los `EXPLAIN` pasó a TK-08.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2455,7 +2482,7 @@ No agrega dependencias nuevas.
 - [ ] El dueño de todas las tablas es `app_owner`, y `app_user` conserva `SELECT` e `INSERT` sobre `movimiento` y los 4 permisos sobre las demás tablas.
 - [ ] En una instalación nueva (`docker compose down -v` y `up`), los 2 usuarios se crean solos, y `scripts/migrate.sh` deja la base lista para que `web` arranque como `app_user`.
 
-- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); la 2b queda para TK-06 (`docs/tickets/pendientes.md`).
+- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); TK-06 prueba la 2b con el mock (`test_la_consulta_2b_usa_ix_detalle_con_diferencia`, `lento`), y el año de datos sintéticos queda para TK-08 (`docs/tickets/pendientes.md`).
 
 **Pruebas**
 - `apps/inventario/tests/test_esquema.py` y `apps/conteos/tests/test_esquema.py`: un test por fila de la tabla anterior, con `pytest.raises(IntegrityError)` o `InternalError` y verificación del nombre de la restricción en el mensaje.
@@ -2945,25 +2972,25 @@ No hay dependencias nuevas.
 - El formato estricto de la cantidad contada (solo dígitos ASCII y un punto): lo pone el campo de la captura de TK-07, como `CantidadField` en TK-04.
 
 **Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-03 que no dependen de la pantalla)
-- [ ] Como `operador.demo`, un conteo de Carmen del 1 al 31 de octubre de 2026 queda `EN_PROCESO`, y sus renglones son Eutirox, Exelon y Paracetamol, pendientes y sin lo registrado.
-- [ ] Iniciar otro conteo del Hogar con el conteo 2 en proceso lanza `ConteoEnProceso` con "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro." y `conteo_id = 2`, y no crea nada; para un Residente, el mensaje lleva su nombre ("de Carmen Torres Vega"). Con 2 inicios simultáneos de la misma Entidad, uno se crea y el otro recibe `ConteoEnProceso`, y en la base `uq_conteo_en_proceso` rechaza un segundo conteo en proceso.
-- [ ] Un conteo cerrado no impide iniciar otro: María, con el conteo 1 cerrado, empieza uno nuevo, y el Hogar también después de cerrar el conteo 2.
-- [ ] Un período del 31 al 1 de octubre lanza `DatoInvalido` en `periodo_fin` con "La fecha de fin no puede ser anterior a la de inicio." y no crea el conteo; un período de un solo día sí vale.
-- [ ] Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
-- [ ] Los renglones del conteo 2 son Aspirina Protect y Paracetamol con diferencia 0, Omeprazol con 58 contadas, 59 registradas y −1, y Losartán y Tempra pendientes.
-- [ ] Capturar 20 Losartán en el conteo 2 da 20 registradas y diferencia 0, y 18 da −2 (sección 2.6).
-- [ ] Recapturar Omeprazol con 59 da 59 registradas y diferencia 0, en el mismo renglón; si entre las 2 capturas se registró una baja, la foto nueva es la del momento de la recaptura.
-- [ ] Ventolin, sin existencia de Carmen, se agrega con 2 contadas: 0 registradas y diferencia +2, sin crear su fila de saldo.
-- [ ] −1 lanza `CantidadInvalida` en `cantidad_fisica` con "La cantidad debe ser 0 o mayor." y no guarda el renglón; 0.5 y 0 se aceptan; un `float` se rechaza.
-- [ ] Cerrar el conteo 2 lo deja `CERRADO` con la fecha y hora de cierre, y las Existencias del Hogar no cambian. Después, capturar o volver a cerrar lanza `ConteoCerrado`, también con una instancia leída antes del cierre.
-- [ ] Cerrar un conteo sin renglones lanza `ConteoSinRenglones` con "Captura al menos un medicamento antes de cerrar el conteo." y el conteo sigue `EN_PROCESO`.
-- [ ] El conteo 1 de María muestra Metformina con diferencia 0 y Atorvastatina con 0 contadas contra 1 registrada (−1); capturar en él lanza `ConteoCerrado`, no el error del *trigger*. Un conteo cerrado no muestra pendientes: el conteo 2 cerrado con Losartán y Tempra sin capturar muestra solo sus 3 renglones.
-- [ ] La lista de conteos trae primero el conteo 2 del Hogar y después el conteo 1 de María, y se filtra por Entidad y por estado.
-- [ ] Una baja de 1 Omeprazol del Hogar con motivo `MERMA` deja el saldo en 58, y el renglón del conteo 2 conserva 59 registradas y diferencia −1.
-- [ ] *Solo lectura* tiene `view_conteofisico` y `view_detalleconteo` (10 permisos en total), y *Lectura y escritura*, además `add_` y `change_` de los 2 modelos (25), sin ningún `delete_`; los permisos de los grupos son de las apps `catalogo`, `conteos`, `entidades` e `inventario`.
-- [ ] 2 cierres simultáneos del mismo conteo dan uno bien y un `ConteoCerrado`; una captura que llega durante un cierre espera y recibe `ConteoCerrado`; un cierre que llega durante la captura del primer renglón espera y cierra con ese renglón.
-- [ ] Ninguna operación del conteo escribe en `existencia` ni en `movimiento`, y `v_conciliacion_existencia` queda vacía después de cada test.
-- [ ] `migrate conteos 0005` y `migrate` revierten y vuelven a aplicar las 2 migraciones, y `makemigrations --check` no detecta cambios.
+- [x] Como `operador.demo`, un conteo de Carmen del 1 al 31 de octubre de 2026 queda `EN_PROCESO`, y sus renglones son Eutirox, Exelon y Paracetamol, pendientes y sin lo registrado.
+- [x] Iniciar otro conteo del Hogar con el conteo 2 en proceso lanza `ConteoEnProceso` con "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro." y `conteo_id = 2`, y no crea nada; para un Residente, el mensaje lleva su nombre ("de Carmen Torres Vega"). Con 2 inicios simultáneos de la misma Entidad, uno se crea y el otro recibe `ConteoEnProceso`, y en la base `uq_conteo_en_proceso` rechaza un segundo conteo en proceso.
+- [x] Un conteo cerrado no impide iniciar otro: María, con el conteo 1 cerrado, empieza uno nuevo, y el Hogar también después de cerrar el conteo 2.
+- [x] Un período del 31 al 1 de octubre lanza `DatoInvalido` en `periodo_fin` con "La fecha de fin no puede ser anterior a la de inicio." y no crea el conteo; un período de un solo día sí vale.
+- [x] Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
+- [x] Los renglones del conteo 2 son Aspirina Protect y Paracetamol con diferencia 0, Omeprazol con 58 contadas, 59 registradas y −1, y Losartán y Tempra pendientes.
+- [x] Capturar 20 Losartán en el conteo 2 da 20 registradas y diferencia 0, y 18 da −2 (sección 2.6).
+- [x] Recapturar Omeprazol con 59 da 59 registradas y diferencia 0, en el mismo renglón; si entre las 2 capturas se registró una baja, la foto nueva es la del momento de la recaptura.
+- [x] Ventolin, sin existencia de Carmen, se agrega con 2 contadas: 0 registradas y diferencia +2, sin crear su fila de saldo.
+- [x] −1 lanza `CantidadInvalida` en `cantidad_fisica` con "La cantidad debe ser 0 o mayor." y no guarda el renglón; 0.5 y 0 se aceptan; un `float` se rechaza.
+- [x] Cerrar el conteo 2 lo deja `CERRADO` con la fecha y hora de cierre, y las Existencias del Hogar no cambian. Después, capturar o volver a cerrar lanza `ConteoCerrado`, también con una instancia leída antes del cierre.
+- [x] Cerrar un conteo sin renglones lanza `ConteoSinRenglones` con "Captura al menos un medicamento antes de cerrar el conteo." y el conteo sigue `EN_PROCESO`.
+- [x] El conteo 1 de María muestra Metformina con diferencia 0 y Atorvastatina con 0 contadas contra 1 registrada (−1); capturar en él lanza `ConteoCerrado`, no el error del *trigger*. Un conteo cerrado no muestra pendientes: el conteo 2 cerrado con Losartán y Tempra sin capturar muestra solo sus 3 renglones.
+- [x] La lista de conteos trae primero el conteo 2 del Hogar y después el conteo 1 de María, y se filtra por Entidad y por estado.
+- [x] Una baja de 1 Omeprazol del Hogar con motivo `MERMA` deja el saldo en 58, y el renglón del conteo 2 conserva 59 registradas y diferencia −1.
+- [x] *Solo lectura* tiene `view_conteofisico` y `view_detalleconteo` (10 permisos en total), y *Lectura y escritura*, además `add_` y `change_` de los 2 modelos (25), sin ningún `delete_`; los permisos de los grupos son de las apps `catalogo`, `conteos`, `entidades` e `inventario`.
+- [x] 2 cierres simultáneos del mismo conteo dan uno bien y un `ConteoCerrado`; una captura que llega durante un cierre espera y recibe `ConteoCerrado`; un cierre que llega durante la captura del primer renglón espera y cierra con ese renglón.
+- [x] Ninguna operación del conteo escribe en `existencia` ni en `movimiento`, y `v_conciliacion_existencia` queda vacía después de cada test.
+- [x] `migrate conteos 0005` y `migrate` revierten y vuelven a aplicar las 2 migraciones, y `makemigrations --check` no detecta cambios.
 
 **Pruebas**
 - `apps/conteos/tests/test_services.py`: cada criterio de arriba que no es de concurrencia ni de permisos, como `app_user`, comparando el mensaje completo. También la nota recortada, las fechas que no son de calendario, el `IntegrityError` de `uq_conteo_en_proceso` traducido (determinista, con `monkeypatch`) y los eventos solo con identificadores.
@@ -2974,13 +3001,13 @@ No hay dependencias nuevas.
 - `apps/inventario/tests/test_integracion.py`: el escenario 8, del conteo a la baja que resuelve su diferencia.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Cobertura ≥ 90 % en `services.py` y en `selectors.py` de `conteos`, cada uno por separado, y 100 % de ramas en `exceptions.py` (un umbral por archivo, guía, sección 5).
-- [ ] Los tests de concurrencia pasan 20 veces seguidas, y las 2 pruebas de espera fallan sin el bloqueo (comprobado y anotado en el PR).
-- [ ] `sqlmigrate conteos 0007` coincide con el DDL de la sección 3.3, y las 2 migraciones se revierten.
-- [ ] La prueba de integración (8 escenarios) y los tests de TK-01 a TK-04 siguen en verde.
-- [ ] Las specs de `conteos` y `accounts` actualizadas en el cambio de OpenSpec (los requisitos MODIFIED de la lista de índices y de los permisos).
-- [ ] Los pendientes de TK-06 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Cobertura ≥ 90 % en `services.py` y en `selectors.py` de `conteos`, cada uno por separado, y 100 % de ramas en `exceptions.py` (un umbral por archivo, guía, sección 5).
+- [x] Los tests de concurrencia pasan 20 veces seguidas, y las 2 pruebas de espera fallan sin el bloqueo (comprobado y anotado en el PR).
+- [x] `sqlmigrate conteos 0007` coincide con el DDL de la sección 3.3, y las 2 migraciones se revierten.
+- [x] La prueba de integración (8 escenarios) y los tests de TK-01 a TK-04 siguen en verde.
+- [x] Las specs de `conteos` y `accounts` actualizadas en el cambio de OpenSpec (los requisitos MODIFIED de la lista de índices y de los permisos).
+- [x] Los pendientes de TK-06 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
 - [ ] El PR avisa a TK-07 de los puntos de integración 12 y 18.
 
 **Riesgos**

@@ -98,14 +98,16 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-06).
 | Un solo conteo `EN_PROCESO` por Entidad: `ConteoEnProceso` en el servicio y `uq_conteo_en_proceso` en la base; hoy la spec y `test_esquema.py` fijan la lista exacta de índices de `conteo_fisico` | Decisión del dueño del producto al completar HU-03 | `0007_conteo_en_proceso.py` (paso 4); se suma a la lista exacta del test y de la spec (requisito MODIFIED); se prueban los 2 lados: el mensaje del servicio y el rechazo de la base con 2 inserciones simultáneas |
 | El cierre ya espera a las capturas en curso (`FOR SHARE` de `0005`); quedan 2 riesgos de bloqueo: (a) capturar y cerrar en la misma transacción, y (b) un orden distinto entre el conteo y `existencia` | Segunda y tercera revisión de TK-01, menores 5 y 2 | Los 2 desaparecen por diseño (ideas 2 y 3 de la sección 0.3): un solo bloqueo, la fila del conteo, y `existencia` nunca se bloquea. Los fijan 2 tests deterministas de `test_concurrencia.py` |
 
-**Ajustes a esta guía que quedan para la implementación** (revisión acotada de `f1b5c6e`, PR #3, *nits*; también en [`pendientes.md`](pendientes.md), sección TK-06). Resuélvelos en el plan de `implementar-ticket`:
+**Ajustes a esta guía** (revisión acotada de `f1b5c6e`, PR #3, *nits*). Se resolvieron al implementar el ticket (cambio de OpenSpec `tk-06-servicio-conteos`, `design.md`, decisiones 4 a 6 y 10), y el código de esta guía ya está al día:
 
-1. **El `git grep` del paso 3** no encuentra los Scenarios de 8 y 19 permisos de `openspec/specs/accounts/spec.md` ni el comentario de `test_grupos.py:102-103`. Amplía el patrón y suma el comentario a la tabla.
-2. **Que `uq_conteo_en_proceso` atienda la búsqueda del conteo abierto** (paso 4) no tiene `EXPLAIN`. Agrega un test `lento` o suaviza el texto.
-3. **El `EXPLAIN` de la 2b** (sección 3.4, punto 6) puede elegir `conteo_fisico` → `uq_detalle_conteo` con *nested loop* al quitar `ix_detalle_medicamento_conteo`. Agrega `SET LOCAL enable_nestloop = off` o acota lo que el test acepta.
-4. **`test_cerrar_el_conteo`** también pasaría si el servicio usara `timezone.now()` de Python. Compara contra `clock_timestamp()` o revisa en el PR que se asigna `Now()`.
-5. **Paso 6:** crear `services.py` solo con las funciones privadas deja imports sin usar, que el hook de formato borra (F401). Escribe el archivo completo de una vez.
-6. **`integracion.md`** ya documenta el escenario 8: en el paso 8 solo se comprueba que el test coincide.
+1. **El `git grep` del paso 3:** el patrón suma `exactamente (los )?(8|19)` y `entidades e inventario`, y la tabla, el comentario de `test_grupos.py:102-103`.
+2. **Que `uq_conteo_en_proceso` atienda la búsqueda del conteo abierto:** `_conteo_en_proceso` ya no usa `.first()`, que agregaba `ORDER BY id`. Lee con `_primero()` (`consulta[:1]`, sin orden), y `test_buscar_el_conteo_abierto_usa_uq_conteo_en_proceso` (`lento`, `test_services.py`) captura la consulta real del servicio y comprueba su plan.
+3. **El `EXPLAIN` de la 2b** agrega `SET LOCAL enable_nestloop = off` (sección 3.4, punto 6).
+4. **`test_cerrar_el_conteo`** sustituye `django.utils.timezone.now` por una fecha de 2000 durante el cierre: solo pasa si la hora la pone la base (`Now()`, que en Django 5.2 es `STATEMENT_TIMESTAMP()`).
+5. **Paso 6:** `services.py` se escribió completo de una vez.
+6. **`integracion.md`** ya documentaba el escenario 8: en el paso 8 solo se comprobó que el test coincide.
+
+**Ajuste fuera de la guía, al cerrar:** `test_los_movimientos_de_un_periodo_usan_indice` (TK-01, `inventario/tests/test_esquema.py`, `lento`) solo pasaba si era el primero de la sesión en cargar el mock. Con los `lento` de `conteos` delante, `dtest -m lento` fallaba siempre en `entradas-de-maria` (el planificador elegía `ix_movimiento_med_fecha`, un plan válido). El test quita ahora en su transacción `ix_movimiento_med_fecha` y `brin_movimiento_fecha`, como el `EXPLAIN` de la 2b (design del cambio de OpenSpec, decisión 11).
 
 ---
 
@@ -128,8 +130,9 @@ app/apps/accounts/tests/
 ├── test_grupos.py                            # MODIFICAR: los permisos de conteos (10 y 25)
 └── test_admin_usuarios.py                    # MODIFICAR: Solo lectura con 10 permisos
 app/apps/inventario/tests/test_integracion.py # MODIFICAR: escenario 8, del conteo a la baja
-docs/tickets/integracion.md                   # MODIFICAR: el escenario 8
 ```
+
+`docs/tickets/integracion.md` ya documenta el escenario 8: el paso 8 solo comprueba que coincide con el test.
 
 No se tocan `conftest.py`, `pruebas.py`, `inventario/services.py`, `inventario/exceptions.py` ni las migraciones `0001` a `0005`: son de TK-01 y TK-02. No hay pantallas, URLs ni plantillas: son de TK-07. Si necesitas cambiar algo de eso, es una disputa: avisa en el PR.
 
@@ -268,7 +271,7 @@ Cuántos quedan (punto de integración 18): *Solo lectura*, 8 + 2 = **10**; *Lec
 Busca todos los tests que fijan esos conjuntos, para no olvidar ninguno. Hay 2 clases de aserciones: las de los permisos (códigos y cuentas) y la de **las apps** de los permisos:
 
 ```bash
-git grep -nE "view_motivobaja|== 8|== 19|8 permisos|19 \(igualdad|app_label|\"inventario\"\}" \
+git grep -nE "view_motivobaja|== 8|== 19|8 permisos|19 \(igualdad|app_label|\"inventario\"\}|exactamente (los )?(8|19)|entidades e inventario" \
     -- app/apps/accounts openspec/specs/accounts
 ```
 
@@ -279,6 +282,7 @@ Lo que debe cambiar:
 | `test_grupos.py`, `test_solo_lectura_solo_puede_ver` | Los 8 `view_` y su unión por app | Los 10, con `CONTEOS_SOLO_LECTURA` (sección 3.5) |
 | `test_grupos.py`, `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra` | `len(permisos) == 19` y su unión por app | 25, con `CONTEOS_LECTURA_Y_ESCRITURA` |
 | `test_grupos.py`, el mismo test (líneas 121-127) | `apps_de_los_permisos == {"catalogo", "entidades", "inventario"}` y su comentario | `{"catalogo", "conteos", "entidades", "inventario"}` |
+| `test_grupos.py`, `test_solo_lectura_solo_puede_ver` (líneas 102-103) | El comentario "de los modelos de catalogo, entidades e inventario" | Con `conteos` |
 | `test_admin_usuarios.py`, `test_los_grupos_no_se_cambian_a_mano` | `len(permisos) == 8` y los comentarios "sus 8 permisos" (líneas 225 y 241) | 10: "los 5 de HB-08, los 3 de TK-01 y los 2 de TK-06" |
 | `openspec/specs/accounts/spec.md` | El requisito de los grupos y sus Scenarios de 8 y 19 permisos | 10 y 25, con los de conteos (requisito MODIFIED en el cambio de OpenSpec) |
 
@@ -414,6 +418,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.db.models.functions import Now
 
 from apps.accounts.models import Usuario
@@ -481,12 +486,25 @@ def _limpiar_nota(nota: str | None) -> str | None:
     return (nota or "").strip() or None
 
 
+def _primero(consulta: QuerySet):
+    """El primer resultado de la consulta, o None, sin agregarle ORDER BY.
+
+    .first() agregaría ORDER BY id a una consulta sin orden, y el planificador podría preferir
+    la llave primaria al índice único que la atiende. Cada consulta de aquí filtra por una
+    llave única, así que trae a lo sumo una fila.
+    """
+    return next(iter(consulta[:1]), None)
+
+
 def _conteo_en_proceso(entidad: Entidad) -> int | None:
-    """Id del conteo EN_PROCESO de la Entidad, o None. Consulta nueva cada vez."""
-    return (
-        ConteoFisico.objects.filter(entidad=entidad, estado=ConteoFisico.Estado.EN_PROCESO)
-        .values_list("pk", flat=True)
-        .first()
+    """Id del conteo EN_PROCESO de la Entidad, o None. Consulta nueva cada vez.
+
+    Sin ORDER BY, para que la atienda uq_conteo_en_proceso (entidad_id WHERE EN_PROCESO).
+    """
+    return _primero(
+        ConteoFisico.objects.filter(
+            entidad=entidad, estado=ConteoFisico.Estado.EN_PROCESO
+        ).values_list("pk", flat=True)
     )
 
 
@@ -501,10 +519,10 @@ def _bloquear_conteo(conteo: ConteoFisico) -> ConteoFisico:
 
 def _saldo_registrado(entidad_id: int, medicamento: Medicamento) -> Decimal | None:
     """La foto: el saldo confirmado de la Entidad en este instante, o None si no hay fila."""
-    return (
-        Existencia.objects.filter(entidad_id=entidad_id, medicamento=medicamento)
-        .values_list("saldo", flat=True)
-        .first()
+    return _primero(
+        Existencia.objects.filter(entidad_id=entidad_id, medicamento=medicamento).values_list(
+            "saldo", flat=True
+        )
     )
 
 
@@ -597,7 +615,7 @@ def capturar_renglon(
     if conteo.estado == ConteoFisico.Estado.CERRADO:
         raise ConteoCerrado(conteo_id=conteo.pk)
 
-    renglon = DetalleConteo.objects.filter(conteo=conteo, medicamento=medicamento).first()
+    renglon = _primero(DetalleConteo.objects.filter(conteo=conteo, medicamento=medicamento))
     foto = _saldo_registrado(conteo.entidad_id, medicamento)
     if renglon is None and foto is None:
         if not Medicamento.objects.filter(pk=medicamento.pk, activo=True).exists():
@@ -813,6 +831,7 @@ Todos corren contra PostgreSQL real y **como `app_user`** (`como_app_user`, o `S
 | El conteo nunca escribe en el inventario | `test_el_conteo_no_escribe_en_el_inventario` | `test_services.py` |
 | `ix_detalle_con_diferencia` sirve para la consulta 2b | `test_la_consulta_2b_usa_ix_detalle_con_diferencia` (`lento`) | `test_esquema.py` |
 | Los selectores usan sus índices (consulta 2a y lista por Entidad) | `test_los_renglones_usan_uq_detalle_conteo` y `test_listar_por_entidad_usa_su_indice` (`lento`) | `test_selectors.py` |
+| La búsqueda del conteo abierto usa `uq_conteo_en_proceso` (ajuste 2 de la sección 0.4) | `test_buscar_el_conteo_abierto_usa_uq_conteo_en_proceso` (`lento`) | `test_services.py` |
 
 Los escenarios que dependen de la pantalla (resaltar en rojo, los botones, "no hay opciones para editarlo", el `403` de *Solo lectura*) son de TK-07.
 
@@ -1072,6 +1091,8 @@ def test_un_conteo_cerrado_no_se_captura(demo):
         services.capturar_renglon(conteo=ConteoFisico.objects.get(pk=1),
                                   medicamento=demo.med["Metformina"], cantidad_fisica=2)
 ```
+
+> **Implementado:** `test_cerrar_el_conteo` sustituye además `django.utils.timezone.now` por una fecha de 2000 durante el cierre (ajuste 4 de la sección 0.4), y compara con una instancia leída antes del cierre, distinta de la que cambia el servicio.
 
 Completa con los casos que faltan para cubrir cada rama de `services.py` y cumplir los criterios del ticket (la cobertura te dice cuáles). Cada uno, con su nombre de la tabla de la sección 3:
 
@@ -1366,7 +1387,7 @@ Completa con **`test_el_cierre_de_un_conteo_vacio_espera_a_su_primer_renglon`**:
 
 4. **`test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]`** pasa a esperar `{"ix_conteo_entidad_periodo", "uq_conteo_en_proceso"}` (paso 4).
 5. **`test_dos_inicios_en_paralelo_en_la_base`** (`transaction=True, serialized_rollback=True`, con `dos_conexiones`): la primera inserta un conteo `EN_PROCESO` de José Luis sin confirmar; la segunda inserta otro y espera (`LockNotAvailable` por el `lock_timeout`); al confirmar la primera, el mismo `INSERT` de la segunda falla con `UniqueViolation` (`uq_conteo_en_proceso`). Es el lado de la base que pide el pendiente.
-6. **`test_la_consulta_2b_usa_ix_detalle_con_diferencia`** (`@pytest.mark.lento`): dentro de la transacción del test, como `app_owner`, `DROP INDEX ix_detalle_medicamento_conteo` (se revierte solo al terminar el test: el DDL de PostgreSQL es transaccional), `SET LOCAL enable_seqscan = off` y `EXPLAIN` de la consulta 2b **completa** (el `JOIN` a `conteo_fisico` y el `ORDER BY c.periodo_fin DESC`), escrita de 2 formas. Las 2 deben mostrar `ix_detalle_con_diferencia`:
+6. **`test_la_consulta_2b_usa_ix_detalle_con_diferencia`** (`@pytest.mark.lento`): dentro de la transacción del test, como `app_owner`, `DROP INDEX ix_detalle_medicamento_conteo` (se revierte solo al terminar el test: el DDL de PostgreSQL es transaccional), `SET LOCAL enable_seqscan = off`, `SET LOCAL enable_nestloop = off` (sin él, el planificador podría llegar a `detalle_conteo` por `uq_detalle_conteo` desde cada conteo) y `EXPLAIN` de la consulta 2b **completa** (el `JOIN` a `conteo_fisico` y el `ORDER BY c.periodo_fin DESC`), escrita de 2 formas. Las 2 deben mostrar `ix_detalle_con_diferencia`:
    - la del ORM: `DetalleConteo.objects.filter(medicamento_id=5).exclude(diferencia=0).select_related("conteo").order_by("-conteo__periodo_fin").explain()`, que Django escribe `NOT ("detalle_conteo"."diferencia" = 0)`; `explain()` corre en la misma conexión y transacción, así que ve el `DROP` y el `SET LOCAL`;
    - la de la sección 3.3, literal (`d.diferencia <> 0`), con `ejecutar_sql("EXPLAIN SELECT c.id, ... ORDER BY c.periodo_fin DESC", [5])`.
 

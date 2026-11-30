@@ -486,7 +486,7 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 **`feat(conteos): servicio de conteo físico con foto del saldo y cierre (TK-06)`** · HU-03
 
-> **Ejemplo, todavía no es un PR real.** TK-06 está documentado (Ticket 6 de la sección 6) pero no implementado. Las marcas ✔, la revisión y las lecciones son ilustrativas y se reemplazarán por las reales al implementarlo. "Pull Request 3" es el número del ejemplo en esta sección, no el del PR #3 de GitHub, que reúne TK-01 a TK-04 en la rama `final-project-vmrr` y donde entrará también TK-06.
+> **Ejemplo, todavía no es un PR real.** TK-06 ya está implementado (cambio de OpenSpec `tk-06-servicio-conteos`), pero su PR real es el #3 de GitHub, que reúne TK-01 a TK-06 en la rama `final-project-vmrr`. Las marcas ✔, la revisión y las lecciones de este ejemplo son ilustrativas. "Pull Request 3" es el número del ejemplo en esta sección, no el del PR #3 de GitHub.
 
 | Campo | Valor |
 |---|---|

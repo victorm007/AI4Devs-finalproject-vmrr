@@ -55,6 +55,18 @@ Ajustes de la tercera revisión de TK-01 (PR #3):
   NEW.CONTEO_ID, sin FOR SHARE ni V_CONTEO); después sigue a 0002_triggers. Al volver a migrar
   exige 2 FOR SHARE, uno por lectura del estado. Regresión: 0005 ya existe, su reversa ya está
   escrita y ya bloquea las 2 lecturas; el test cubre ahora la reversa de 0005.
+
+Ajuste de TK-06 (cierre):
+- test_los_movimientos_de_un_periodo_usan_indice. Causa: pasaba solo si era el primer test de la
+  sesión en cargar el mock. Las filas muertas de las cargas revertidas cambian el tamaño del heap
+  de movimiento y, con él, los costos: con enable_seqscan = off, el planificador elegía un
+  Bitmap Index Scan sobre ix_movimiento_med_fecha y filtraba la entidad, un plan válido. Arreglo:
+  dentro de la transacción del test se quitan ix_movimiento_med_fecha y brin_movimiento_fecha
+  (los rivales que también sirven para medicamento_id y fecha_hora; el DROP INDEX se revierte al
+  terminar) y se comprueba que ya no están en pg_indexes. Prueba que el índice compuesto sirve,
+  no que el planificador lo prefiera con pocas filas (eso queda para TK-08). Rojo comprobado:
+  con un test que carga el mock antes (`dtest -m lento`), entradas-de-maria elegía
+  ix_movimiento_med_fecha; regresión para salidas-del-hogar.
 """
 
 import re
@@ -919,6 +931,25 @@ def test_los_movimientos_de_un_periodo_usan_indice(
         WHERE {columna_entidad} = {entidad} AND medicamento_id = {medicamento}
           AND fecha_hora >= '2026-09-01' AND fecha_hora < '2026-10-01'"""
     assert len(ejecutar_sql(consulta)) == 1
+    # Qué prueba y qué no (ajuste de TK-06): que el índice compuesto SIRVE para la consulta del
+    # período. No prueba que el planificador lo prefiera frente a ix_movimiento_med_fecha con
+    # pocas filas: eso depende del tamaño del heap de movimiento (las filas muertas de las cargas
+    # revertidas del mock) y queda para TK-08, con el año de datos sintéticos. Por eso se quitan
+    # los 2 rivales que también sirven para medicamento_id y fecha_hora. Todo dentro de la
+    # transacción del test, como app_owner (el dueño de la tabla): el DROP INDEX se revierte
+    # solo al terminar, porque el DDL de PostgreSQL es transaccional
+    ejecutar_sql("DROP INDEX ix_movimiento_med_fecha")
+    ejecutar_sql("DROP INDEX brin_movimiento_fecha")
+    # Control: los rivales se quitaron de verdad (en esta transacción) y el índice esperado sigue
+    indices = {
+        fila[0]
+        for fila in ejecutar_sql(
+            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() "
+            "AND tablename = 'movimiento'"
+        )
+    }
+    assert indice in indices, indices
+    assert not indices & {"ix_movimiento_med_fecha", "brin_movimiento_fecha"}, indices
     # Sin estadísticas, los índices empatan en coste y gana el último creado: con ANALYZE, el
     # test no depende del orden de Meta.indexes
     ejecutar_sql("ANALYZE movimiento")

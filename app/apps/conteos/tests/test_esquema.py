@@ -42,6 +42,22 @@ Ajustes de la tercera revisión de TK-01 (PR #3):
   test_revertir_y_volver_a_aplicar_las_migraciones (apps/inventario/tests/test_esquema.py).
 - conectar_como_app_user cierra la conexión si falla algo después de abrirla (nit 4).
   Regresión: no cambia lo que comprueba ningún test.
+
+TK-06 (openspec/changes/tk-06-servicio-conteos/specs/conteos/spec.md): uq_conteo_en_proceso, el
+índice único parcial de la sección 3.3 (un solo conteo EN_PROCESO por Entidad), y el EXPLAIN de
+la consulta 2b que pedía el pendiente del hallazgo 8 de la revisión de TK-01. Rojo esperado:
+- test_la_base_rechaza[segundo-en-proceso]: "DID NOT RAISE" (sin el índice, el INSERT pasa);
+- test_los_indices_de_los_conteos: "no existe el índice uq_conteo_en_proceso en conteo_fisico";
+- test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]: el conjunto no tiene
+  uq_conteo_en_proceso;
+- test_dos_inicios_en_paralelo_en_la_base: "DID NOT RAISE" LockNotAvailable (sin el índice, la
+  segunda inserción no espera a la primera).
+Nacen en verde:
+- test_un_conteo_cerrado_no_cuenta_para_uq_conteo_en_proceso, el control de segundo-en-proceso:
+  un conteo insertado ya CERRADO se guarda con o sin el índice; con él, prueba que el rechazo de
+  arriba se debe al estado y no a la Entidad;
+- test_la_consulta_2b_usa_ix_detalle_con_diferencia (lento): el índice existe desde TK-01, y el
+  test fija que su predicado parcial se empareja con las 2 formas de escribir la consulta 2b.
 """
 
 import re
@@ -51,7 +67,7 @@ import psycopg
 import pytest
 from django.contrib import admin
 from django.db import DatabaseError, connection
-from psycopg.errors import LockNotAvailable, RaiseException
+from psycopg.errors import LockNotAvailable, RaiseException, UniqueViolation
 
 from apps.catalogo.models import Medicamento
 from apps.conteos.models import ConteoFisico, DetalleConteo
@@ -130,6 +146,8 @@ CASOS = [
         r'column "diferencia" can only be updated to DEFAULT',
         id="columna-generada",
     ),
+    # Un solo conteo EN_PROCESO por Entidad (TK-06): el Hogar (1) ya tiene el conteo 2
+    pytest.param(*insertar_conteo(entidad_id=1), "uq_conteo_en_proceso", id="segundo-en-proceso"),
 ]
 
 
@@ -137,7 +155,8 @@ CASOS = [
 def test_la_base_rechaza(datos_demo, sql, params, mensaje):
     # Scenario: Período al revés, Cerrar sin fecha de cierre, Cambiar el encabezado de un
     # conteo cerrado, Agregar un renglón a un conteo cerrado, Segundo renglón del mismo
-    # Medicamento y Escribir la diferencia a mano (TK-01, prueba 3.3 y criterio 8)
+    # Medicamento y Escribir la diferencia a mano (TK-01, prueba 3.3 y criterio 8), y La base
+    # rechaza un segundo conteo en proceso (HU-03, definición de terminado; TK-06, criterio 2)
     with pytest.raises(DatabaseError, match=mensaje):
         ejecutar_sql(sql, params)
     # El rechazo no cambió los conteos del mock
@@ -155,6 +174,20 @@ def test_un_conteo_valido_si_se_guarda(datos_demo):
     assert ejecutar_sql("SELECT estado, cerrado_en FROM conteo_fisico WHERE entidad_id = 102") == [
         ("EN_PROCESO", None)
     ]
+
+
+def test_un_conteo_cerrado_no_cuenta_para_uq_conteo_en_proceso(datos_demo):
+    # Scenario: La base rechaza un segundo conteo en proceso (HU-03, definición de terminado;
+    # TK-06, criterio 2): un conteo del Hogar insertado ya CERRADO sí se guarda. Control de
+    # segundo-en-proceso: el rechazo se debe al estado, no a la Entidad. Nace en verde (ver el
+    # docstring del módulo)
+    sql, params = insertar_conteo(
+        entidad_id=1, estado="CERRADO", cerrado_en="2026-10-31 20:00:00-06:00"
+    )
+    ((nuevo,),) = ejecutar_sql(sql + " RETURNING id", params)
+    assert ejecutar_sql(
+        "SELECT id, estado FROM conteo_fisico WHERE entidad_id = 1 ORDER BY id"
+    ) == [(2, "EN_PROCESO"), (nuevo, "CERRADO")]
 
 
 def test_cerrar_con_fecha_si_se_guarda_y_ya_no_se_modifica(datos_demo):
@@ -387,6 +420,39 @@ def test_borrar_un_renglon_mientras_se_cierra_el_conteo(dos_conexiones):
     ]
 
 
+# Un conteo EN_PROCESO de octubre de José Luis (102), sin parámetros: las fechas van como
+# literales DATE para no depender de cómo psycopg envía un str a una columna date
+INICIAR_CONTEO_DE_JOSE_LUIS = (
+    "INSERT INTO conteo_fisico (entidad_id, periodo_inicio, periodo_fin, estado, usuario_id, "
+    "creado_en) SELECT 102, DATE '2026-10-01', DATE '2026-10-31', 'EN_PROCESO', id, now() "
+    "FROM usuario WHERE username = 'operador.demo'"
+)
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_dos_inicios_en_paralelo_en_la_base(dos_conexiones):
+    # Scenario: 2 inserciones en paralelo en la base (TK-06, pruebas)
+    primera, segunda = dos_conexiones
+    # Control: el mock está confirmado y José Luis no tiene conteos
+    assert segunda.execute(
+        "SELECT count(*) FROM conteo_fisico WHERE entidad_id = 102"
+    ).fetchone() == (0,)
+    segunda.rollback()
+    primera.execute(INICIAR_CONTEO_DE_JOSE_LUIS)  # sin confirmar
+    # La segunda espera a la primera: con lock_timeout, falla por tiempo de espera del bloqueo
+    with pytest.raises(LockNotAvailable):
+        segunda.execute(INICIAR_CONTEO_DE_JOSE_LUIS)
+    segunda.rollback()
+    # Cuando la primera se confirma, la base rechaza la segunda por uq_conteo_en_proceso
+    primera.commit()
+    with pytest.raises(UniqueViolation, match="uq_conteo_en_proceso"):
+        segunda.execute(INICIAR_CONTEO_DE_JOSE_LUIS)
+    segunda.rollback()
+    assert ejecutar_sql("SELECT estado FROM conteo_fisico WHERE entidad_id = 102") == [
+        ("EN_PROCESO",)
+    ]
+
+
 def test_la_diferencia_del_mock(datos_demo):
     # Scenario: Diferencia del mock (TK-01, prueba 3.3): 58 contadas contra 59 registradas
     assert ejecutar_sql(
@@ -563,6 +629,17 @@ def test_los_indices_de_los_conteos():
     assert predicado is not None, "ix_detalle_con_diferencia no es parcial"
     normalizado = predicado.replace("::numeric", "").replace("'", "")
     assert re.fullmatch(r"(diferencia <> |NOT diferencia = )0(\.0+)?", normalizado), predicado
+    # Único y parcial, solo los conteos EN_PROCESO (TK-06)
+    metodo, columnas, incluye, predicado = partes_del_indice(
+        "conteo_fisico", "uq_conteo_en_proceso"
+    )
+    assert (metodo, columnas, incluye) == ("btree", "entidad_id", None)
+    # PostgreSQL lo escribe ((estado)::text = 'EN_PROCESO'::text); sin paréntesis ni casts:
+    assert predicado is not None, "uq_conteo_en_proceso no es parcial"
+    assert predicado.replace("::text", "") == "estado = 'EN_PROCESO'", predicado
+    assert ejecutar_sql(
+        "SELECT indisunique FROM pg_index WHERE indexrelid = 'uq_conteo_en_proceso'::regclass"
+    ) == [(True,)]
 
 
 def test_las_cantidades_del_conteo_y_la_diferencia_generada():
@@ -585,7 +662,12 @@ def test_las_cantidades_del_conteo_y_la_diferencia_generada():
             "medicamento_id",
             {"ix_detalle_medicamento_conteo", "ix_detalle_con_diferencia"},
         ),
-        ("conteo_fisico", "entidad_id", {"ix_conteo_entidad_periodo"}),
+        # uq_conteo_en_proceso (TK-06) no duplica ix_conteo_entidad_periodo: es parcial
+        (
+            "conteo_fisico",
+            "entidad_id",
+            {"ix_conteo_entidad_periodo", "uq_conteo_en_proceso"},
+        ),
     ],
     ids=["detalle-conteo", "detalle-medicamento", "conteo-entidad"],
 )
@@ -613,3 +695,57 @@ def test_la_fk_de_usuario_de_conteo_fisico_sin_indice():
     # mal escrito, el conjunto vacío de abajo pasaría por casualidad
     assert tablas_referidas("conteo_fisico", "usuario_id") == ["usuario"]
     assert indices_por_primera_columna("conteo_fisico", "usuario_id") == set()
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan de la consulta 2b de la sección 3.3 (revisión de TK-01, hallazgo 8; TK-06, design,
+# decisión 6)
+# ---------------------------------------------------------------------------------------------
+
+# La consulta 2b de la sección 3.3, literal (diferencia <> 0), para el Omeprazol (5)
+CONSULTA_2B = (
+    "SELECT c.id, c.entidad_id, c.periodo_inicio, c.periodo_fin, d.cantidad_fisica, "
+    "d.cantidad_sistema, d.diferencia "
+    "FROM detalle_conteo d JOIN conteo_fisico c ON c.id = d.conteo_id "
+    "WHERE d.medicamento_id = %s AND d.diferencia <> 0 "
+    "ORDER BY c.periodo_fin DESC"
+)
+
+
+@pytest.mark.lento
+def test_la_consulta_2b_usa_ix_detalle_con_diferencia(datos_demo):
+    # Scenario: La consulta 2b usa ix_detalle_con_diferencia (revisión de TK-01, hallazgo 8)
+    # Nace en verde (ver el docstring del módulo). Qué prueba y qué no: que el predicado parcial
+    # del índice se empareja con las 2 formas de escribir la condición, NOT (diferencia = 0)
+    # como la escribe Django y diferencia <> 0 como la sección 3.3, así que el índice SIRVE para
+    # la consulta 2b completa (con el JOIN y el ORDER BY). No prueba que el planificador lo elija
+    # en producción: ix_detalle_medicamento_conteo también cubre la consulta, por eso se quita.
+    # Todo dentro de la transacción del test, como app_owner (el dueño de las tablas): el DROP
+    # INDEX se revierte solo al terminar, porque el DDL de PostgreSQL es transaccional. Sin
+    # nested loops, el planificador no puede llegar a detalle_conteo por uq_detalle_conteo desde
+    # cada conteo
+    ejecutar_sql("DROP INDEX ix_detalle_medicamento_conteo")
+    ejecutar_sql("ANALYZE conteo_fisico, detalle_conteo")
+    ejecutar_sql("SET LOCAL enable_seqscan = off")
+    ejecutar_sql("SET LOCAL enable_nestloop = off")
+    # Control: el índice se quitó de verdad (en esta transacción)
+    assert indices_por_primera_columna("detalle_conteo", "medicamento_id") == {
+        "ix_detalle_con_diferencia"
+    }
+    # La del ORM: explain() corre en la misma conexión y transacción, así que ve el DROP y los
+    # SET LOCAL
+    orm = (
+        DetalleConteo.objects.filter(medicamento_id=5)
+        .exclude(diferencia=0)
+        .select_related("conteo")
+        .order_by("-conteo__periodo_fin")
+    )
+    # Control: la consulta sí encuentra el renglón de Omeprazol del conteo 2 (58 contra 59)
+    assert [(d.conteo_id, d.diferencia) for d in orm] == [(2, Decimal("-1.00"))]
+    plan_orm = orm.explain()
+    assert "ix_detalle_con_diferencia" in plan_orm, plan_orm
+    # La de la sección 3.3, literal
+    # Control: la consulta literal también encuentra ese renglón
+    assert [fila[0] for fila in ejecutar_sql(CONSULTA_2B, [5])] == [2]
+    plan_literal = "\n".join(fila[0] for fila in ejecutar_sql("EXPLAIN " + CONSULTA_2B, [5]))
+    assert "ix_detalle_con_diferencia" in plan_literal, plan_literal

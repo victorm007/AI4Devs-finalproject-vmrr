@@ -1,4 +1,4 @@
-"""Prueba de integración de TK-01 + TK-02 + TK-03 + TK-04 (readme, sección 6; integracion.md).
+"""Prueba de integración de TK-01, TK-02, TK-03, TK-04 y TK-06 (readme, sección 6; integracion.md).
 
 Cada escenario registra Movimientos con services.py (TK-02), sobre el esquema y los permisos de
 app_user (TK-01), y comprueba lo que muestra la pantalla de Existencias (TK-03): Vista →
@@ -21,6 +21,13 @@ Rojo esperado: URL = reverse("inventario:existencias") falla al recolectar el m�
 Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision, N4): solo cambia este
 docstring, que ahora incluye TK-04; ningún test cambia, así que no hay rojo esperado y todos
 siguen en verde (regresión).
+
+TK-06, escenario 8 (test_una_diferencia_del_conteo_se_resuelve_con_una_baja): un conteo del
+Hogar se captura y se cierra con el servicio de conteos (TK-06), la pantalla de Existencias
+(TK-03) sigue igual porque el conteo no ajusta (ADR-0015), y la diferencia se resuelve con una
+baja de TK-02. El servicio y los modelos de conteos se importan dentro del test, para que los
+otros 7 escenarios sigan en verde durante el rojo. Rojo esperado: ModuleNotFoundError (No module
+named 'apps.conteos.services') solo en ese test.
 """
 
 from decimal import Decimal
@@ -245,3 +252,44 @@ def test_una_baja_rechazada_en_el_formulario_no_cambia_nada(cliente, demo):
     assert ("Atorvastatina", Decimal("1")) in [
         (m, s) for _, m, s in pantalla(cliente, entidad=demo.maria.pk)
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Integración de TK-06: servicio de conteos → base (TK-01) → Existencias (TK-03) → baja de
+# TK-02 → v_conciliacion_existencia (readme, sección 6, prueba de integración, escenario 8).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_una_diferencia_del_conteo_se_resuelve_con_una_baja(cliente, demo):
+    # Scenario: Del conteo a la baja que resuelve su diferencia (integración, escenario 8)
+    # Dentro del test: así, sin apps.conteos.services, solo falla este escenario
+    from apps.conteos import services as conteos
+    from apps.conteos.models import ConteoFisico, DetalleConteo
+
+    hogar, losartan = demo.hogar.pk, demo.med["Losartán"]
+    # Control: antes del conteo, la pantalla muestra 20 Losartán en el Hogar
+    assert (hogar, "Losartán", Decimal("20")) in pantalla(cliente, entidad=hogar)
+    conteo = ConteoFisico.objects.get(pk=2)
+    conteos.capturar_renglon(conteo=conteo, medicamento=losartan, cantidad_fisica=Decimal("18"))
+    conteos.cerrar_conteo(conteo=conteo)
+    assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.CERRADO
+    # El conteo no ajusta: la pantalla sigue mostrando 20
+    assert (hogar, "Losartán", Decimal("20")) in pantalla(cliente, entidad=hogar)
+
+    services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        medicamento=losartan,
+        cantidad=Decimal("2"),
+        motivo=demo.motivo["MERMA"],
+        nota="Diferencia del conteo #2",
+    )
+    assert (hogar, "Losartán", Decimal("18")) in pantalla(cliente, entidad=hogar)
+    # La evidencia queda: el renglón conserva su foto y su diferencia
+    r = DetalleConteo.objects.get(conteo_id=2, medicamento=losartan)
+    assert (r.cantidad_fisica, r.cantidad_sistema, r.diferencia) == (
+        Decimal("18"),
+        Decimal("20"),
+        Decimal("-2"),
+    )
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)

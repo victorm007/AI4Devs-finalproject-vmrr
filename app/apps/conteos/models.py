@@ -48,6 +48,13 @@ class ConteoFisico(models.Model):
                 | (~Q(estado="CERRADO") & Q(cerrado_en__isnull=True)),
                 name="ck_conteo_cierre",
             ),
+            # Un solo conteo EN_PROCESO por Entidad (HU-03; sección 3.3). El servicio lo valida
+            # antes con ConteoEnProceso; este índice es la última barrera (ADR-0005)
+            models.UniqueConstraint(
+                fields=["entidad"],
+                condition=Q(estado="EN_PROCESO"),
+                name="uq_conteo_en_proceso",
+            ),
         ]
         indexes = [
             models.Index(fields=["entidad", "-periodo_fin"], name="ix_conteo_entidad_periodo"),
