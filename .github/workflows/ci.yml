@@ -7,14 +7,16 @@
 # Reglas (ver la nota de la sección 7.3):
 # - El workflow corre SIEMPRE: no uses `paths:` / `paths-ignore:` en `on:`.
 # - Un job saltado con `if:` cuenta como aprobado; así se omiten e2e sin bloquear el merge.
-# - Cada job se activa cuando existe lo que necesita (tickets HB-02, HB-03 y TK-03):
-#     lint e imagen  -> app/manage.py   (proyecto Django)
-#     tests          -> app/conftest.py (primera app y conexión a PostgreSQL)
-#     e2e            -> app/e2e/        (primera prueba de Playwright)
+# - Cada job se activa cuando existe lo que necesita (tickets HB-02, HB-03, TK-03 y HB-10):
+#     lint e imagen  -> app/manage.py            (proyecto Django)
+#     tests          -> app/conftest.py          (primera app y conexión a PostgreSQL)
+#     e2e            -> app/e2e/                 (primera prueba de Playwright)
+#     respaldos      -> tests/test_respaldos.py  (scripts de respaldo y restauración)
 #   Así los PR de solo documentación y los primeros tickets de habilitación no fallan
 #   por algo que todavía no existe.
 # - `contrato` (lint de docs/api/openapi.yaml) y `herramientas` (scripts/, .claude/hooks/
-#   y tests/) corren siempre, pero NO son checks obligatorios (readme, 7.3, regla 7).
+#   y tests/, con ruff y ShellCheck) corren siempre, y `respaldos`, cuando existe su test;
+#   ninguno de los 3 es check obligatorio (readme, 7.3, regla 7).
 # - Cada job tiene timeout-minutes: un test colgado no ocupa el runner horas.
 
 name: CI
@@ -66,6 +68,7 @@ jobs:
       hay_codigo: ${{ steps.codigo.outputs.existe }}
       hay_tests: ${{ steps.codigo.outputs.tests }}
       hay_e2e: ${{ steps.codigo.outputs.e2e }}
+      hay_respaldos: ${{ steps.codigo.outputs.respaldos }}
       frontend: ${{ steps.filtro.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +78,7 @@ jobs:
           si_existe existe app/manage.py  "lint e imagen" >> "$GITHUB_OUTPUT"
           si_existe tests  app/conftest.py "tests"        >> "$GITHUB_OUTPUT"
           si_existe e2e    app/e2e         "e2e"          >> "$GITHUB_OUTPUT"
+          si_existe respaldos tests/test_respaldos.py "respaldos" >> "$GITHUB_OUTPUT"
       - uses: dorny/paths-filter@v3
         id: filtro
         with:
@@ -268,3 +272,40 @@ jobs:
         run: pip install $(grep -ihE '^(ruff|pytest)==' app/requirements-dev.txt 2>/dev/null || echo ruff==0.17.5 pytest==9.2.0)
       - run: python scripts/verificar.py --herramientas
       - run: python -m pytest tests -q -p no:cacheprovider
+
+  # ---------------------------------------------------------------------------
+  # No obligatorio: los scripts de respaldo y restauración (HB-10), con los contenedores levantados
+  # ---------------------------------------------------------------------------
+  respaldos:
+    name: respaldos (scripts de HB-10)
+    needs: detectar
+    if: needs.detectar.outputs.hay_respaldos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      RESPALDOS_EXIGIR: "1"        # si algo los omitiría, falla: nunca queda en verde sin haberlos corrido
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Instalar pytest (la versión de app/requirements-dev.txt)
+        run: pip install "$(grep -iE '^pytest==' app/requirements-dev.txt)"
+      # El env: de todo el workflow define POSTGRES_PASSWORD, DB_OWNER_PASSWORD, ... docker compose,
+      # migrate.sh y los scripts de respaldo le dan prioridad sobre .env (el entorno manda, HB-10),
+      # así que copiarlos no es imprescindible; se copian para que .env diga lo mismo que el entorno.
+      - name: .env de ejemplo, con los valores del entorno del CI, el Hogar de la demo y la imagen sin herramientas de desarrollo
+        run: |
+          cp .env.example .env
+          sed -i 's/^INSTALAR_DEV=.*/INSTALAR_DEV=false/' .env
+          for v in POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD DB_OWNER_CREATEDB SECRET_KEY DJANGO_SETTINGS_MODULE; do
+            sed -i "s|^$v=.*|$v=${!v}|" .env
+          done
+      - name: Levantar db y web, y migrar como app_owner (el esquema completo de TK-01)
+        run: docker compose up -d --build db web && ./scripts/migrate.sh
+      - name: Tests de los respaldos
+        run: python -m pytest tests/test_respaldos.py tests/test_candado.py -v -rs -p no:cacheprovider
+      - name: Logs de los contenedores, si falla
+        if: failure()
+        run: docker compose logs --no-color db web

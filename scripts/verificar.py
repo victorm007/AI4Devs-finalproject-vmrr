@@ -25,11 +25,15 @@ Dónde busca ruff y djLint (--modo):
 Con --herramientas revisa, en lugar de app/, las herramientas del repositorio
 (scripts/, .claude/hooks/ y tests/) con ruff y la configuración de ruff.toml de la
 raíz. Usa siempre el ruff del equipo, porque el contenedor `web` solo ve app/. Lo
-corre el job `herramientas` del CI, junto con `pytest tests`.
+corre el job `herramientas` del CI, junto con `pytest tests`. Después de ruff corre
+`shellcheck -x` sobre los scripts de shell (SCRIPTS_SHELL: scripts/*.sh y
+db/init/*.sh; HB-10, ADR-0024), con el shellcheck del equipo o, si no lo hay, con la
+imagen de Docker de versión fija (IMAGEN_SHELLCHECK). Sin ninguno de los 2, solo lo
+avisa y no cambia el código de salida.
 
 Códigos de salida:
   0  sin errores, o nada que verificar (todavía no existe app/manage.py)
-  1  hay errores de lint o de formato
+  1  hay errores de lint o de formato, o avisos de ShellCheck (--herramientas)
   3  no hay ruff/djLint disponibles (ni el contenedor ni en el equipo)
 
 Solo usa la biblioteca estándar de Python 3.10 o posterior.
@@ -51,6 +55,16 @@ EXCLUIDOS = ("staticfiles", "static/vendor", "htmlcov", "test-results", ".venv",
 SIN_HERRAMIENTAS = 3
 # Herramientas del repositorio (fuera de app/), con la configuración de ruff.toml
 RUTAS_HERRAMIENTAS = ("scripts", ".claude/hooks", "tests")
+# Scripts de shell que revisa ShellCheck (HB-10, paso 4), relativos a la raíz y sin subcarpetas
+SCRIPTS_SHELL = ("scripts/*.sh", "db/init/*.sh")
+# Versión fija: la última estable al escribirlo (HB-10). El job herramientas del CI usa la del runner
+IMAGEN_SHELLCHECK = "koalaman/shellcheck:v0.11.0"
+AVISO_SIN_SHELLCHECK = (
+    "No encuentro ShellCheck en el equipo ni Docker para correr su imagen "
+    f"({IMAGEN_SHELLCHECK}): no reviso los scripts de shell. Lo revisa el job herramientas del CI."
+)
+# docker run sale con 125 cuando el propio Docker falla (por ejemplo, sin red para bajar la imagen)
+DOCKER_RUN_FALLA = 125
 
 
 def _excluido(relativa: str) -> bool:
@@ -113,8 +127,53 @@ def _relativas(archivos: list[str]) -> tuple[list[str], list[str]]:
     return py, html
 
 
+def scripts_de_shell(raiz: Path) -> list[str]:
+    """Los scripts de los globs de SCRIPTS_SHELL bajo raiz, relativos a ella, en forma posix y en orden."""
+    return sorted(
+        {p.relative_to(raiz).as_posix() for patron in SCRIPTS_SHELL for p in raiz.glob(patron) if p.is_file()}
+    )
+
+
+def _docker_disponible() -> bool:
+    if not shutil.which("docker"):
+        return False
+    try:
+        r = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0  # el cliente sin el servicio de Docker no sirve
+
+
+def comando_shellcheck() -> list[str] | None:
+    """El shellcheck del equipo; si no, docker run con su imagen de versión fija; None sin ninguno."""
+    local = shutil.which("shellcheck")
+    if local:
+        return [local]
+    if _docker_disponible():
+        return ["docker", "run", "--rm", IMAGEN_SHELLCHECK]
+    return None
+
+
+def revisar_shellcheck(raiz: Path, rutas: list[str]) -> tuple[int, str]:
+    """shellcheck -x sobre rutas (relativas a raiz), desde raiz. Sin ShellCheck, (0, aviso)."""
+    comando = comando_shellcheck()
+    if comando is None:
+        return 0, AVISO_SIN_SHELLCHECK
+    if not rutas:
+        return 0, "No hay scripts de shell que revisar."
+    docker = comando[-1] == IMAGEN_SHELLCHECK
+    if docker:
+        # La raíz montada en /mnt, de solo lectura: así valen las rutas relativas y los source de -x
+        comando = [*comando[:-1], "-v", f"{raiz}:/mnt:ro", "-w", "/mnt", IMAGEN_SHELLCHECK]
+    codigo, salida = correr(comando, raiz, ["-x", *rutas])
+    if docker and codigo == DOCKER_RUN_FALLA:
+        return 0, f"{AVISO_SIN_SHELLCHECK}\n{salida}"
+    return codigo, salida
+
+
 def verificar_herramientas(corregir: bool) -> int:
-    """ruff sobre scripts/, .claude/hooks/ y tests/, con el ruff del equipo y ruff.toml."""
+    """ruff sobre scripts/, .claude/hooks/ y tests/, con el ruff del equipo y ruff.toml, y
+    ShellCheck sobre los scripts de shell."""
     if not shutil.which("ruff"):
         print(
             "No encuentro ruff en el equipo para revisar las herramientas del repositorio "
@@ -136,12 +195,24 @@ def verificar_herramientas(corregir: bool) -> int:
         if codigo != 0:
             fallidos.append(nombre)
             print(salida)
+    scripts = scripts_de_shell(RAIZ)
+    codigo, salida = revisar_shellcheck(RAIZ, scripts)
+    if salida.startswith(AVISO_SIN_SHELLCHECK):
+        print(f"- shellcheck: {salida}", file=sys.stderr)  # solo avisa: no cambia el código de salida
+    else:
+        print(
+            f"- shellcheck -x ({len(scripts)} scripts de {', '.join(SCRIPTS_SHELL)}): {'bien' if codigo == 0 else 'FALLA'}"
+        )
+        if codigo != 0:
+            fallidos.append("shellcheck")
+            print(salida)
     if fallidos:
         print(
-            "\nLas herramientas tienen errores. El formato se corrige con: python scripts/verificar.py --herramientas --corregir"
+            f"\nLas herramientas tienen errores ({', '.join(fallidos)}). El formato de Python se corrige con: "
+            "python scripts/verificar.py --herramientas --corregir; los avisos de ShellCheck, a mano."
         )
         return 1
-    print("\nHerramientas del repositorio sin errores de lint ni de formato.")
+    print("\nHerramientas del repositorio sin errores de lint, de formato ni de ShellCheck.")
     return 0
 
 

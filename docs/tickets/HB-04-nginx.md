@@ -234,7 +234,7 @@ SILENCED_SYSTEM_CHECKS = [
 **5.3 Agrega a `.env.example`** (y a tu `.env`):
 
 ```dotenv
-# Orígenes desde los que Django acepta formularios (HTTPS de nginx). En el VPS: https://<dominio>
+# Orígenes desde los que Django acepta formularios (HTTPS de nginx). En el servidor del hogar: https://<IP del servidor>
 CSRF_TRUSTED_ORIGINS=https://localhost
 ```
 

@@ -537,13 +537,13 @@ AI4Devs-finalproject-vmrr/
 ├── db/
 │   └── init/01_roles.sh       # crea los usuarios app_owner y app_user al crear el volumen
 ├── scripts/
-│   ├── verificar.py           # ruff y djLint: lo corren el job lint del CI y el hook de commits
-│   ├── migrate.sh             # migrate con las credenciales de app_owner
-│   ├── leer_env.sh            # lee .env sin pisar el entorno; la usan los scripts de respaldo (HB-10)
+│   ├── verificar.py           # ruff y djLint (con --herramientas, ruff y ShellCheck): lo corren el CI y el hook de commits
+│   ├── migrate.sh             # migrate con las credenciales de app_owner; lee .env con leer_env.sh
+│   ├── leer_env.sh            # lee .env sin pisar el entorno: la regla única de migrate.sh, el Makefile y los respaldos (HB-10)
 │   ├── backup_db.sh           # respaldo cifrado con pg_dump y GPG (HB-10)
 │   ├── restore_db.sh          # restauración de un respaldo, o ensayo en una base aparte (HB-10)
 │   └── hogar.cron             # tareas programadas del servidor del hogar (HB-10)
-├── tests/                     # tests de las herramientas (hooks y scripts, también test_respaldos.py de HB-10), con pytest; no de la aplicación
+├── tests/                     # tests de las herramientas (hooks y scripts; de HB-10, test_respaldos.py, test_candado.py y test_compose.py), con pytest; no de la aplicación
 ├── ruff.toml                  # ruff para scripts/, .claude/hooks/ y tests/ (app/ usa su pyproject.toml)
 └── app/                       # proyecto Django
     ├── Dockerfile
@@ -698,7 +698,7 @@ C4Container
 
    Al crear el volumen `pgdata`, el contenedor `db` ejecuta `db/init/01_roles.sh`, que crea `app_owner` y `app_user` (sección 6, HB-01). Después, en la PC del Administrador y con la CA propia del hogar, se genera el certificado de `mkcert` para la IP fija del servidor. Al servidor solo van el certificado y su llave, nunca la llave de la CA, y la CA se instala en cada PC y celular del hogar. Por último se crea el superusuario con `createsuperuser` (guía de HB-10). El mock nunca se carga en el servidor del hogar. Los grupos de permisos, el Hogar y los catálogos semilla no se cargan aparte: los crean las migraciones de datos (sección 3.1).
 4. **Respaldos:** un cron diario ejecuta `scripts/backup_db.sh` (HB-10), que genera un `pg_dump` comprimido y cifrado con la llave pública GPG del Administrador (la privada no queda en el servidor), sin los datos de `axes` ni de sesiones, que no salen del servidor (ADR-0022), con retención de 14 días y copia a un disco externo. Una vez al mes, el Administrador copia el último respaldo a un segundo disco que se guarda fuera del hogar, y `scripts/restore_db.sh --ensayo` restaura un respaldo recién hecho en una base aparte y compara las tablas de negocio, sin detener la aplicación. Si el último respaldo completo tiene más de 26 horas, el mensaje de entrada por SSH lo avisa. El cron también ejecuta cada día `clearsessions`, y cada semana la limpieza de `axes`: los registros de acceso y de fallos de más de 30 días y los intentos fallidos ([ADR-0022](docs/adr/0022-autenticacion-sesion-argon2-axes.md)).
-5. **Demo en una máquina local:** la misma imagen y `config.settings.prod`, con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida o el cron de los respaldos), para que `make` nunca borre la base ni cargue el mock allí (HB-10).
+5. **Demo en una máquina local:** la misma imagen y `config.settings.prod`, con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida o el cron de los respaldos), para que `make` nunca borre la base ni cargue el mock allí (HB-10). Con `NGINX_IP=127.0.0.1` en su `.env`, nginx publica los puertos solo en la propia máquina, y no en la red donde se presenta.
 6. **Hosting a futuro:** fuera de alcance mientras no haya fondos ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)). Bastaría aprovisionar un servidor con Docker, clonar el repositorio, restaurar el último respaldo y cambiar las variables de entorno, más el certificado público que decida ese ADR nuevo.
 
 ### **2.5. Seguridad**
@@ -2135,7 +2135,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`, pero no se adelantó y va antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 30 de noviembre de 2026:**
 - **Terminado:** 14 tickets (HB-01 a HB-09, TK-01 a TK-04 y TK-06), con 46 puntos, unos 3 puntos por ticket.
@@ -2146,7 +2146,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   - TK-07 y HB-10 valen 5 puntos cada uno.
   - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
-  1. HB-10, parte A.
+  1. HB-10, parte A: hecha el 30 de noviembre. Falta ver en verde el *job* `respaldos` en el PR; el ticket se cierra con las partes B y C.
   2. TK-07 (cierra HU-03).
   3. TK-05 → TK-10 (completan HU-02), en cualquier hueco.
   4. HB-10, parte B, en el servidor del hogar.
@@ -2639,7 +2639,7 @@ Escenario: Un conteo en proceso no se imprime como definitivo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2658,7 +2658,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
 | TK-04 | Frontend | HU-01 | 5 | TK-02, TK-03 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y doble envío bloqueado con HTMX; acciones en cada renglón de Existencias; mixins comunes. **Ficha completa abajo (Ticket 4) y [guía](docs/tickets/TK-04-formularios-movimientos.md)** |
-| TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
+| TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03: app `api`, sesión de Django con `401`, solo `GET` (`405` antes de autenticar), paginación `pagina`/`por_pagina`, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` con el *helper* de `pruebas.py` (punto de integración 20). **Ficha completa abajo (Ticket 5) y [guía](docs/tickets/TK-05-api-existencias.md)** |
 | TK-06 | Backend | HU-03 | 5 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`) y el bloqueo de la fila del conteo; selectores de los renglones (a ciegas) y de la lista; migraciones de los permisos de los grupos y de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3). **Ficha completa abajo (Ticket 6) y [guía](docs/tickets/TK-06-servicio-conteos.md)** |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). En 2 partes, cada una con su revisión. **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
 | TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
@@ -2675,7 +2675,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04, TK-06 y TK-07, que también se documentan abajo, y TK-05 y TK-08 a TK-11) + 28 de habilitación |
+| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04 a TK-07, que también se documentan abajo, y TK-08 a TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -2731,9 +2731,9 @@ flowchart LR
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
 4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va ahora, antes de TK-07 (paso 5).
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
-   1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Va ahora, antes de TK-07: si se queda para el final, la parte B no puede empezar.
+   1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. Solo falta ver en verde el *job* `respaldos` en el PR.
    2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. Su guía se puede escribir antes, porque no depende del código de TK-04 ni de TK-06.
+   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, así que se reconcilia con su cierre antes de implementar TK-05 (guía, sección 0.5).
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -2747,11 +2747,11 @@ flowchart LR
 
 | Archivo | TK-01 | TK-02 | TK-03 | Regla |
 |---|---|---|---|---|
-| `app/conftest.py`, `app/pruebas.py` | Agrega los *fixtures* y `saldo` | Solo los usa | Solo los usa | Los crea HB-03 (`conftest.py` vacío y `ejecutar_sql`). Después, solo TK-01 los modifica. Un *fixture* nuevo se pide en el PR de TK-01 o en uno propio |
+| `app/conftest.py`, `app/pruebas.py` | Agrega los *fixtures* y `saldo` | Solo los usa | Solo los usa | Los crea HB-03 (`conftest.py` vacío y `ejecutar_sql`). Después, solo TK-01 los modifica, salvo TK-05, que agrega a `pruebas.py` el *helper* de los tests de contrato (`validar_esquema`, `validar_contrato` y `validar_problema`, sección 4.7 y punto de integración 20). Un *fixture* nuevo se pide en el PR de TK-01 o en uno propio |
 | `apps/inventario/migrations/` | `0001` a `0004` | — | — | TK-02 y TK-03 no crean migraciones. Si alguno la necesita, se renumera después del *rebase* |
-| `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). Cambios en bloques distintos |
-| `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `jsonschema`. Una dependencia por línea, en orden alfabético |
-| `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea. HB-10 solo cambia comentarios de `.env.example` |
+| `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). TK-05 agrega `rest_framework`, `apps.api` y el bloque `REST_FRAMEWORK`. Cambios en bloques distintos |
+| `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
+| `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, y en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
 Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
 
@@ -2780,6 +2780,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
 | 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` y `change_detalleconteo` para capturar (la misma pantalla crea el renglón o lo recaptura) y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
 | 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1") y `resultado` ("Faltante", "Sobrante" o "Cuadra"), porque en blanco y negro el color no se ve | `test_templatetags.py` y los tests de vista de TK-07 |
+| 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
 
 #### Prueba de integración final
 
@@ -2796,6 +2797,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 7 | TK-04: baja de 5 Atorvastatina de María desde el formulario | El formulario responde con el error y la pantalla sigue mostrando 1 |
 | 8 | TK-06: en el conteo 2 se capturan 18 Losartán (registradas 20) y se cierra; después, una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" | Al cerrar, la pantalla sigue mostrando 20 en el Hogar (el conteo no ajusta); tras la baja, 18; el renglón conserva 20 registradas y diferencia −2 |
 | 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2 y la nota "Diferencia del conteo #2" |
+| 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -2815,6 +2817,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
 | **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; al guardar, la captura reemplaza solo el resultado del renglón, no su campo (el foco y la cola de HTMX se conservan; solo un error, y la primera captura correcta después de un error, reemplazan el campo: ADR-0028); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>` | Bloqueante |
+| **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia; todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1 | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
 
@@ -3377,6 +3380,122 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 ---
 
+**Ticket 5**
+
+**TK-05 · [Backend · API] `GET /api/v1/existencias`: consulta de existencias por API, con Problem Details y tests de contrato**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Backend (API REST de solo lectura con Django REST Framework; sin modelos ni migraciones) |
+| Historia | HU-02 (EP-03) |
+| Prioridad | Must (completa HU-02 con TK-10); fuera del camino crítico |
+| Estimación | **2 puntos**. Reutiliza el selector de TK-03, y la documentación interactiva (Swagger UI) queda fuera (guía, decisión 13) |
+| Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-05-api-existencias` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
+| Depende de | TK-03 (`buscar_existencias`, punto 9) y TK-01 (*fixtures*, punto 7). Según el orden de ejecución (paso 5), va en un hueco después de TK-07, y antes, la guía se reconcilia con el cierre de HB-10, parte A |
+| Bloquea a | TK-10 (`GET /medicamentos`) y TK-08 (`GET /reportes/mensual`), que reutilizan su base y su *helper* (punto 20) |
+
+**Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, que toca `docker-compose.yml`, el `Makefile` y la configuración. Por eso su sección 0.5 lista lo que hay que revisar al cerrar HB-10 antes de implementar este ticket.
+
+**Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
+
+**Descripción técnica**
+
+**Tecnologías y librerías**
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| Django REST Framework | La última estable compatible con Django 5.2 (3.16 o posterior), fijada en `requirements.txt` | `ListAPIView`, `Serializer` para la consulta y la respuesta, `SessionAuthentication`, `IsAuthenticated`, `EXCEPTION_HANDLER`, `BasePagination` y `BaseContentNegotiation` (**dependencia nueva**) |
+| jsonschema (con `referencing`) | La última estable, en `requirements-dev.txt` | Validar cada respuesta contra el esquema de `openapi.yaml` (JSON Schema 2020-12), con los `$ref` resueltos (**dependencia nueva de desarrollo**) |
+| PyYAML | La última estable, en `requirements-dev.txt` | Leer `openapi.yaml` en los tests (**dependencia nueva de desarrollo**) |
+| Django | 5.2 LTS | `add_never_cache_headers`, `Http404`, el cliente de pruebas con `enforce_csrf_checks=True` |
+| pytest-django | La del proyecto | Tests de vista (`client`, `CaptureQueriesContext`), sin HTTP (`RequestFactory`) y `caplog` |
+| Redocly CLI | La del *job* `contrato` | El contrato no cambia: 0 errores y las 2 advertencias de siempre |
+
+1. **App `api`** (`app/apps/api/`, la octava de la sección 2.2), en `INSTALLED_APPS` junto con `rest_framework`, y el bloque `REST_FRAMEWORK` en `config/settings/base.py`:
+   - La misma sesión de Django que las pantallas (`SesionDjango`) y el permiso `IsAuthenticated`: los 2 grupos consultan (sección 4.2).
+   - Solo `JSONRenderer`, `JSONParser` y una negociación que siempre responde JSON (`SoloJson`): sin API navegable, sin `?format=` y sin `406`.
+   - `COERCE_DECIMAL_TO_STRING: False`: el saldo sale como número JSON, como pide el esquema `Saldo`.
+   - `EXCEPTION_HANDLER`: `apps.api.errores.manejador_de_errores`.
+
+2. **Errores** (`apps/api/errores.py`). Toda excepción sale como Problem Details (RFC 9457), con `application/problem+json`, el `type`, el `title` y el `code` de la sección 4.4:
+
+   | Excepción | Respuesta |
+   |---|---|
+   | `ValidationError` | `400 VALIDACION`, con `errores[]` (`campo`, `codigo`, `mensaje`) y "La petición tiene N error(es) de validación." |
+   | `NotAuthenticated` | `401 NO_AUTENTICADO`, "Inicie sesión para continuar.", con `WWW-Authenticate` |
+   | `NotFound` y `Http404` | `404 NO_ENCONTRADO`, con el `detail` de la excepción (TK-08) |
+   | `MethodNotAllowed` | `405 METODO_NO_PERMITIDO`, con `Allow: GET, HEAD` |
+   | Cualquier otra | `500 ERROR_INTERNO`, "Ocurrió un error inesperado. Referencia 7c1e2d.", sin detalles internos; el registro lleva la traza y la misma referencia |
+
+   Los códigos de DRF se traducen a los de `ErrorCampo`: `invalid` → `TIPO_INVALIDO`, `min_value` y `max_value` → `VALOR_FUERA_DE_RANGO`, `min_length` y `max_length` → `LONGITUD_INVALIDA`, `invalid_choice` → `OPCION_INVALIDA`, y cualquier otro → `FORMATO_INVALIDO`.
+
+3. **Consulta y paginación** (`apps/api/serializers.py` y `paginacion.py`):
+   - `ConsultaExistencias` valida `entidad_id`, `medicamento_id` y `principio_activo_id` (enteros de 1 a 2^63 − 1), `q` (de 3 a 100 caracteres **después de quitar mayúsculas y acentos**, pendiente de TK-03), `incluir_sin_saldo`, `pagina` (desde 1) y `por_pagina` (de 1 a 100, 20 por omisión). Todos los errores van en un solo `400`, y con uno solo no se consulta la base.
+   - `PaginacionHogar` responde `{total, pagina, por_pagina, resultados}`. Una página después de la última da `resultados` vacíos con el `total`, sin consultarla.
+
+4. **Vista** (`apps/api/views.py`, `ExistenciasApi`, una `ListAPIView` con `ConsultaApiMixin`):
+   - Solo `GET` y `HEAD`. Cualquier otro método responde `405` **antes de autenticar**: con o sin sesión, y sin pedir el token CSRF.
+   - Llama a `buscar_existencias` (punto 9) con los ids, así devuelve los mismos renglones y en el mismo orden que la pantalla.
+   - `Cache-Control: no-store` en todas las respuestas, también en los errores (ADR-0021).
+   - La respuesta tiene la forma exacta de `Existencia`: `entidad` (`id`, `tipo`, `nombre`, `activa`, punto 11), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` y `actualizado_en` en la hora del hogar (`-06:00`).
+   - Ruta `/api/v1/existencias`, sin barra final, como el contrato (`api:existencias`).
+
+5. **Tests de contrato** (sección 4.7). `app/pruebas.py` suma `validar_contrato(respuesta, *, ruta, metodo="get")`, que lee `openapi.yaml`, resuelve sus `$ref` y comprueba el código HTTP declarado, el `Content-Type` y el esquema. También suma `validar_problema` (un error que ninguna operación declara, como el `405` de `POST`) y `validar_esquema`. `web` monta `./docs/api` en `/docs/api`, de solo lectura, para que `dtest` encuentre el contrato. En el CI, el *checkout* ya lo trae.
+
+6. **Decisiones** (guía, sección 0.6). Precisan lo que el contrato deja abierto, sin cambiarlo:
+   1. Un id que no existe da una lista vacía (`200`, `total: 0`), no un `404`.
+   2. Un parámetro vacío equivale a omitirlo, y los desconocidos se ignoran.
+   3. Un error inesperado, o un *status* que el contrato no tiene, responde `500 ERROR_INTERNO`.
+   4. La documentación interactiva con drf-spectacular y Swagger UI (sección 4.7) queda fuera. Necesita servir Swagger UI desde `static/` y una vista sin JavaScript en línea (CSP), y la decide TK-10.
+
+**Pendientes que atiende** (`docs/tickets/pendientes.md`, sección TK-05): la validación de `q` antes del selector, también cuando queda vacío al normalizarlo. Los 3 restantes son de la V2 (escritura por API) y pasan a una sección propia al cerrar.
+
+**Fuera de alcance:**
+- `GET /api/v1/medicamentos` (TK-10) y `GET /api/v1/reportes/mensual` (TK-08).
+- Swagger UI y el esquema generado por drf-spectacular (pendiente de TK-10).
+- Las operaciones V2: autenticación por API, escrituras, `Idempotency-Key` y la traducción de las excepciones de dominio (`ExistenciaInsuficiente`, `ConteoCerrado` y las demás) a `409` y `422`.
+- Cambiar `openapi.yaml` o la pantalla de Existencias.
+
+**Criterios de aceptación** (con el mock de la sección 3.4; los casos 1 a 6 y 16 de la sección 4.6 y el Gherkin "La API devuelve lo mismo que la pantalla" de HU-02)
+- [ ] Sin sesión, `GET /api/v1/existencias` responde `401 NO_AUTENTICADO` en `application/problem+json`, con `WWW-Authenticate` (caso 1).
+- [ ] Como `consulta.demo` (solo lectura), responde `200` con las 12 Existencias con saldo, en el orden de la pantalla, `total: 12`, `pagina: 1` y `por_pagina: 20` (caso 2). `operador.demo` también consulta.
+- [ ] `?principio_activo_id=2` da `total: 3`: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10. Cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` (número) y `actualizado_en` con `-06:00` (caso 3).
+- [ ] `?entidad_id=103` da Eutirox 33, Exelon 3 y Paracetamol 14 (caso 4), y `?entidad_id=1&incluir_sin_saldo=true`, `total: 5` con Tempra 0 (caso 5).
+- [ ] `?q=losartan` da los mismos 3 renglones, sin Hyzaar, y `?q=ACIDO`, Aspirina Protect: sin mayúsculas ni acentos.
+- [ ] `?q=lo` responde `400 VALIDACION` con `errores = [{campo: q, codigo: LONGITUD_INVALIDA, mensaje: "La búsqueda requiere al menos 3 caracteres."}]` y no consulta `existencia` (caso 6). Lo mismo con un `q` de 3 marcas diacríticas sueltas o de 101 caracteres.
+- [ ] `entidad_id=abc` da `TIPO_INVALIDO`; `entidad_id=0` y un id mayor que 2^63 − 1, `VALOR_FUERA_DE_RANGO`; `por_pagina=500`, `VALOR_FUERA_DE_RANGO`; `incluir_sin_saldo=quizas`, `TIPO_INVALIDO`. Varios errores a la vez van en un solo `400`, uno por parámetro.
+- [ ] `?por_pagina=5&pagina=3` da Exelon y Paracetamol de Carmen con `total: 12`; `pagina=4`, `resultados` vacíos con `total: 12`. `entidad_id=999` da `200` con `total: 0`, y un parámetro vacío equivale a omitirlo.
+- [ ] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
+- [ ] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
+- [ ] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
+- [ ] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
+- [ ] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
+
+**Pruebas**
+- `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla y el `500`.
+- `apps/api/tests/test_errores.py`: el manejador, excepción por excepción, sin HTTP.
+- `apps/api/tests/test_contrato.py`: el *helper* de `pruebas.py` rechaza lo que no cumple.
+- `apps/inventario/tests/test_selectors.py`: el selector acepta ids (regresión del punto 9).
+- `apps/inventario/tests/test_integracion.py`: el escenario 10.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] La guía reconciliada con el cierre de HB-10, parte A (sección 0.5), antes de implementar.
+- [ ] Cobertura ≥ 95 % de `apps/api`, con ramas.
+- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
+- [ ] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
+- [ ] El cambio de OpenSpec con la *capability* nueva `api` y el requisito MODIFIED "Servicio web disponible" de `infraestructura` (el montaje de `docs/api`).
+- [ ] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10.
+- [ ] El PR avisa a TK-10 y TK-08 del punto de integración 20.
+
+**Riesgos**
+- **Que un test de contrato pase sin probar nada** (un *helper* que acepta cualquier cosa, o un esquema que no se resuelve). Se cubre con `test_contrato.py`, que exige que el *helper* rechace un cuerpo, un código y un tipo que no cumplen.
+- **Las trampas de DRF** (`403` en vez de `401`, el `405` detrás del CSRF, `Decimal` como texto, la paginación que recorta en silencio, la API navegable). Cada una tiene su ajuste y su test (guía, sección 0.3).
+- **Que la API y la pantalla diverjan.** Se cubre con el mismo selector, sin filtros propios en la vista, y con un test y un escenario de integración que las comparan.
+- **Que `openapi.yaml` no se vea desde el contenedor.** Se cubre con el montaje de solo lectura y un error que dice cómo arreglarlo.
+
+---
+
 **Ticket 6**
 
 **TK-06 · [Backend] Servicio de conteos físicos: iniciar, capturar con foto del saldo y cerrar**
@@ -3915,7 +4034,8 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
   - `scripts/restore_db.sh` restaura solo en una base vacía, desde un archivo o desde la entrada estándar, y repone los permisos de base que `pg_dump` no respalda. Con `--ensayo`, restaura en una base aparte, compara las tablas de negocio con la base en uso y la borra.
   - `scripts/hogar.cron` programa el respaldo y `clearsessions` cada día, y la limpieza de `axes` cada semana (registros de más de 30 días e intentos fallidos).
   - El `Makefile` suma los *targets* `backup`, `restore`, `restore-ensayo` y `candado` (que evalúa el candado sin hacer nada más), y `make reset` y `make mock` se niegan si ven una señal del servidor del hogar: un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida o `/etc/cron.d/hogar`.
-  - Los tests de los scripts van en `tests/test_respaldos.py` y los del candado en `tests/test_candado.py`, y se quitan las menciones del VPS de `prod.py`, `.env.example` y `docker-compose.yml`.
+  - `scripts/migrate.sh`, el `Makefile` y los scripts de respaldo leen `.env` con una sola regla (el entorno manda; `scripts/leer_env.sh`), y `docker-compose.yml` publica los puertos de nginx solo en `NGINX_IP` cuando está definida (la demo, con `127.0.0.1`).
+  - Los tests de los scripts van en `tests/test_respaldos.py`, los del candado en `tests/test_candado.py` y los de `NGINX_IP` en `tests/test_compose.py`; `scripts/verificar.py --herramientas` corre ShellCheck, y se quitan las menciones del VPS de `prod.py`, `.env.example` y `docker-compose.yml`.
   - El *job* `respaldos` del CI, no obligatorio, corre esos tests con los contenedores levantados.
 - **B, en el servidor del hogar:**
   - Ubuntu Server 24.04 LTS con el disco cifrado con LUKS (y una copia de su cabecera), IP fija reservada en el router, SSH con llave, `ufw` y Docker Engine con rotación de logs.
@@ -3926,7 +4046,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - **C, la demo:** una máquina local con la misma imagen y la misma configuración, el Hogar de la demo y el mock.
 
 **Criterios de aceptación**
-- [ ] `tests/test_respaldos.py` pasa. Comprueba que:
+- [x] `tests/test_respaldos.py` pasa. Comprueba que:
   - el respaldo queda cifrado y sin la llave no se lee;
   - el respaldo no lleva los datos de `axes` ni de sesiones, solo su esquema;
   - tras restaurar, `app_user` sigue sin `UPDATE`, `DELETE` ni `TRUNCATE` sobre `movimiento`, y existe `tg_movimiento_inmutable`;
@@ -3934,7 +4054,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
   - la retención borra los respaldos de más de 14 días;
   - sin llave pública o sin disco montado, el script falla sin dejar un respaldo legible;
   - si la copia al disco externo falla (lleno o en solo lectura), el respaldo no se da por bueno.
-- [ ] `restore_db.sh` se niega a restaurar sobre una base que tiene tablas, y en una base vacía restaura todo con los permisos de base de `db/init/01_roles.sh`, que `pg_dump` no respalda.
+- [x] `restore_db.sh` se niega a restaurar sobre una base que tiene tablas, y en una base vacía restaura todo con los permisos de base de `db/init/01_roles.sh`, que `pg_dump` no respalda.
 - [ ] En el servidor, desde una PC y un celular de la red del hogar, `https://<IP del servidor>` muestra el candado válido, y el login funciona sin error de CSRF ni violaciones de CSP.
 - [ ] `check --deploy` con el `.env` del servidor no da advertencias, y solo `nginx` publica puertos (80 y 443).
 - [ ] El disco del servidor está cifrado con LUKS (`lsblk -f` muestra `crypto_LUKS`), y la copia de su cabecera está en las 2 memorias USB.

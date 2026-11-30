@@ -696,7 +696,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`, pero no se adelantó y va antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 30 de noviembre de 2026:**
 - **Terminado:** 14 tickets (HB-01 a HB-09, TK-01 a TK-04 y TK-06), con 46 puntos, unos 3 puntos por ticket.
@@ -707,7 +707,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   - TK-07 y HB-10 valen 5 puntos cada uno.
   - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
-  1. HB-10, parte A.
+  1. HB-10, parte A: hecha el 30 de noviembre. Falta ver en verde el *job* `respaldos` en el PR; el ticket se cierra con las partes B y C.
   2. TK-07 (cierra HU-03).
   3. TK-05 → TK-10 (completan HU-02), en cualquier hueco.
   4. HB-10, parte B, en el servidor del hogar.

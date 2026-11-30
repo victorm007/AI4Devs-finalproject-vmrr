@@ -22,6 +22,8 @@
 > **Estado de esta guía.** Las partes B y C se siguen tal cual. Los scripts de la parte A (pasos 2 a 4) son una **versión de referencia**: se escriben y se prueban al ejecutar el ticket, después de TK-01, cuando estén cerradas las decisiones abiertas de la sección 0.4. Sus tests (sección 3) fijan lo que deben cumplir. Si al ejecutarlos cambia algo del código de referencia, actualiza esta guía en el mismo PR.
 >
 > **Verificado el 2026-11-26.** Se copió el código de esta guía a archivos temporales en Windows (Git Bash), con PostgreSQL 17 en Docker. El resultado está en la sección 3.4, y lo que no se pudo probar, en la sección 0.5.
+>
+> **Parte A ejecutada el 2026-11-30** (cambio de OpenSpec `hb-10-parte-a-respaldos`). El código de los pasos 2 a 4 de esta guía es ya el del repositorio. Lo que cambió respecto de la referencia, y por qué, está en la sección 3.5; lo que queda para las partes B y C, en la sección 0.5.
 
 ---
 
@@ -74,43 +76,51 @@ Como todo ticket HB, se ejecuta con la skill `implementar-ticket` (`CLAUDE.md`),
 
 ### 0.4 Decisiones
 
-Las decisiones 1 a 3 y la 6 ya están tomadas en ADR-0026. La 4 y la 5 tienen una propuesta: el plan de `implementar-ticket` la confirma o la cambia, y la respuesta se anota aquí antes de escribir los scripts.
+Las decisiones 1 a 3 y la 6 ya están tomadas en ADR-0026. La 4 y la 5 las confirmó el plan de la parte A (2026-11-30), tal como se proponían.
 
 | # | Decisión | Estado | Qué se hace | Alternativa |
 |---|---|---|---|---|
 | 1 | Custodia de la llave privada GPG | Decidida (ADR-0026) | Solo en la PC del Administrador, más una copia en la memoria USB de resguardo. El servidor tiene solo la llave pública | Cifrado simétrico con la frase en el servidor: descartada, porque quien tenga el servidor y el disco podría leer los respaldos |
 | 2 | Discos externos | Decidida (ADR-0026) | Uno siempre conectado y montado en `/mnt/respaldos`, y una copia mensual a un segundo disco que se guarda fuera del hogar | Solo el disco conectado: descartada, porque no sobrevive a un incendio, un robo ni un *ransomware* |
 | 3 | Dirección del servidor | Decidida (ADR-0026) | IP fija reservada en el router (en esta guía, `192.168.1.50`). El certificado la incluye | Un nombre local, si el router tiene DNS propio. Android no resuelve bien los nombres `.local` |
-| 4 | Hora del respaldo | Abierta | 02:30, cuando nadie usa el sistema | Otra hora sin uso |
-| 5 | Retención | Abierta | 14 días en el servidor y en el disco conectado, y 12 copias mensuales en el disco de fuera | Más días en el disco conectado |
+| 4 | Hora del respaldo | Decidida (plan de la parte A) | 02:30, cuando nadie usa el sistema | Otra hora sin uso |
+| 5 | Retención | Decidida (plan de la parte A) | 14 días en el servidor y en el disco conectado, y 12 copias mensuales en el disco de fuera | Más días en el disco conectado |
 | 6 | Cifrado del disco del servidor (LUKS) | Decidida (ADR-0026) | Cifrado con LUKS al instalar Ubuntu, con una frase que se escribe en cada arranque (paso 7.1). Protege los datos de salud de los Residentes (LFPDPPP) si roban el equipo o se desecha el disco | Sin cifrar: descartada. Desbloqueo automático con TPM: descartado, porque quien se lleve el equipo completo lo arrancaría |
 
 ### 0.5 Pendientes para la ejecución
 
-Esta guía pasó 5 revisiones adversariales en papel; la última terminó sin bloqueantes. La revisión del PR que la agregó dejó 1 hallazgo mayor y 5 menores, sobre el hook de secretos y esta guía, y también están atendidos. Lo que sigue no se pudo probar al escribirla: necesita el esquema de TK-01, GitHub Actions o el servidor real. El plan de `implementar-ticket` parte de esta lista, y cada punto se cierra con su evidencia en el PR.
+Esta guía pasó 5 revisiones adversariales en papel; la última terminó sin bloqueantes. La revisión del PR que la agregó dejó 1 hallazgo mayor y 5 menores, sobre el hook de secretos y esta guía, y también están atendidos. Lo que sigue no se pudo probar al escribirla. **La parte A (2026-11-30) cerró lo que se podía cerrar en el equipo de desarrollo**; lo cerrado lleva su evidencia, y lo demás, su motivo y cuándo se retoma.
+
+**Cerrados en la parte A:**
+
+| Pendiente | Cómo se cerró |
+|---|---|
+| Los 2 tests del ensayo y `test_la_restauracion_conserva_la_inmutabilidad_de_movimiento` | Los 13 de `tests/test_respaldos.py` en verde, sin omitidos |
+| La rama de `RESPALDOS_EXIGIR=1` | Con `db` detenido, la recolección falla con `RuntimeError: RESPALDOS_EXIGIR=1, pero no pueden correr: sin el contenedor db corriendo (make up)` y `1 error`, sin ningún test omitido |
+| El ensayo completo del paso 6 con el `Makefile` real y la vuelta atrás de la sección 8.2 | Los 5 puntos del paso 6 en Windows (Git Bash y GNU Make 3.81): `make reset && make mock`, `make backup`, `make restore-ensayo` con el archivo y por la entrada estándar (`ensayo: cuadra. 20 tablas de negocio…`), `DROP DATABASE hogar` y `restore_db.sh -`, otra vez `cuadra`, y el login en `200`. El `curl` con `--retry` imprime una sola línea con el código final. `app_user` lee las 13 existencias y los 28 movimientos restaurados. En Windows hizo falta `MSYS2_ENV_CONV_EXCL=GNUPGHOME` (nota del paso 6) |
+| Publicar los puertos de la demo solo en `127.0.0.1` | Adoptada la variable `NGINX_IP` (`"${NGINX_IP:+${NGINX_IP}:}443:443"`). Con `NGINX_IP=127.0.0.1`, `docker compose ps` muestra `127.0.0.1:80->80/tcp, 127.0.0.1:443->443/tcp`; sin ella, `0.0.0.0` y `[::]`, como en HB-04. Lo prueba `tests/test_compose.py` |
+| ShellCheck en `scripts/verificar.py --herramientas` | `shellcheck -x (5 scripts de scripts/*.sh, db/init/*.sh): bien`, con el del equipo o la imagen `koalaman/shellcheck:v0.11.0`. `migrate.sh` y `01_roles.sh` no dieron avisos |
+| Las decisiones 4 y 5 | Anotadas en la sección 0.4 |
+| Quitar el VPS | Paso 5, con su `git grep` |
+| Los Scenarios del `Makefile` y de `.env` sin test | `tests/test_makefile.py`: `make help` con 22 comandos, `HOGAR_NOMBRE` sin comentar en `.env.example` y `migrate.sh` con espacios, CRLF y entorno |
+| `migrate.sh` con un `.env` en CRLF y `make format` con `\|\| true` | `leer_env` quita el `\r` y `migrate.sh` la usa; `make format` termina en `\|\| docker compose exec web djlint . --check` |
+| `make -p` imprime las contraseñas de `.env` | El `Makefile` ya no hace `-include .env`: lee solo `HOGAR_NOMBRE`, `DJANGO_SETTINGS_MODULE`, `RESPALDO_DESTINATARIO` y `POSTGRES_DB` (`test_make_p_no_muestra_las_contrasenas`). Sí imprime las variables exportadas en la sesión, porque `make -p` lista el entorno |
+| Precedencia de la contraseña de `app_owner` | Una sola regla, **el entorno manda** (sección 3.5), en el `Makefile`, `migrate.sh` y los scripts de respaldo, con el caso `entorno-y-env` del `docker` falso |
+| `test_docker_compose_recibe_la_contrasena_completa` se omitía antes de mirar el código de salida | Fuera de Windows exige el código 0 antes de mirar `clave.txt` |
+| `docker compose exec -e DB_PASSWORD` sin test | `test_docker_exec_reenvia_db_password`, con `web` corriendo |
+| El *docstring* de `tests/test_makefile.py` decía "Rojo esperado" | Dice "Rojo comprobado" |
+
+**Siguen pendientes:**
 
 | Pendiente | Por qué espera | Cómo se cierra |
 |---|---|---|
-| Los 2 tests del ensayo y `test_la_restauracion_conserva_la_inmutabilidad_de_movimiento` | Necesitan `v_conciliacion_existencia` y `movimiento`, de TK-01 | Los 13 de `tests/test_respaldos.py` en verde (paso 3) |
 | El *job* `respaldos` en un *runner* real, con `tests/test_candado.py` y GNU Make 4.3 | Solo existe en GitHub Actions | El *job* en verde en el PR (paso 4) |
-| La rama de `RESPALDOS_EXIGIR=1` que hace fallar la recolección | Solo se alcanza cuando falta `db`, `gpg` o `bash`, y en el *job* nunca faltan | Con `db` detenido, `RESPALDOS_EXIGIR=1 python -m pytest tests/test_respaldos.py` falla con `RESPALDOS_EXIGIR=1, pero no pueden correr: ...`, sin ningún test omitido. La salida va en el PR |
-| El ensayo completo del paso 6 con el `Makefile` real | El `Makefile` (`reset`, `mock`, `candado`) nace en TK-01 y se completa en el paso 4; los pasos se simularon sin él | Los 5 puntos del paso 6 en tu equipo, con su resultado esperado. La salida va en el PR |
-| La vuelta atrás completa de la sección 8.2 (`DROP DATABASE ... WITH (FORCE)`, `CREATE DATABASE` y la restauración por la entrada estándar) | Borra la base: no se ejecutó al escribir la guía | El punto 4 del paso 6 en tu equipo: `restore_db.sh -` restaura, `make restore-ensayo` dice `ensayo: cuadra.` y el login responde `200`. Comprueba también que el `curl` con `--retry` imprime una sola línea con el código final, y no una por intento; si no, ajusta el resultado esperado. La parte de la 8.2 que necesita una actualización real (el `diff` de `showmigrations --plan` y el respaldo del estado actual) se prueba en la primera actualización del servidor |
-| Publicar los puertos de la demo solo en `127.0.0.1` | Cambia `docker-compose.yml` (configuración: va con `implementar-ticket`), y el servidor sí necesita los puertos en la red local | En el plan: o se queda la nota del paso 15, o los puertos de nginx toman la IP de una variable que solo la demo define (`NGINX_IP=127.0.0.1` en su `.env`, paso 15). Sin la variable, la publicación debe quedar como hoy, en IPv4 y en IPv6, para no cambiar las salidas esperadas de HB-04 y del paso 10: `"${NGINX_IP:+${NGINX_IP}:}443:443"`, no `"${NGINX_IP:-0.0.0.0}:443:443"`, que deja fuera IPv6. Se comprueba con `docker compose config` y `docker compose ps`, con la variable y sin ella |
-| ShellCheck dentro de `scripts/verificar.py --herramientas`, con su test | Es una tarea de este ticket (paso 4) | `verificar.py --herramientas` lo corre, también en el CI |
-| La señal `/etc/cron.d/hogar` del candado | Necesita `root` en Linux | `sudo touch /etc/cron.d/hogar && make candado` se niega en una máquina de prueba (y después `sudo rm` del archivo) |
+| La señal `/etc/cron.d/hogar` del candado | Necesita `root` en Linux | `sudo touch /etc/cron.d/hogar && make candado` se niega en una máquina de prueba (y después `sudo rm` del archivo), o en el servidor tras el paso 12.5 |
 | La instalación con LUKS, la copia de su cabecera y el desbloqueo por SSH con `dropbear-initramfs` | Necesitan el servidor real | Paso 7.1, con un reinicio de prueba |
-| Las decisiones 4 y 5 de la sección 0.4 (hora del respaldo y retención) | Se cierran en el plan del ticket | Anotadas en la sección 0.4 |
-| Quitar el VPS de `prod.py`, `.env.example`, `docker-compose.yml` y las guías de HB-02 y HB-04 | Es código y configuración de este ticket | Paso 5, con su `git grep` |
-| Tests automáticos de los Scenarios del `Makefile` y de `.env` que faltan: `tests/test_makefile.py` cubre ya `make -n` y la contraseña de `app_owner` (que no se vea y que llegue completa a `docker compose`); faltan los 18 comandos de `make help`, `HOGAR_NOMBRE` sin comentar en `.env.example` y `scripts/migrate.sh` con valores con espacios. ("make test no incluye los e2e" ya lo cubre desde la revisión de TK-03) | Revisión de TK-01 (PR #3), hallazgo 5, y tercera revisión, menor 5 ([`pendientes.md`](pendientes.md)) | Sumarlos a `tests/test_makefile.py` (con un `.env` temporal) o junto a `tests/test_candado.py` |
-| `scripts/migrate.sh` no quita el `\r` de un `.env` en CRLF, y `make format` con `\|\| true` oculta un fallo real de djLint | Revisión de TK-01 (PR #3), *nits* | Al escribir la lectura de `.env` de los scripts y al completar el `Makefile` |
-| `make -p` imprime la base de variables de `make`, incluidos los valores de `.env` (contraseñas), porque el `Makefile` hace `-include .env` para el candado | Límite aceptado en la segunda revisión de TK-01 (PR #3), mayor 1 ([`pendientes.md`](pendientes.md)) | Decidir al completar el `Makefile` (paso 4) si se filtran, por ejemplo incluyendo solo las variables que necesita |
-| Precedencia de la contraseña de `app_owner` en el `Makefile`: con `-include .env`, si `DB_OWNER_PASSWORD` viene del entorno y también está en `.env`, `make` exporta a la receta el valor de `.env` tal como lo lee `make` (última línea si está duplicada, con el `\r` de un CRLF), y el `${DB_OWNER_PASSWORD-…}` nunca llega al `sed`. El comentario del `Makefile` y la spec dicen que manda el entorno, "como en HB-10", pero `migrate.sh` pisa el entorno | Revisión acotada de TK-01 (`1e55324`, PR #3) ([`pendientes.md`](pendientes.md)), menor 1 y *nit* 2 | Fijar una sola regla para todo el `Makefile` y los scripts (lo coherente con `migrate.sh`: gana `.env`; el entorno, solo sin `.env`), escribirla una vez en el comentario, la spec de `infraestructura` y esta guía, y sumar a `tests/test_makefile.py` un caso con `.env` y entorno distintos |
-| `tests/test_makefile.py::test_docker_compose_recibe_la_contrasena_completa` se omite (`skip`) si no existe `clave.txt`, antes de mirar el código de salida: un fallo de la receta que impida llegar a `docker` se vuelve un *skip*, también en el CI de Ubuntu | Revisión acotada de TK-01 (`1e55324`, PR #3) ([`pendientes.md`](pendientes.md)), menor 2 | Omitirlo solo en Windows o si `make` no encuentra `/bin/bash`; en el resto, exigir `returncode == 0` antes de mirar `clave.txt` |
-| Ningún test comprueba que `docker compose exec -e DB_PASSWORD` (sin valor) reenvíe la variable al contenedor: el `docker` falso la lee de su propio entorno. Solo se comprobó a mano con `make test T=apps/conteos` | Revisión acotada de TK-01 (`1e55324`, PR #3) ([`pendientes.md`](pendientes.md)), menor 3 | Un test `infra` que corra `printenv DB_PASSWORD` dentro de `web` con esa forma, o anotarlo como límite aceptado en el *docstring* |
-| El *docstring* de `tests/test_makefile.py` (línea 17) todavía dice "Rojo esperado" para los 3 casos del `docker` falso, que ya se comprobaron. Es el último que queda de los tests de TK-01 | Revisión acotada de TK-01 (`1e55324`, PR #3) ([`pendientes.md`](pendientes.md)), *nit* 1 | Pasarlo a "Rojo comprobado" al tocar el archivo por los pendientes de arriba |
-| El manejador `consola` de `LOGGING` está en la raíz (`config/settings/base.py`, TK-02), así que también saca a la salida estándar los registros de Django y de las bibliotecas que propagan: `django.request` escribe los 4xx y 5xx con su traza, que puede llevar el `DETAIL` de psycopg con valores de la fila (por ejemplo, el nombre de un Residente); con `DEBUG`, salen 2 veces | Revisión acotada de TK-02 (`80a0702`, PR #3) ([`pendientes.md`](pendientes.md)), menor 1 | Al preparar los logs del servidor: `"handlers": ["consola"]` en el logger `apps` (con `propagate: True`) y la raíz sin manejadores; ajustar `config/tests/test_registro.py` y el Scenario "Los loggers de apps propagan a la raíz", y comprobar que `caplog` sigue viendo `apps.*` |
-| Los estáticos propios (`static/css/app.css` y, al subir de versión, HTMX y Bootstrap) se sirven con `expires 7d` (`nginx/default.conf`) y sin huella en el nombre: una corrección no llega a los navegadores hasta 7 días después | Revisión de TK-03 (`19ac6cb`, PR #3) ([`pendientes.md`](pendientes.md)), menor 9 | Al preparar el despliegue: `ManifestStaticFilesStorage` (nombres con huella y `expires` largo), o `expires` corto para los archivos sin huella; comprobar con `curl -I` el `Cache-Control` de `app.css` |
+| La parte de la sección 8.2 que necesita una actualización real (el `diff` de `showmigrations --plan` y el respaldo del estado actual) | Necesita una versión nueva con migraciones | En la primera actualización del servidor |
+| El manejador `consola` de `LOGGING` está en la raíz (`config/settings/base.py`, TK-02): también saca a la salida estándar los registros de Django y de las bibliotecas que propagan, y `django.request` escribe los 4xx y 5xx con su traza, que puede llevar el `DETAIL` de psycopg con valores de la fila (por ejemplo, el nombre de un Residente); con `DEBUG`, salen 2 veces | Revisión acotada de TK-02 (`80a0702`, PR #3), menor 1. Cambia la aplicación, no los scripts: quedó fuera de la parte A | En un cambio propio antes de la parte B: `"handlers": ["consola"]` en el logger `apps` (con `propagate: True`) y la raíz sin manejadores; ajustar `config/tests/test_registro.py` y el Scenario "Los loggers de apps propagan a la raíz", y comprobar que `caplog` sigue viendo `apps.*` |
+| Los estáticos propios se sirven con `expires 7d` (`nginx/default.conf`) y sin huella en el nombre: una corrección no llega a los navegadores hasta 7 días después | Revisión de TK-03 (`19ac6cb`, PR #3), menor 9. Cambia nginx o Django: quedó fuera de la parte A | En el mismo cambio que el de `LOGGING`: `ManifestStaticFilesStorage` (nombres con huella y `expires` largo), o `expires` corto para los archivos sin huella; comprobar con `curl -I` el `Cache-Control` de `app.css` |
+| Con el GNU Make 3.81 de GnuWin32, `make -n` no ejecuta el `$(shell ...)` que lee `.env` (`process_begin: CreateProcess(NULL, "", ...) failed`): el eco muestra vacías las 4 variables, por ejemplo `-d ""` en `make -n psql`. Sin `-n` las lee bien, y `-n` no ejecuta nada, así que el candado no se abre | Límite de ese `make` en Windows, encontrado en la parte A | Límite aceptado. Con GNU Make 4.3 (el CI y el servidor) se comprueba en el *job* `respaldos` |
 
 ---
 
@@ -120,12 +130,13 @@ Solo la parte A cambia el repositorio. Las partes B y C configuran equipos y no 
 
 ```
 AI4Devs-finalproject-vmrr/
-├── .env.example                     # MODIFICAR: comentarios sin VPS y con los usos de ADR-0026; RESPALDO_* comentadas
-├── Makefile                         # MODIFICAR: backup, restore, restore-ensayo y el candado de reset y mock
+├── .env.example                     # MODIFICAR: comentarios sin VPS y con los usos de ADR-0026; RESPALDO_* y NGINX_IP comentadas
+├── Makefile                         # MODIFICAR: backup, restore, restore-ensayo, candado, el candado de reset y mock, y sin -include .env
 ├── .github/workflows/ci.yml         # MODIFICAR: el job respaldos, no obligatorio (paso 4)
-├── docker-compose.yml               # MODIFICAR: solo el comentario de nginx (ADR-0025 -> ADR-0026)
+├── docker-compose.yml               # MODIFICAR: el comentario de nginx (ADR-0025 -> ADR-0026) y sus puertos con NGINX_IP
 ├── scripts/
 │   ├── verificar.py                 # MODIFICAR: ShellCheck en --herramientas (paso 4)
+│   ├── migrate.sh                   # MODIFICAR: lee .env con leer_env (el entorno manda, sin el \r de CRLF)
 │   ├── leer_env.sh                  # NUEVO: lee .env sin pisar lo que ya trae el entorno
 │   ├── backup_db.sh                 # NUEVO: pg_dump cifrado con GPG, retención, disco externo y marca de éxito
 │   ├── restore_db.sh                # NUEVO: restauración en base vacía y ensayo en base aparte
@@ -133,7 +144,9 @@ AI4Devs-finalproject-vmrr/
 ├── tests/
 │   ├── test_respaldos.py            # NUEVO: los 13 tests de los 2 scripts (sección 3.1)
 │   ├── test_candado.py              # NUEVO: el candado de make, sin ejecutar reset ni mock (sección 3.2)
-│   └── test_verificar.py            # MODIFICAR: el caso de ShellCheck (paso 4)
+│   ├── test_compose.py              # NUEVO: los puertos de nginx con NGINX_IP y sin ella (sección 3.5)
+│   ├── test_makefile.py             # MODIFICAR: los pendientes del Makefile y de migrate.sh (sección 3.5)
+│   └── test_verificar.py            # MODIFICAR: los casos de ShellCheck (paso 4)
 ├── app/config/settings/prod.py      # MODIFICAR: docstring sin VPS
 └── docs/tickets/
     ├── HB-02-imagen-web.md          # MODIFICAR: las copias de prod.py y .env.example
@@ -172,29 +185,35 @@ Así avanza el rojo con cada paso:
 |---|---|---|
 | Paso 2 (respaldo) | `python -m pytest tests/test_respaldos.py -v -k "not ensayo and not restaura"` | Pasan los 8 del respaldo |
 | Paso 3 (restauración) | `python -m pytest tests/test_respaldos.py -v` | 13 passed |
-| Paso 4 (candado) | `python -m pytest tests/test_candado.py -v` | 6 passed |
+| Paso 4 (candado) | `python -m pytest tests/test_candado.py -v` | 10 passed (los 6 de la sección 3.2, 2 de la parte A y los 2 de `make -n`) |
 
 #### Paso 2. El respaldo: `leer_env.sh` y `backup_db.sh` (≈ 1 h)
 
 **`scripts/leer_env.sh`.** Usa la lectura línea por línea de TK-01, pero no pisa una variable que el entorno ya trae. Así el cron y los tests pueden cambiar, por ejemplo, la carpeta de respaldos sin tocar `.env`:
 
 ```sh
-# Exporta las variables de .env que el entorno no trae ya (HB-10). Lectura línea por línea, como
-# migrate.sh (TK-01): los valores pueden llevar espacios y no llevan comillas. .env debe estar en LF.
-# Uso, desde la raíz del repositorio: . scripts/leer_env.sh && leer_env
+# Exporta las variables de .env que el entorno no trae ya (HB-10). Una sola regla para el Makefile,
+# migrate.sh y los scripts: el entorno manda; lo que no trae sale de la primera línea de .env que lo
+# define, completa (los valores pueden llevar espacios y no llevan comillas) y sin el \r de un CRLF.
+# Lectura línea por línea, sin pasar por el shell: con ". ./.env", un valor con espacios
+# (HOGAR_NOMBRE=Hogar Gerontológico Demo) se leería como una asignación seguida de un comando.
+# Lee el .env del directorio actual. Uso: . scripts/leer_env.sh && leer_env
 # shellcheck shell=sh
 leer_env() {
+    cr=$(printf '\r')
     while IFS= read -r linea || [ -n "$linea" ]; do
+        linea=${linea%"$cr"}                                  # un .env en CRLF
         case $linea in '' | '#'*) continue ;; esac
         clave=${linea%%=*}
         case $clave in '' | *[!A-Za-z0-9_]*) continue ;; esac
-        # ${linea?}: se exporta la asignación CLAVE=valor que contiene la variable (ShellCheck SC2163)
+        # ${linea?}: se exporta la asignación CLAVE=valor que contiene la variable (ShellCheck SC2163).
+        # Como lo ya exportado cuenta como entorno, gana la primera línea de .env que la define.
         printenv "$clave" >/dev/null || export "${linea?}"   # el entorno manda
     done < .env
 }
 ```
 
-> `migrate.sh` (TK-01) lee `.env` con la misma lectura, pero **pisa** lo que trae el entorno. Aquí manda el entorno, para que el cron y los tests puedan cambiar un valor sin editar `.env`. Si después quieres una sola lectura, `migrate.sh` puede usar `leer_env`, porque el resultado es el mismo cuando el entorno no trae esas variables. Eso queda fuera de este ticket.
+> **Una sola regla: el entorno manda** (plan de la parte A, 2026-11-30). El cron y los tests cambian un valor sin editar `.env`, y es la misma regla de `docker compose`, que al leer su configuración prefiere el entorno de la sesión. Por eso `migrate.sh` (TK-01), que antes pisaba el entorno, ahora usa `leer_env`, y el `Makefile` lee `.env` igual (paso 4). Así, `make up`, `migrate.sh` y los respaldos ven siempre el mismo valor.
 
 **`scripts/backup_db.sh`.** Usa bash, no `sh`, porque necesita `pipefail`: sin él, si `pg_dump` falla a la mitad, `gpg` cifra un respaldo incompleto y el script termina "bien".
 
@@ -415,11 +434,27 @@ El archivo debe terminar en un salto de línea: cron ignora la última línea si
 **`Makefile`.** Agrega 3 *targets* y un candado para `reset` y `mock`, los 2 comandos que nunca deben correr en el servidor del hogar: uno borra la base y el otro carga datos ficticios. Súmalos a `.PHONY` y al conteo de `make help`, como en TK-01:
 
 ```make
-# Candado (HB-10, ADR-0026): reset y mock solo en desarrollo y en la demo, nunca en el servidor del hogar
+# Una sola regla para .env (paso 2): el entorno y la línea de comandos de make mandan; lo que no
+# traen sale de la primera línea de .env, sin el \r de un CRLF. Sin -include .env: solo las 4
+# variables que usa el Makefile, así que make -p no imprime las contraseñas de .env.
+leer_env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | head -n 1 | tr -d '\r')
+ENV_HOGAR_NOMBRE := $(call leer_env,HOGAR_NOMBRE)
+ENV_DJANGO_SETTINGS_MODULE := $(call leer_env,DJANGO_SETTINGS_MODULE)
+ENV_RESPALDO_DESTINATARIO := $(call leer_env,RESPALDO_DESTINATARIO)
+ENV_POSTGRES_DB := $(call leer_env,POSTGRES_DB)
+ifeq ($(origin HOGAR_NOMBRE),undefined)
+HOGAR_NOMBRE := $(ENV_HOGAR_NOMBRE)
+endif
+# ... lo mismo para DJANGO_SETTINGS_MODULE, RESPALDO_DESTINATARIO y POSTGRES_DB
+
+# Candado (HB-10, ADR-0026): reset y mock solo en desarrollo y en la demo, nunca en el servidor del
+# hogar. Mira las señales en las 2 fuentes, el valor que usa make y el que trae .env, y se niega si
+# cualquiera muestra una: así el entorno no tapa una señal de .env.
 DEMO_HOGAR := Hogar Gerontológico Demo
 define solo_demo
-	@if [ -n "$(RESPALDO_DESTINATARIO)" ] || [ -e /etc/cron.d/hogar ] \
-	    || { [ "$(HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(HOGAR_NOMBRE)" ] || [ "$(DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; }; then \
+@if [ -n "$(RESPALDO_DESTINATARIO)" ] || [ -n "$(ENV_RESPALDO_DESTINATARIO)" ] || [ -e /etc/cron.d/hogar ] \
+	    || { [ "$(HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(HOGAR_NOMBRE)" ] || [ "$(DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; } \
+	    || { [ "$(ENV_HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(ENV_HOGAR_NOMBRE)" ] || [ "$(ENV_DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; }; then \
 	    echo "make $@: esto parece el servidor del hogar (HOGAR_NOMBRE '$(HOGAR_NOMBRE)', respaldos configurados o /etc/cron.d/hogar). En el servidor del hogar, make $@ no se ejecuta."; \
 	    exit 1; fi
 endef
@@ -450,7 +485,7 @@ mock: ## Carga el dataset mock (solo desarrollo y demo, en una base recién migr
 	# ... el resto de la receta de TK-01, sin cambios
 ```
 
-El candado se niega si ve cualquier señal del servidor del hogar, venga del `.env`, de la línea de comandos o del entorno de la sesión: `make` lee las 3. No se fía solo del nombre, porque `.env.example` trae el de la demo y alguien puede olvidar cambiarlo:
+El candado se niega si ve cualquier señal del servidor del hogar, venga del `.env`, de la línea de comandos o del entorno de la sesión: mira el valor que usa `make` y, aparte, el que trae `.env`, así que una variable de la sesión no tapa una señal de `.env`. No se fía solo del nombre, porque `.env.example` trae el de la demo y alguien puede olvidar cambiarlo:
 - **`RESPALDO_DESTINATARIO` definida:** solo el servidor tiene respaldos. El paso 8 la define desde el principio, con `pendiente` hasta el paso 12;
 - **`/etc/cron.d/hogar`:** el cron de los respaldos (paso 12.5);
 - **un `HOGAR_NOMBRE` distinto del de la demo**, o vacío con `config.settings.prod`, porque así está mal configurado un servidor.
@@ -459,23 +494,25 @@ Sin ninguna señal, deja pasar el nombre de la demo con cualquier configuración
 
 El candado es de `make`: no impide `docker compose down -v` ni cargar `cargar_mock.sql` a mano. Por eso el paso 10 lo advierte. `cargar_mock.sql` se niega además si la base ya tiene datos de negocio, pero en una base recién migrada cargaría.
 
-> El nombre se lee del `.env` (`-include`), que está en UTF-8 como el `Makefile`. En Windows, no pases el nombre de la demo por la línea de comandos (`make mock HOGAR_NOMBRE="Hogar Gerontológico Demo"`): el `make` de GnuWin32 recibe los argumentos en otra codificación, "Gerontológico" no coincide y el candado se niega. Con otro nombre, como en la prueba de abajo, se niega igual, que es lo correcto.
+> El nombre se lee del `.env` con `sed`, en UTF-8 como el `Makefile`. En Windows, no pases el nombre de la demo por la línea de comandos (`make mock HOGAR_NOMBRE="Hogar Gerontológico Demo"`): el `make` de GnuWin32 recibe los argumentos en otra codificación, "Gerontológico" no coincide y el candado se niega. Lo mismo pasa con un `HOGAR_NOMBRE` exportado en la sesión de Git Bash. Con otro nombre, como en la prueba de abajo, se niega igual, que es lo correcto.
+>
+> Con ese mismo `make` de GnuWin32, `make -n` no ejecuta el `$(shell ...)` que lee `.env`, y el eco muestra vacías las 4 variables (por ejemplo, `-d ""` en `make -n psql`). Sin `-n` las lee bien, y `-n` no ejecuta nada: es un límite aceptado (sección 0.5).
 
-Comprueba el candado con `make candado`, que lo evalúa y no hace nada más. Nunca lo pruebes con `make reset` ni con `make mock`: si fallara abierto, borrarían la base o cargarían el mock. Los mismos casos están en `tests/test_candado.py` (sección 3.2):
+Comprueba el candado con `make candado`, que lo evalúa y no hace nada más. Nunca lo pruebes con `make reset` ni con `make mock`: si fallara abierto, borrarían la base o cargarían el mock. Los mismos casos están en `tests/test_candado.py` (sección 3.2). Cuando se niega, `make` sale con 2: el `exit 1` de la receta y su propio error (`make: *** [candado] Error 1`):
 
 ```bash
 make candado                                                          # candado: deja pasar (desarrollo o demo)
-make candado HOGAR_NOMBRE="Hogar San José"                            # make candado: esto parece el servidor del hogar ... (exit 1)
-make candado HOGAR_NOMBRE= DJANGO_SETTINGS_MODULE=config.settings.prod # make candado: esto parece el servidor del hogar ... (exit 1)
-make candado RESPALDO_DESTINATARIO=pendiente                          # make candado: esto parece el servidor del hogar ... (exit 1)
-RESPALDO_DESTINATARIO=pendiente make candado                          # también si llega del entorno de la sesión (exit 1)
+make candado HOGAR_NOMBRE="Hogar San José"                            # make candado: esto parece el servidor del hogar ... (exit 2)
+make candado HOGAR_NOMBRE= DJANGO_SETTINGS_MODULE=config.settings.prod # make candado: esto parece el servidor del hogar ... (exit 2)
+make candado RESPALDO_DESTINATARIO=pendiente                          # make candado: esto parece el servidor del hogar ... (exit 2)
+RESPALDO_DESTINATARIO=pendiente make candado                          # también si llega del entorno de la sesión (exit 2)
 ```
 
 **ShellCheck en el verificador.** ADR-0024 pide un verificador único, y hoy ShellCheck solo se corre a mano. Agrega a `scripts/verificar.py --herramientas` un paso que ejecute `shellcheck -x` sobre `scripts/*.sh` y `db/init/*.sh`:
-- con el `shellcheck` del equipo, o con `koalaman/shellcheck:v0.10.0` por Docker si no lo hay;
+- con el `shellcheck` del equipo, o con `koalaman/shellcheck:v0.11.0` (la última estable al ejecutar la parte A) por Docker si no lo hay;
 - sin ninguno de los 2, solo lo avisa, como hace hoy con ruff.
 
-El *runner* `ubuntu-latest` del CI ya trae `shellcheck`, así que el *job* `herramientas` lo correrá. Agrega a `tests/test_verificar.py` un caso con un script que tenga un aviso de ShellCheck, escrito antes del cambio (en rojo). Corre antes el paso nuevo sobre `scripts/migrate.sh` y `db/init/01_roles.sh`: si dan avisos, corrígelos en este mismo ticket.
+El *runner* `ubuntu-latest` del CI ya trae `shellcheck`, así que el *job* `herramientas` lo correrá. Agrega a `tests/test_verificar.py` los casos de ShellCheck (un script con un aviso, uno limpio, sin ShellCheck y qué scripts revisa), escritos antes del cambio (en rojo). Corre antes el paso nuevo sobre `scripts/migrate.sh` y `db/init/01_roles.sh`: si dan avisos, corrígelos en este mismo ticket.
 
 **El *job* `respaldos` del CI.** Los tests de `tests/test_respaldos.py` necesitan los contenedores, y el *job* `herramientas` los omite. Agrega a `.github/workflows/ci.yml` un *job* propio, **no obligatorio**, como `contrato` y `herramientas` (readme, sección 7.3, regla 7). Así un cambio en los scripts no se integra sin haberlos probado.
 
@@ -510,8 +547,9 @@ Y el *job*, después de `herramientas`:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Instalar pytest (la versión de app/requirements-dev.txt)
         run: pip install "$(grep -iE '^pytest==' app/requirements-dev.txt)"
-      # El env: de todo el workflow define POSTGRES_PASSWORD, DB_OWNER_PASSWORD, ... Compose le da
-      # prioridad sobre .env, pero migrate.sh lee .env: si no coinciden, app_owner no se autentica.
+      # El env: de todo el workflow define POSTGRES_PASSWORD, DB_OWNER_PASSWORD, ... docker compose,
+      # migrate.sh y los scripts de respaldo le dan prioridad sobre .env (el entorno manda, HB-10),
+      # así que copiarlos no es imprescindible; se copian para que .env diga lo mismo que el entorno.
       - name: .env de ejemplo, con los valores del entorno del CI, el Hogar de la demo y la imagen sin herramientas de desarrollo
         run: |
           cp .env.example .env
@@ -528,11 +566,11 @@ Y el *job*, después de `herramientas`:
         run: docker compose logs --no-color db web
 ```
 
-**Por qué el `.env` copia el entorno del CI:** el `env:` de todo el *workflow* define las contraseñas de PostgreSQL (`owner-ci`, ...). `docker compose` las toma del entorno antes que del `.env`, así que `db` crea `app_owner` con `owner-ci`. Pero `migrate.sh` lee el `.env` y pisa el entorno. Si el `.env` siguiera con `cambia-esto-owner`, la migración fallaría con `password authentication failed`.
+**Por qué el `.env` copia el entorno del CI:** el `env:` de todo el *workflow* define las contraseñas de PostgreSQL (`owner-ci`, ...). `docker compose` las toma del entorno antes que del `.env`, así que `db` crea `app_owner` con `owner-ci`. Antes de HB-10, `migrate.sh` pisaba el entorno con el `.env`, y con `cambia-esto-owner` la migración fallaba con `password authentication failed`. Desde la parte A manda el entorno en todos (paso 2), así que la copia ya no es imprescindible: se deja para que el `.env` del *job* diga lo mismo que su entorno.
 
 El *runner* `ubuntu-latest` trae Docker, `gpg` y `bash`. `.env.example` trae el Hogar de la demo desde TK-01, así que la guarda de los tests (sección 3.1) deja correrlos. Con `RESPALDOS_EXIGIR=1`, si falta el contenedor `db`, `gpg` o `bash`, la recolección falla en vez de omitir los 13. `tests/test_candado.py` prueba el candado con el GNU Make 4.3 del *runner*, el mismo del servidor. Cuesta unos 3 a 5 minutos por PR, como el *job* `imagen`.
 
-Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 13 tests de los respaldos y los 6 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
+Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 13 tests de los respaldos y los 10 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
 
 #### Paso 5. Quita las menciones del VPS y anota los usos de ADR-0026 (≈ 20 min)
 
@@ -541,7 +579,7 @@ ADR-0026 deja fuera el VPS y amplía los usos de `app_owner` y del superusuario.
 | Archivo | Antes | Después |
 |---|---|---|
 | `app/config/settings/prod.py`, línea 1 | `"""Producción: servidor del hogar y VPS (readme, sección 2.4).` | `"""Producción: servidor del hogar y demo local (readme, sección 2.4; ADR-0026).` |
-| `.env.example`, comentario de `POSTGRES_*` | `superusuario, solo para la inicialización del contenedor db` | `superusuario: su contraseña solo sirve para la inicialización; la operación lo usa por el socket del contenedor (ADR-0026)` |
+| `.env.example`, comentario de `POSTGRES_*` | `superusuario, solo para la inicialización del contenedor db` | `superusuario: su contraseña solo sirve para la inicialización del contenedor db; la operación lo usa por el socket del contenedor, sin contraseña (ADR-0026)` |
 | `.env.example`, comentario de `DB_OWNER_PASSWORD` | `solo para migraciones, la carga del mock y los tests` | `solo para migraciones, la carga del mock, los tests y los respaldos (ADR-0026)` |
 | `.env.example`, comentario de `DJANGO_SETTINGS_MODULE` | `config.settings.prod en el servidor del hogar y el VPS` | `config.settings.prod en el servidor del hogar y en la demo` |
 | `.env.example`, comentario de `CSRF_TRUSTED_ORIGINS` | `En el VPS: https://<dominio>` | `En el servidor del hogar: https://<IP del servidor>` |
@@ -584,6 +622,7 @@ POSTGRES_USER=$(grep -m1 '^POSTGRES_USER=' .env | cut -d= -f2-) POSTGRES_DB=$(gr
 export GNUPGHOME="$(mktemp -d)"
 gpg --batch --passphrase '' --quick-gen-key "Ensayo Respaldos <ensayo@respaldos.test>" default default never
 export RESPALDO_DESTINATARIO=ensayo@respaldos.test RESPALDO_DIR="$PWD/.respaldos-ensayo" RESPALDO_SIN_DISCO=1
+export MSYS2_ENV_CONV_EXCL=GNUPGHOME   # solo en Windows (Git Bash): ver la nota de abajo
 
 # 3. Respaldo y ensayo, con el archivo y por la entrada estándar (como en el servidor)
 make backup                                         # ... respaldo: .../hogar-AAAAMMDD-HHMMSS.dump.gpg (≈ 100K)
@@ -606,8 +645,10 @@ curl -sk --retry 10 --retry-delay 2 --retry-connrefused -o /dev/null -w "%{http_
 # Y a mano: entra como consulta.demo, y las existencias del mock siguen ahí
 
 # 5. Limpieza
-rm -rf .respaldos-ensayo "$GNUPGHOME"; unset GNUPGHOME RESPALDO_DESTINATARIO RESPALDO_DIR RESPALDO_SIN_DISCO ULTIMO
+rm -rf .respaldos-ensayo "$GNUPGHOME"; unset GNUPGHOME RESPALDO_DESTINATARIO RESPALDO_DIR RESPALDO_SIN_DISCO ULTIMO MSYS2_ENV_CONV_EXCL
 ```
+
+> **En Windows**, el `make` de GnuWin32 es un programa nativo: al llamarlo, Git Bash convierte `GNUPGHOME=/tmp/...` en `C:/...`, y el `gpg` de Git Bash, que recibe esa ruta a través de `make`, no encuentra la llave (`backup_db: no está la llave pública`). `MSYS2_ENV_CONV_EXCL=GNUPGHOME` le pide a Git Bash que no la convierta. Llamar a `./scripts/backup_db.sh` directamente también funciona. En Linux no hace falta. Además, `restore_db.sh` muestra `DROP DATABASE` y `CREATE DATABASE` de la base de ensayo antes de su resultado. En la ejecución de la parte A (2026-11-30), el mock dio `ensayo: cuadra. 20 tablas de negocio con las mismas filas que hogar, y la conciliación vacía`.
 
 > Tras `pg_restore` en una base nueva quedan de `app_owner` el esquema `public` y las extensiones. `app_user` conserva sus permisos sobre las tablas y los privilegios por defecto de las tablas futuras. Los permisos de la base los repone `restore_db.sh` (paso 3). Todo esto lo comprobó la sección 3.4.
 
@@ -1030,7 +1071,7 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
    | `GUNICORN_CMD_ARGS` | Vacía |
    | `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` | Los de `.env.example` (`localhost`) |
    | `RESPALDO_*` | Sin definir: la demo no tiene respaldos ni cron |
-   | `NGINX_IP` | `127.0.0.1`, solo si el plan del ticket adoptó la variable (sección 0.5). Si no, no existe |
+   | `NGINX_IP` | `127.0.0.1`: nginx publica los puertos solo en la propia máquina (sección 0.5). Después de cambiarla, `docker compose up -d nginx` |
 
 4. **Antes de cada demo**, déjala como nueva:
 
@@ -1043,7 +1084,7 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
 
 6. **Si la demo es tu equipo de desarrollo:** las 2 son la misma instalación de Compose, porque `docker-compose.yml` fija `name: hogar`. Tienen los mismos volúmenes, y `make reset` borra tu base de desarrollo. Para tenerlas aparte, clona el repositorio en otra carpeta y agrega `COMPOSE_PROJECT_NAME=hogar-demo` a su `.env`: Compose le da prioridad sobre `name:`. Las 2 no pueden correr a la vez, porque usan los puertos 80 y 443.
 7. **Sin internet en el lugar de la demo:** el primer `make up` descarga imágenes. Hazlo antes, con conexión. Después, `make reset` y `make mock` ya no necesitan red.
-   **No la presentes conectada a una red ajena.** `docker-compose.yml` publica los puertos 80 y 443 de nginx en todas las interfaces, y los usuarios del mock y sus contraseñas son públicos: están en el readme. Un navegador que entre por la IP de tu máquina recibe un `400`, porque `ALLOWED_HOSTS` solo trae `localhost` y `127.0.0.1`. Pero quien comparta la red y mande la cabecera `Host: localhost` a mano (por ejemplo, con `curl`) llega a la aplicación y puede entrar como `operador.demo`. Como la demo no necesita red, desconecta la máquina antes de presentar o usa una red tuya, como el punto de acceso de tu celular. El firewall del sistema puede no bastar: Docker Desktop agrega su propia regla al instalarse. Publicar los puertos solo en `127.0.0.1` queda como pendiente de la sección 0.5.
+   **No la presentes conectada a una red ajena.** `docker-compose.yml` publica los puertos 80 y 443 de nginx en todas las interfaces, y los usuarios del mock y sus contraseñas son públicos: están en el readme. Un navegador que entre por la IP de tu máquina recibe un `400`, porque `ALLOWED_HOSTS` solo trae `localhost` y `127.0.0.1`. Pero quien comparta la red y mande la cabecera `Host: localhost` a mano (por ejemplo, con `curl`) llega a la aplicación y puede entrar como `operador.demo`. Como la demo no necesita red, desconecta la máquina antes de presentar o usa una red tuya, como el punto de acceso de tu celular. El firewall del sistema puede no bastar: Docker Desktop agrega su propia regla al instalarse. Con `NGINX_IP=127.0.0.1` en el `.env` (punto 3), nginx solo publica en la propia máquina: `docker compose ps` muestra `127.0.0.1:443->443/tcp`. Desconectarla sigue siendo lo más seguro.
 
 8. **Para quien evalúe a distancia:** graba el guion completo con la herramienta de grabación de pantalla del sistema. Muestra el candado de HTTPS y una pantalla a 390 px (las herramientas de desarrollo del navegador la simulan).
 
@@ -1539,6 +1580,29 @@ Se copió el código de referencia de esta guía a archivos temporales del repos
 | El candado con `RESPALDO_DESTINATARIO` exportada en la sesión | Se niega, y tras `unset` deja pasar: por eso el paso 6 hace `make reset && make mock` antes del `export` |
 | `COMPOSE_PROJECT_NAME=hogar-demo` en el `.env` (paso 15) | `docker compose config` da `name: hogar-demo`: tiene prioridad sobre `name: hogar` |
 
+
+### 3.5 Lo que cambió al ejecutar la parte A (2026-11-30)
+
+Los scripts `backup_db.sh`, `restore_db.sh` y `hogar.cron` quedaron idénticos a la referencia. Lo demás cambió así, por las decisiones del plan (cambio de OpenSpec `hb-10-parte-a-respaldos`, `design.md`):
+
+| Qué | Cambio | Por qué |
+|---|---|---|
+| Lectura de `.env` | Una sola regla, **el entorno manda**, en `leer_env.sh`, `migrate.sh` y el `Makefile`; gana la primera línea de `.env` y se quita el `\r` de un CRLF | El cron y los tests cambian valores por el entorno, como `docker compose`; antes `migrate.sh` y el `-include .env` del `Makefile` pisaban el entorno (pendientes de TK-01) |
+| `Makefile` | Sin `-include .env`: lee con `sed` solo `HOGAR_NOMBRE`, `DJANGO_SETTINGS_MODULE`, `RESPALDO_DESTINATARIO` y `POSTGRES_DB` | `make -p` ya no imprime las contraseñas de `.env` |
+| Candado | Mira las señales en el valor que usa `make` y, aparte, en el de `.env` | Con el entorno mandando, una variable de la sesión no debe tapar una señal de `.env` del servidor |
+| `make help` | `"$(firstword $(MAKEFILE_LIST))"` entre comillas; 22 comandos | Con `make -f C:\ruta\Makefile`, bash se comía las barras invertidas y no listaba nada |
+| `make format` | `djlint . --reformat --quiet \|\| djlint . --check` | `\|\| true` ocultaba un fallo real de djLint |
+| `docker-compose.yml` | Puertos de nginx con `NGINX_IP` | La demo publica solo en `127.0.0.1` (paso 15) |
+| ShellCheck | `koalaman/shellcheck:v0.11.0`, con la raíz montada de solo lectura; si `docker run` falla (código 125, por ejemplo sin red), solo avisa | Es la última estable (la guía decía v0.10.0) |
+
+Los tests que se sumaron a los de las secciones 3.1 y 3.2, todos en `tests/`:
+- **`test_candado.py`:** el `.env` en CRLF con el Hogar de la demo (pasa), el nombre de la demo en la sesión con otro nombre en `.env` (se niega) y `make -n reset` y `make -n mock`, que empiezan por el candado.
+- **`test_makefile.py`:** `make help` con 22 comandos, `HOGAR_NOMBRE` sin comentar en `.env.example`, `make -p` sin contraseñas, `make -n format` sin `\|\| true`, el entorno que manda sobre `.env` en `make test` (caso `entorno-y-env`), `migrate.sh` con espacios, CRLF y entorno, y el reenvío de `-e DB_PASSWORD` dentro de `web`.
+- **`test_verificar.py`:** ShellCheck con un aviso, con un script limpio, sin ShellCheck (solo avisa) y qué scripts revisa.
+- **`test_compose.py`:** los puertos de nginx con `NGINX_IP=127.0.0.1` y sin ella.
+
+El escenario del cron ("El cron del hogar") no tiene test de pytest: se comprueba leyendo `scripts/hogar.cron` (las 3 líneas, en LF y con salto de línea final).
+
 ---
 
 ## 4. Criterios de calidad
@@ -1570,7 +1634,7 @@ Se copió el código de referencia de esta guía a archivos temporales del repos
 ```bash
 # --- Parte A, en tu equipo ---
 # 1. Tests de los scripts y de las herramientas
-python -m pytest tests -q -p no:cacheprovider            # todos pasan: los 13 de test_respaldos.py y los 6 de test_candado.py
+python -m pytest tests -q -p no:cacheprovider            # todos pasan (145 al cerrar la parte A), sin omitidos: los 13 de test_respaldos.py y los 10 de test_candado.py
 python scripts/verificar.py --herramientas               # sin errores, ShellCheck incluido
 # 2. El candado (paso 4) y el ensayo completo con la vuelta atrás (paso 6), con su resultado esperado
 
@@ -1614,7 +1678,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] Las decisiones abiertas de la sección 0.4 (4 y 5) quedaron anotadas con su respuesta.
 - [ ] Cada fila de la sección 0.5 está cerrada con su evidencia en el PR, o anotada como pendiente con su motivo (las de LUKS y del servidor real, si el PR se abre antes de la parte B).
-- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 13 tests de los respaldos y los 6 casos del candado, y queda en verde.
+- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 13 tests de los respaldos y los 10 casos del candado, y queda en verde.
 - [ ] La descripción del PR incluye la salida de `docker compose ps`, de `check --deploy` y del ensayo de restauración del servidor, sin IPs públicas ni datos de residentes.
 - [ ] Capturas: el login en un celular del hogar con el candado válido, y la demo local con los datos del mock.
 - [ ] Si el código de los scripts cambió respecto de la referencia (pasos 2 a 4), esta guía está actualizada.
@@ -1645,7 +1709,8 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `mkcert` dice `failed to read the CA key` al renovar | La llave de la CA se borró de la PC, como pide el paso 9 | Sección 8.5: recupérala del resguardo |
 | `make reset` o `make mock` se niegan en la demo o en desarrollo, con el nombre de la demo | Tu `.env` tiene `RESPALDO_DESTINATARIO` definida, o existe `/etc/cron.d/hogar`: son señales del servidor (paso 4) | Quítala del `.env`: solo el servidor la lleva |
 | El Hogar del servidor se llama "Hogar Gerontológico Demo" | No se cambió `HOGAR_NOMBRE` antes del primer `make migrate` | La migración no se repite: con el servidor recién instalado y sin datos, `docker compose down -v`, corrige `.env` y vuelve al paso 10. Con datos, cambia el nombre desde la base, con cuidado |
-| `make reset` o `make mock` se niegan aunque `.env` tiene el nombre de la demo | `.env` con fin de línea CRLF: el valor arrastra un `\r` | `sed -i 's/\r$//' .env` |
+| `make reset` o `make mock` se niegan aunque `.env` tiene el nombre de la demo | `HOGAR_NOMBRE` exportada en tu sesión con otro valor (en Windows, también con el de la demo, por la codificación). Desde HB-10, un `.env` en CRLF ya no es la causa: se quita el `\r` | `unset HOGAR_NOMBRE` |
+| `backup_db: no está la llave pública` con `make backup` en Git Bash, aunque `gpg --list-keys` la muestra | El `make` de GnuWin32 convierte `GNUPGHOME` a `C:/...`, y el `gpg` de Git Bash no la entiende | `export MSYS2_ENV_CONV_EXCL=GNUPGHOME`, o `./scripts/backup_db.sh` directo (nota del paso 6) |
 | `make reset` o `make mock` se niegan en tu equipo de desarrollo o en la demo | Tu `.env` tiene un `HOGAR_NOMBRE` distinto del de la demo, o en Windows lo pasaste por la línea de comandos | Coméntalo o pon el de la demo en `.env` (nota del paso 4) |
 | `make reset` se niega durante el ensayo del paso 6 | Exportaste `RESPALDO_DESTINATARIO` en la sesión: el candado la toma como señal del servidor | `unset RESPALDO_DESTINATARIO`, o haz `make reset && make mock` antes del `export` (paso 6). Nunca desactives el candado |
 | `backup_db: el disco externo no está montado en /mnt/respaldos` en tu equipo de desarrollo | Sin `RESPALDO_SIN_DISCO=1`, el respaldo exige el disco | `RESPALDO_SIN_DISCO=1`, como en el paso 6. Nunca en el servidor |

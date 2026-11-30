@@ -61,11 +61,13 @@ services:
     # Sin "ports": el 8000 solo es visible para nginx dentro de la red frontend
 
   nginx:
-    image: nginx:1.30.7-alpine     # versión fija (ADR-0025)
+    image: nginx:1.30.7-alpine     # versión fija (ADR-0026)
     restart: unless-stopped
+    # NGINX_IP (HB-10): solo la demo la define, con 127.0.0.1 en su .env, para no publicar en la
+    # red local. Sin ella, como desde HB-04: en todas las interfaces, IPv4 e IPv6 (el servidor del hogar)
     ports:
-      - "80:80"      # solo redirige a 443
-      - "443:443"
+      - "${NGINX_IP:+${NGINX_IP}:}80:80"      # solo redirige a 443
+      - "${NGINX_IP:+${NGINX_IP}:}443:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro

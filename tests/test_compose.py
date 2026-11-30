@@ -1,0 +1,87 @@
+"""docker-compose.yml: los puertos de nginx según NGINX_IP (HB-10, sección 0.5; plan, decisión 5).
+
+Con NGINX_IP, nginx publica los puertos 80 y 443 solo en esa IP (la demo usa 127.0.0.1); sin
+ella, como desde HB-04: en todas las interfaces, y web y db sin publicar ninguno. Lo revisa
+docker compose config, que no levanta nada, con un .env temporal copiado de .env.example. Sin
+docker en el PATH, se omite.
+
+Rojo esperado: test_con_nginx_ip_publica_solo_en_esa_ip falla porque los puertos de nginx no
+tienen host_ip. test_sin_nginx_ip_publica_como_hasta_ahora nace en verde (regresión de HB-04):
+se valida poniendo una IP fija en los puertos de nginx.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[1]
+
+pytestmark = pytest.mark.skipif(shutil.which("docker") is None, reason="sin docker en el PATH")
+
+
+def _claves_de(texto):
+    return {m.group(1) for m in re.finditer(r"^([A-Za-z_][A-Za-z0-9_]*)=", texto, flags=re.MULTILINE)}
+
+
+def compose_config(tmp_path, nginx_ip=None):
+    """Los servicios de docker compose config --format json, con un .env copiado de .env.example."""
+    ejemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")  # en modo texto: queda en LF
+    contenido = ejemplo if ejemplo.endswith("\n") else ejemplo + "\n"
+    if nginx_ip is not None:
+        contenido += f"NGINX_IP={nginx_ip}\n"
+    env_file = tmp_path / ".env"
+    env_file.write_text(contenido, encoding="utf-8", newline="\n")
+    # Sin NGINX_IP ni las variables de .env.example en el entorno: manda el archivo
+    fuera = _claves_de(ejemplo) | {"NGINX_IP"}
+    entorno = {clave: valor for clave, valor in os.environ.items() if clave not in fuera}
+    resultado = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "--env-file",
+            str(env_file),
+            "-f",
+            str(RAIZ / "docker-compose.yml"),
+            "config",
+            "--format",
+            "json",
+        ],
+        cwd=RAIZ,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=entorno,
+        check=False,
+        timeout=60,
+    )
+    assert resultado.returncode == 0, resultado.stderr
+    return json.loads(resultado.stdout)["services"]
+
+
+def puertos_de_nginx(servicios):
+    """Los puertos 80 y 443 de nginx, por su puerto del contenedor."""
+    puertos = {int(p["target"]): p for p in servicios["nginx"].get("ports", [])}
+    # Control: los 2 puertos de HB-04 están, para no pasar con una lista vacía
+    assert {80, 443} <= set(puertos), servicios["nginx"].get("ports")
+    return puertos[80], puertos[443]
+
+
+def test_con_nginx_ip_publica_solo_en_esa_ip(tmp_path):
+    # Scenario: La demo publica solo en 127.0.0.1 (HB-10, sección 0.5)
+    for puerto in puertos_de_nginx(compose_config(tmp_path, "127.0.0.1")):
+        assert puerto.get("host_ip") == "127.0.0.1", puerto
+
+
+def test_sin_nginx_ip_publica_como_hasta_ahora(tmp_path):
+    # Scenario: Sin NGINX_IP, como hasta ahora (HB-04; HB-10, sección 0.5). Regresión
+    servicios = compose_config(tmp_path)
+    for puerto in puertos_de_nginx(servicios):
+        assert not puerto.get("host_ip"), puerto
+        assert str(puerto.get("published")) == str(puerto["target"]), puerto  # 80:80 y 443:443
+    assert not servicios["web"].get("ports"), servicios["web"].get("ports")
+    assert not servicios["db"].get("ports"), servicios["db"].get("ports")

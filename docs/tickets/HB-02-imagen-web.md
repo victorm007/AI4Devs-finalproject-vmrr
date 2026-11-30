@@ -60,7 +60,7 @@ AI4Devs-finalproject-vmrr/
             ├── __init__.py         # NUEVO (vacío)
             ├── base.py             # NUEVO: configuración común, valores sensibles del entorno
             ├── local.py            # NUEVO: desarrollo y CI
-            └── prod.py             # NUEVO: servidor del hogar y VPS
+            └── prod.py             # NUEVO: servidor del hogar y demo local
 ```
 
 ---
@@ -221,10 +221,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 from .base import *  # noqa: F403
 ```
 
-**2.4 `app/config/settings/prod.py`** (servidor del hogar y VPS):
+**2.4 `app/config/settings/prod.py`** (servidor del hogar y demo local):
 
 ```python
-"""Producción: servidor del hogar y VPS (readme, sección 2.4).
+"""Producción: servidor del hogar y demo local (readme, sección 2.4; ADR-0026).
 
 HB-04 agrega aquí los ajustes de HTTPS detrás de nginx.
 """
@@ -376,7 +376,7 @@ app/test-results/
 SECRET_KEY=cambia-esto-por-una-clave-larga-y-aleatoria
 DEBUG=False
 ALLOWED_HOSTS=localhost,127.0.0.1
-# config.settings.local en desarrollo; config.settings.prod en el servidor del hogar y el VPS
+# config.settings.local en desarrollo; config.settings.prod en el servidor del hogar y en la demo
 DJANGO_SETTINGS_MODULE=config.settings.local
 
 # Imagen de web: true instala pytest, ruff y djLint (desarrollo); false en producción
