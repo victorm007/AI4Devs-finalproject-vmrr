@@ -698,10 +698,10 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
 
-**Avance al 29 de noviembre de 2026:**
-- **Terminado:** 12 tickets (HB-01 a HB-09 y TK-01 a TK-03), con 36 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 9 tickets con 30 puntos (28 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día, lo pendiente cabe justo hasta el 5 de diciembre: son de 27 a 31 puntos en 6 o 7 días, contra 30 pendientes. Si no alcanza, HU-05 es lo primero que sale.
+**Avance al 30 de noviembre de 2026:**
+- **Terminado:** 13 tickets (HB-01 a HB-09 y TK-01 a TK-04), con 41 puntos, unos 3 puntos por ticket.
+- **Pendiente:** 8 tickets con 25 puntos (23 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día (unos 4.5 puntos), lo pendiente cabe justo hasta el 5 de diciembre: son de 22 a 27 puntos en 5 o 6 días, contra 25 pendientes. Si no alcanza, HU-05 es lo primero que sale.
 - **Margen:** es poco, por 3 motivos:
   - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
   - TK-06, TK-07 y HB-10 valen 5 puntos cada uno.

@@ -486,12 +486,14 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 **`feat(conteos): servicio de conteo físico con foto del saldo y cierre (TK-06)`** · HU-03
 
+> **Ejemplo, todavía no es un PR real.** TK-06 está documentado (Ticket 6 de la sección 6) pero no implementado. Las marcas ✔, la revisión y las lecciones son ilustrativas y se reemplazarán por las reales al implementarlo. "Pull Request 3" es el número del ejemplo en esta sección, no el del PR #3 de GitHub, que reúne TK-01 a TK-04 en la rama `final-project-vmrr` y donde entrará también TK-06.
+
 | Campo | Valor |
 |---|---|
 | Rama | `feature/TK-06-servicio-conteos` → `main` |
 | Ticket / historia | TK-06 / HU-03 (Ticket 6 de la sección 6, 5 puntos) · guía [`TK-06-servicio-conteos.md`](docs/tickets/TK-06-servicio-conteos.md). La pantalla del conteo llega en TK-07 |
 | Depende de | PR de TK-01 (tablas y *triggers* de conteos) y PR 1 (TK-02), ya integrados |
-| Puntos de integración | Consume 1, 2, 4, 7, 8 y 11. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
+| Puntos de integración | Consume 1, 2, 3, 4, 7, 8 y 11. **Provee 2 nuevos:** `apps/conteos/services.py`, `selectors.py` y sus excepciones (punto 12) y los permisos de los grupos sobre los conteos (punto 18), que consumirá TK-07 |
 
 **Qué cambia y por qué.** Implementa la mecánica del conteo de HU-03 (sección 5): iniciar un conteo por entidad y período, capturar o recapturar cada renglón guardando la **foto** del saldo registrado en ese momento, y cerrarlo. La diferencia la calcula la base de datos (columna generada). El conteo **no ajusta existencias**: TK-07 resolverá cada diferencia con los formularios de TK-04, que llaman a `services.dar_de_baja` o `registrar_entrada` de TK-02. Los selectores entregan a la pantalla los renglones, con los pendientes sin lo registrado (conteo a ciegas). Incluye la migración de permisos de los grupos para `conteos`, con el mismo patrón que `inventario/0003`, y la de `uq_conteo_en_proceso`.
 

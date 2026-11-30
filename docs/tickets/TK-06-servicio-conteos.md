@@ -1,10 +1,10 @@
 # TK-06 · Guía paso a paso: servicio de conteos físicos
 
-> **Ticket:** [readme, sección 6, TK-06](../../readme.md#6-tickets-de-trabajo) · **Tipo:** backend (servicio, selectores y 2 migraciones) · **Estimación:** 5 puntos · **Rama:** `feature/TK-06-servicio-conteos`
+> **Ticket:** [readme, sección 6, TK-06](../../readme.md#6-tickets-de-trabajo) · **Tipo:** backend (servicio, selectores y 2 migraciones) · **Estimación:** 5 puntos · **Rama:** la rama de trabajo en curso (hoy `final-project-vmrr`, con el PR #3 abierto); solo si empiezas desde `main`, `feature/TK-06-servicio-conteos`
 >
 > Esta guía explica **cómo** hacerlo. El **qué** y el **porqué** están en el ticket, en HU-03 (sección 5), en la sección 3.2 ("Conteos físicos") y en ADR-0015. Si algo de esta guía contradice al readme, manda el readme: avisa en el PR.
 >
-> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** los puntos 12 (servicio y selectores del conteo) y 18 (permisos de los grupos sobre `conteos`), y **consume** los puntos 1, 2, 4, 7, 8 y 11. No cambies un punto que provees sin avisar en el PR. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 8: del conteo a la baja que resuelve su diferencia.
+> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** los puntos 12 (servicio y selectores del conteo) y 18 (permisos de los grupos sobre `conteos`), y **consume** los puntos 1, 2, 3, 4, 7, 8 y 11. No cambies un punto que provees sin avisar en el PR. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 8: del conteo a la baja que resuelve su diferencia.
 
 **Resultado al terminar:**
 - **El conteo, de punta a punta, sin pantallas.** `apps/conteos/services.py` inicia un conteo por Entidad y período, captura o recaptura cada renglón con la **foto** del saldo registrado en ese momento, y lo cierra. Cada regla de HU-03 tiene su excepción con un `code` estable, para que la pantalla de TK-07 muestre un mensaje y nunca un `500`.
@@ -34,11 +34,12 @@
 ### 0.2 Requisitos previos
 
 - TK-01 y TK-02 integrados: las tablas, restricciones y *triggers* de conteos (`conteos/0001` a `0005`), los *fixtures* `datos_demo`, `demo` y `como_app_user`, y `inventario/services.py`.
-- **Este ticket no necesita TK-04** (formularios), pero va después de él en el orden del backlog. TK-07 necesita los 2.
+- **El código de este ticket no necesita TK-04** (formularios), pero va después de él en el camino crítico, y su escenario de integración se suma a los 7 de TK-03 y TK-04. TK-07 necesita los 2.
 - El mock cargado en tu base de desarrollo (`make mock`), para la prueba manual de la sección 5.
+- **La rama** (`CLAUDE.md`, sección Git): si ya estás en una rama de trabajo que no es `main` (hoy `final-project-vmrr`, con el PR #3 abierto), sigue en ella. Solo desde `main` se crea `feature/TK-06-servicio-conteos`.
 
 ```bash
-git switch main && git pull
+git branch --show-current     # si dice main: git pull y git switch -c feature/TK-06-servicio-conteos
 while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
 dj()    { docker compose exec web python manage.py "$@"; }
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
@@ -49,7 +50,6 @@ dj showmigrations conteos
 dj shell -c "from apps.conteos.models import ConteoFisico; print(ConteoFisico.Estado.values)"
 # ['EN_PROCESO', 'CERRADO']
 dtest apps/conteos apps/accounts -q     # todo en verde antes de empezar
-git switch -c feature/TK-06-servicio-conteos
 ```
 
 ### 0.3 Cómo funciona el conteo (lee esto antes de programar)
@@ -91,7 +91,7 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-06).
 | Pendiente | Origen | Qué hace este ticket |
 |---|---|---|
 | Varios `inventario.services` en una sola `atomic` acumulan bloqueos de `existencia` fuera del orden de `entidad_id` | Revisión de TK-02 (`aa2dcee`), fuera de alcance | `conteos/services.py` no llama a `inventario.services` (idea 1 de la sección 0.3). Cada diferencia se resuelve desde TK-07 con un formulario de TK-04, que es una transacción por movimiento. Un test lo fija (`test_el_conteo_no_escribe_en_el_inventario`) |
-| `EXPLAIN` de la consulta 2b: que `ix_detalle_con_diferencia`, declarado por Django como `NOT (diferencia = 0)`, sirva para `diferencia <> 0` | Revisión de TK-01, hallazgo 8 | Un test `lento` en `test_esquema.py` con las 2 formas de escribir la consulta (la del ORM y la de la sección 3.3). Ninguna pantalla del MVP usa la consulta 2b, así que no se crea un selector sin uso (criterio "sin código muerto"): el test escribe la consulta tal como la escribirá quien la use (V2, `GET /conteos`) |
+| `EXPLAIN` de la consulta 2b: que `ix_detalle_con_diferencia`, declarado por Django como `NOT (diferencia = 0)`, sirva para `diferencia <> 0` | Revisión de TK-01, hallazgo 8 | Un test `lento` en `test_esquema.py` con la consulta 2b completa (con el `JOIN` a `conteo_fisico` y el `ORDER BY`), escrita de las 2 formas: como el ORM (`NOT (diferencia = 0)`) y como la sección 3.3 (`diferencia <> 0`). Prueba lo que pide el pendiente, que el predicado del índice parcial se empareja con las 2 formas; **no** prueba que el planificador lo elija en producción, donde `ix_detalle_medicamento_conteo` también cubre la consulta (por eso el test lo quita dentro de su transacción). Ninguna pantalla del MVP usa la consulta 2b, así que no se crea un selector sin uso (criterio "sin código muerto") |
 | Los permisos de los grupos sobre `conteos` cambian los conjuntos exactos de `test_grupos.py`, `test_admin_usuarios.py` y la spec de `accounts` | Lección de TK-01 (disputa 1) | Se suman en el mismo cambio: 10 permisos para *Solo lectura* y 25 para *Lectura y escritura* (paso 3) |
 | La próxima migración de `conteos` es la `0006` | Segunda revisión de TK-01, menor 4 | `0006_permisos_grupos.py`, que depende de `0005_detalle_conteo_bloqueo` y de `accounts/0003_grupos` (paso 3) |
 | Un solo conteo `EN_PROCESO` por Entidad: `ConteoEnProceso` en el servicio y `uq_conteo_en_proceso` en la base; hoy la spec y `test_esquema.py` fijan la lista exacta de índices de `conteo_fisico` | Decisión del dueño del producto al completar HU-03 | `0007_conteo_en_proceso.py` (paso 4); se suma a la lista exacta del test y de la spec (requisito MODIFIED); se prueban los 2 lados: el mensaje del servicio y el rechazo de la base con 2 inserciones simultáneas |
@@ -137,8 +137,8 @@ No crees fixtures nuevos: TK-01 ya dejó los que necesitas.
 |---|---|---|
 | `datos_demo`, `demo` | `app/conftest.py` | `demo.hogar`, `demo.maria`, `demo.jose`, `demo.carmen`, `demo.operador`, `demo.med["Losartán"]`, `demo.motivo["MERMA"]` |
 | `como_app_user` | `app/conftest.py` | Los tests del servicio y de los selectores corren con los permisos de la aplicación |
-| `ejecutar_sql`, `saldo` | `app/pruebas.py` | SQL directo (egresar a José Luis, dar de baja Hyzaar) y el saldo de una Entidad |
-| `conectar_como_app_user`, `dos_conexiones` | `app/apps/conteos/tests/test_esquema.py` (TK-01) | Conexiones propias de psycopg para las pruebas de bloqueo |
+| `ejecutar_sql`, `saldo` | `app/pruebas.py` | SQL directo y el saldo de una Entidad. La preparación de datos (egresar a José Luis, dar de baja Hyzaar, cerrar un conteo a mano) y la lectura de `v_conciliacion_existencia` van con `rol="app_owner"`, como en TK-02: son preparación y comprobación, no la aplicación |
+| `conectar_como_app_user`, `dos_conexiones` | `app/apps/conteos/tests/test_esquema.py` (TK-01) | Conexiones propias de psycopg para las pruebas de bloqueo de la base. `test_concurrencia.py` tiene su propia copia de `conectar_como_app_user` (no importa de otro archivo de tests), como `inventario/tests/test_concurrencia.py` |
 
 Los datos del mock que usan los tests (sección 3.4):
 
@@ -164,12 +164,21 @@ dtest apps/conteos/tests/test_concurrencia.py -q
 # ImportError: cannot import name 'services' from 'apps.conteos'
 dtest apps/conteos/tests/test_esquema.py -q
 # Fallan los nuevos de uq_conteo_en_proceso (DID NOT RAISE / "no existe el índice") y
-# test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]; el EXPLAIN de la 2b va con -m lento
+# test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]
 dtest apps/accounts/tests/test_grupos.py apps/accounts/tests/test_admin_usuarios.py -q
-# Fallan los 3 que fijan los conjuntos de permisos: faltan los de conteos
+# Fallan los 3 que fijan los conjuntos de permisos (faltan los de conteos)
 dtest apps/inventario/tests/test_integracion.py -q
 # Falla solo el escenario nuevo (ImportError dentro del test); los 7 anteriores siguen en verde
 ```
+
+**Tests que nacen en verde** (decláralos en el plan de `implementar-ticket`, con su motivo):
+
+| Test | Por qué pasa antes de implementar | Cómo se valida |
+|---|---|---|
+| `test_un_conteo_cerrado_no_cuenta_para_uq_conteo_en_proceso` (`test_esquema.py`) | Es el control del rechazo nuevo: un conteo del Hogar insertado ya `CERRADO` se guarda con o sin el índice | Junto con `test_la_base_rechaza[segundo-en-proceso]`, que sí está en rojo: los 2 juntos prueban que el rechazo se debe al estado |
+| `test_la_consulta_2b_usa_ix_detalle_con_diferencia` (`test_esquema.py`, `lento`) | Comprueba un índice que existe desde TK-01; es el pendiente de la revisión de TK-01 | Se valida al revés: si el predicado no emparejara, el plan mostraría otro índice o un *Seq Scan*. Corre también sin `-m lento` (con `dtest` sin filtro, y en `make test`) |
+
+Los tests `lento` no se excluyen solos: los quita el `-m "not e2e and not lento"` del CI. Con `dtest <archivo>` corren todos.
 
 > **Ojo con el escenario de integración:** importa `apps.conteos.services` **dentro** de la función de test, no arriba del archivo. Si lo importas arriba, el error de importación tumba los 7 escenarios de TK-03 y TK-04, que deben seguir en verde mientras dura el rojo.
 
@@ -180,7 +189,7 @@ Así avanza el rojo con cada paso:
 | Paso 3 (permisos) | `dtest apps/accounts -q` | Todos pasan |
 | Paso 4 (índice) | `dtest apps/conteos/tests/test_esquema.py -q` | Todos pasan |
 | Paso 5 (excepciones) | `dtest apps/conteos/tests/test_services.py -q` | Fallan con `ImportError` de `services` (las excepciones ya importan) |
-| Paso 6, `iniciar_conteo` | `dtest apps/conteos/tests/test_services.py -k "iniciar or periodo or egresado or segundo" -q` | Todos pasan |
+| Paso 6, `iniciar_conteo` | `dtest apps/conteos/tests/test_services.py -k "(iniciar or periodo or egresado or segundo or mensaje) and not otro" -q` | Todos pasan (`test_se_puede_iniciar_otro_*` también captura y cierra: pasa con `cerrar_conteo`) |
 | Paso 6, `capturar_renglon` | `dtest apps/conteos/tests/test_services.py -k "capturar or recapturar or cantidad or agregar" -q` | Todos pasan |
 | Paso 6, `cerrar_conteo` | `dtest apps/conteos/tests/test_services.py apps/conteos/tests/test_concurrencia.py -q` | Todos pasan |
 | Paso 7 (selectores) | `dtest apps/conteos/tests/test_selectors.py -q` | Todos pasan |
@@ -246,11 +255,22 @@ class Migration(migrations.Migration):
 
 Cuántos quedan (punto de integración 18): *Solo lectura*, 8 + 2 = **10**; *Lectura y escritura*, 19 + 6 = **25**. Ningún `delete_`.
 
-Busca todos los tests que fijan esos conjuntos, para no olvidar ninguno:
+Busca todos los tests que fijan esos conjuntos, para no olvidar ninguno. Hay 2 clases de aserciones: las de los permisos (códigos y cuentas) y la de **las apps** de los permisos:
 
 ```bash
-git grep -n "view_motivobaja\|== 8\|== 19\|8 permisos\|19 (igualdad" -- app/apps/accounts openspec/specs/accounts
+git grep -nE "view_motivobaja|== 8|== 19|8 permisos|19 \(igualdad|app_label|\"inventario\"\}" \
+    -- app/apps/accounts openspec/specs/accounts
 ```
+
+Lo que debe cambiar:
+
+| Archivo | Aserción | Pasa a |
+|---|---|---|
+| `test_grupos.py`, `test_solo_lectura_solo_puede_ver` | Los 8 `view_` y su unión por app | Los 10, con `CONTEOS_SOLO_LECTURA` (sección 3.5) |
+| `test_grupos.py`, `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra` | `len(permisos) == 19` y su unión por app | 25, con `CONTEOS_LECTURA_Y_ESCRITURA` |
+| `test_grupos.py`, el mismo test (líneas 121-127) | `apps_de_los_permisos == {"catalogo", "entidades", "inventario"}` y su comentario | `{"catalogo", "conteos", "entidades", "inventario"}` |
+| `test_admin_usuarios.py`, `test_los_grupos_no_se_cambian_a_mano` | `len(permisos) == 8` y los comentarios "sus 8 permisos" (líneas 225 y 241) | 10: "los 5 de HB-08, los 3 de TK-01 y los 2 de TK-06" |
+| `openspec/specs/accounts/spec.md` | El requisito de los grupos y sus Scenarios de 8 y 19 permisos | 10 y 25, con los de conteos (requisito MODIFIED en el cambio de OpenSpec) |
 
 ```bash
 ./scripts/migrate.sh && dtest apps/accounts -q     # verde
@@ -279,7 +299,7 @@ dj sqlmigrate conteos 0007
 ./scripts/migrate.sh conteos 0005 && ./scripts/migrate.sh              # se revierte y se vuelve a aplicar
 ```
 
-> **Por qué no es un índice duplicado de la FK** (sección 3.3, ADR-0018): es parcial, solo cubre los conteos en proceso, y su propósito es la integridad, no una consulta. `test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]` pasa a esperar `{"ix_conteo_entidad_periodo", "uq_conteo_en_proceso"}`, y el Scenario de la spec, igual.
+> **Por qué no es un índice duplicado de la FK** (sección 3.3): es parcial y solo cubre los conteos en proceso. Tiene 2 usos: es la última barrera de la regla (ADR-0005) y atiende la consulta con la que el servicio busca el conteo abierto de una Entidad (`_conteo_en_proceso`, `entidad_id = ... AND estado = 'EN_PROCESO'`), como pide ADR-0018. `test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]` pasa a esperar `{"ix_conteo_entidad_periodo", "uq_conteo_en_proceso"}`, y el Scenario de la spec, igual.
 
 ### Paso 5. Excepciones de dominio (≈ 20 min)
 
@@ -372,7 +392,7 @@ pública:
 - devuelve el conteo o el renglón, o lanza una excepción de conteos.exceptions.
 
 El conteo NO ajusta Existencias (ADR-0015): nunca escribe en existencia ni en movimiento, ni
-llama a inventario.services. La foto del saldo se lee de existencia sin bloquearla.
+llama al servicio de inventario. La foto del saldo se lee de existencia sin bloquearla.
 
 Bloqueo: capturar_renglon y cerrar_conteo bloquean la fila del conteo con FOR NO KEY UPDATE
 antes de mirar su estado. Es el único bloqueo de este módulo, así que no hay orden que cuidar
@@ -620,6 +640,8 @@ def cerrar_conteo(*, conteo: ConteoFisico) -> ConteoFisico:
 
 > **Por qué se relee `diferencia`.** Es un `GeneratedField`: la calcula PostgreSQL. Al crear el renglón, Django la lee del `RETURNING` del `INSERT`, pero al actualizarlo no. `refresh_from_db(fields=["diferencia"])` cuesta una consulta y deja el renglón al día en los 2 casos. **Compruébalo** con `test_recapturar_*`: el código de esta guía nunca se ha ejecutado.
 
+> **El formato de la cantidad lo cuida el formulario, no el servicio** (como en TK-02). `_validar_cantidad_fisica` acepta lo que acepta `Decimal`: `" 5 "`, `"1_0"` (lo lee como 10), `"1e2"` y dígitos de otros alfabetos. El campo de la captura de TK-07 debe aceptar solo dígitos ASCII y un punto con hasta 2 decimales, incluido el 0, como `CantidadField` de TK-04 (que exige más de 0). Está anotado en `pendientes.md`, sección TK-07, junto al pendiente de TK-05 que movería esas reglas al servicio para la V2.
+
 ### Paso 7. `selectors.py`: los renglones y la lista de conteos (≈ 45 min)
 
 Las lecturas que usará la pantalla de TK-07 (punto de integración 12) viven aquí, fuera de las vistas (`CLAUDE.md`, "Una sola vía de escritura").
@@ -669,6 +691,10 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
     0) que aún no tienen renglón. No llevan lo registrado: ni siquiera se lee (conteo a ciegas).
     Un conteo CERRADO muestra solo lo que se capturó: es la evidencia de lo que se encontró.
     Ordenados por nombre sin acentos, concentración e id. 2 consultas, sin N+1.
+
+    Usa el estado de la instancia que recibe, sin releerlo: pásale el conteo recién leído de
+    la base (la vista lo lee en cada petición) o el que devuelve cerrar_conteo, nunca una
+    instancia anterior a un cierre.
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
@@ -743,11 +769,10 @@ El rojo del paso 2 solo prueba que las funciones no existían. Comprueba además
 
 ```bash
 dtest apps/conteos/tests/test_concurrencia.py -k "espera" -q
-# Deben fallar los 2: la captura recibe el error del trigger (InternalError) en lugar de
-# ConteoCerrado, y el cierre de un conteo vacío lanza ConteoSinRenglones sin esperar al renglón
+# Deben fallar los 2: Failed: nadie esperó en 'FOR NO KEY UPDATE'
 ```
 
-Vuelve a poner el bloqueo y confirma que pasan. Después ejecuta los comandos de la sección 5 y completa la lista de la sección 6.
+Los 2 fallan en `esperar_a_que_espere("FOR NO KEY UPDATE")` con "nadie esperó": sin el bloqueo, el servicio no espera en esa sentencia sino en el `INSERT` del renglón (el `FOR SHARE` del *trigger*) o en ninguna. Vuelve a poner el bloqueo y confirma que pasan. Después ejecuta los comandos de la sección 5 y completa la lista de la sección 6.
 
 ---
 
@@ -758,7 +783,8 @@ Todos corren contra PostgreSQL real y **como `app_user`** (`como_app_user`, o `S
 | Scenario de HU-03 o criterio de TK-06 | Test | Archivo |
 |---|---|---|
 | Iniciar un conteo | `test_iniciar_un_conteo` y `test_al_iniciar_los_pendientes_no_muestran_lo_registrado` | `test_services.py`, `test_selectors.py` |
-| Un segundo conteo de la misma Entidad | `test_un_segundo_conteo_de_la_misma_entidad` | `test_services.py` |
+| Un segundo conteo de la misma Entidad | `test_un_segundo_conteo_de_la_misma_entidad` y `test_el_mensaje_de_conteo_en_proceso` | `test_services.py` |
+| Para iniciar otro hay que cerrar el abierto (regla de HU-03): un conteo cerrado no lo impide | `test_se_puede_iniciar_otro_conteo_tras_cerrar_el_anterior` | `test_services.py` |
 | Período inválido | `test_periodo_invalido` y `test_un_periodo_de_un_dia_es_valido` | `test_services.py` |
 | Contar a un residente egresado | `test_contar_a_un_residente_egresado` | `test_services.py` |
 | Continuar un conteo en proceso y ver diferencias | `test_los_renglones_del_conteo_2` | `test_selectors.py` |
@@ -768,7 +794,7 @@ Todos corren contra PostgreSQL real y **como `app_user`** (`como_app_user`, o `S
 | Cantidad contada inválida | `test_cantidades_invalidas` y `test_cantidades_validas` | `test_services.py` |
 | Cerrar el conteo (y las Existencias no cambian) | `test_cerrar_el_conteo` | `test_services.py` |
 | Cerrar sin renglones | `test_cerrar_sin_renglones` | `test_services.py` |
-| Consultar un conteo cerrado | `test_los_renglones_de_un_conteo_cerrado` y `test_un_conteo_cerrado_no_se_captura` | `test_selectors.py`, `test_services.py` |
+| Consultar un conteo cerrado | `test_los_renglones_de_un_conteo_cerrado`, `test_un_conteo_cerrado_no_muestra_pendientes` y `test_un_conteo_cerrado_no_se_captura` | `test_selectors.py`, `test_services.py` |
 | Lista de conteos | `test_la_lista_de_conteos` | `test_selectors.py` |
 | Resolver una diferencia (el renglón conserva su foto) | `test_resolver_una_diferencia_no_cambia_el_renglon` y el escenario 8 de integración | `test_services.py`, `test_integracion.py` |
 | Usuario de solo lectura (sus permisos) | `test_solo_lectura_solo_puede_ver` y `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra` | `accounts/tests/test_grupos.py` |
@@ -776,6 +802,7 @@ Todos corren contra PostgreSQL real y **como `app_user`** (`como_app_user`, o `S
 | 2 inicios, 2 cierres, captura y cierre simultáneos | `test_concurrencia.py` (sección 3.3) | `test_concurrencia.py` |
 | El conteo nunca escribe en el inventario | `test_el_conteo_no_escribe_en_el_inventario` | `test_services.py` |
 | `ix_detalle_con_diferencia` sirve para la consulta 2b | `test_la_consulta_2b_usa_ix_detalle_con_diferencia` (`lento`) | `test_esquema.py` |
+| Los selectores usan sus índices (consulta 2a y lista por Entidad) | `test_los_renglones_usan_uq_detalle_conteo` y `test_listar_por_entidad_usa_su_indice` (`lento`) | `test_selectors.py` |
 
 Los escenarios que dependen de la pantalla (resaltar en rojo, los botones, "no hay opciones para editarlo", el `403` de *Solo lectura*) son de TK-07.
 
@@ -816,9 +843,13 @@ def foto_del_inventario() -> tuple[list, int]:
 
 @pytest.fixture(autouse=True)
 def todo_cuadra_al_terminar(datos_demo):
-    """Después de cada test, todos los saldos cuadran con sus Movimientos (punto 8)."""
+    """Después de cada test, todos los saldos cuadran con sus Movimientos (punto 8).
+
+    Se lee como app_owner, como en TK-02: es una comprobación, no la aplicación.
+    """
     yield
-    assert ejecutar_sql("SELECT count(*) FROM v_conciliacion_existencia") == [(0,)]
+    filas = ejecutar_sql("SELECT count(*) FROM v_conciliacion_existencia", rol="app_owner")
+    assert filas == [(0,)]
 
 
 @pytest.fixture
@@ -854,6 +885,34 @@ def test_un_segundo_conteo_de_la_misma_entidad(demo):
     assert ConteoFisico.objects.count() == antes
 
 
+def test_el_mensaje_de_conteo_en_proceso(demo):
+    # De un Residente, con su nombre completo; y sin número, si el abierto ya no se encontró
+    abierto = services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+    with pytest.raises(ConteoEnProceso) as error:
+        services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+    assert str(error.value) == (
+        f"Ya hay un conteo en proceso de Carmen Torres Vega (conteo #{abierto.pk}). "
+        "Ciérralo antes de iniciar otro."
+    )
+    assert str(ConteoEnProceso(conteo_id=None, entidad=demo.hogar)) == (
+        "Ya hay un conteo en proceso del Hogar. Ciérralo antes de iniciar otro."
+    )
+
+
+def test_se_puede_iniciar_otro_conteo_tras_cerrar_el_anterior(demo):
+    # María solo tiene el conteo 1, CERRADO: un conteo cerrado no impide iniciar otro
+    nuevo = services.iniciar_conteo(usuario=demo.operador, entidad=demo.maria, **OCTUBRE)
+    assert nuevo.estado == ConteoFisico.Estado.EN_PROCESO
+    # El Hogar, después de cerrar el conteo 2, también
+    conteo_2 = ConteoFisico.objects.get(pk=2)
+    for nombre, contadas in (("Losartán", 20), ("Tempra", 0)):
+        services.capturar_renglon(conteo=conteo_2, medicamento=demo.med[nombre],
+                                  cantidad_fisica=contadas)
+    services.cerrar_conteo(conteo=conteo_2)
+    otro = services.iniciar_conteo(usuario=demo.operador, entidad=demo.hogar, **OCTUBRE)
+    assert otro.pk != 2
+
+
 def test_periodo_invalido(demo):
     with pytest.raises(DatoInvalido) as error:
         services.iniciar_conteo(
@@ -875,7 +934,7 @@ def test_un_periodo_de_un_dia_es_valido(demo):
 
 def test_contar_a_un_residente_egresado(demo):
     ejecutar_sql("UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' "
-                 "WHERE entidad_id = 102")
+                 "WHERE entidad_id = 102", rol="app_owner")   # preparación, como en TK-02
     jose = Entidad.objects.select_related("residente").get(pk=102)
     assert not jose.activa                       # control: de verdad egresó
     conteo = services.iniciar_conteo(usuario=demo.operador, entidad=jose, **OCTUBRE)
@@ -930,7 +989,8 @@ def test_agregar_un_medicamento_que_no_esta_registrado(demo):
 
 def test_no_se_agrega_un_medicamento_dado_de_baja(demo):
     # Hyzaar no tiene existencias en ninguna Entidad: tg_medicamento_baja deja darlo de baja
-    ejecutar_sql("UPDATE medicamento SET activo = false WHERE nombre_comercial = 'Hyzaar'")
+    ejecutar_sql("UPDATE medicamento SET activo = false WHERE nombre_comercial = 'Hyzaar'",
+                 rol="app_owner")
     conteo = services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
     with pytest.raises(DatoInvalido) as error:
         services.capturar_renglon(conteo=conteo, medicamento=demo.med["Hyzaar"],
@@ -971,12 +1031,14 @@ def test_cantidades_validas(demo, conteo_2, cantidad):
 
 def test_cerrar_el_conteo(demo, conteo_2):
     antes = foto_del_inventario()
+    ((inicio,),) = ejecutar_sql("SELECT now()")   # inicio de la transacción del test
     for nombre, contadas in (("Losartán", 20), ("Tempra", 0)):
         services.capturar_renglon(conteo=conteo_2, medicamento=demo.med[nombre],
                                   cantidad_fisica=contadas)
     cerrado = services.cerrar_conteo(conteo=conteo_2)
     assert cerrado.estado == ConteoFisico.Estado.CERRADO
-    assert cerrado.cerrado_en is not None and cerrado.cerrado_en >= cerrado.creado_en
+    # La hora de cierre la pone la base, durante el test (no depende de la fecha del mock)
+    assert cerrado.cerrado_en is not None and cerrado.cerrado_en >= inicio
     assert foto_del_inventario() == antes                # las Existencias del Hogar no cambian
     with pytest.raises(ConteoCerrado, match="El conteo #2 está cerrado"):
         services.capturar_renglon(conteo=conteo_2, medicamento=demo.med["Losartán"],
@@ -1005,7 +1067,7 @@ Completa con los casos que faltan para cubrir cada rama de `services.py` y cumpl
 
 - **`test_resolver_una_diferencia_no_cambia_el_renglon`:** una baja de 1 Omeprazol del Hogar (`MERMA`, nota "Diferencia del conteo #2") deja el saldo en 58, y el renglón del conteo 2 sigue con 59 registradas y diferencia −1. Es el único test, junto con `test_recapturar_vuelve_a_tomar_la_foto`, que mueve Existencias: en los 2 la conciliación debe seguir vacía.
 - **`test_el_conteo_no_escribe_en_el_inventario`:** inicia, captura 3 renglones y cierra un conteo de Carmen, y `foto_del_inventario()` es la misma antes y después. Además, con `monkeypatch` sobre `apps.inventario.services` (las 4 funciones públicas reemplazadas por una que falla), el mismo flujo termina sin llamarlas.
-- **`test_capturar_con_una_instancia_vieja`:** una instancia de `ConteoFisico` leída antes de que otro cierre el conteo (`ejecutar_sql("UPDATE conteo_fisico SET estado = 'CERRADO', cerrado_en = now() WHERE id = 2")`) recibe `ConteoCerrado`, no el error del *trigger*.
+- **`test_capturar_con_una_instancia_vieja`:** una instancia de `ConteoFisico` leída antes de que otro cierre el conteo (`ejecutar_sql("UPDATE conteo_fisico SET estado = 'CERRADO', cerrado_en = now() WHERE id = 2", rol="app_owner")`) recibe `ConteoCerrado`, no el error del *trigger*.
 - **`test_fechas_que_no_son_de_calendario`:** `periodo_inicio=None`, `"2026-10-01"` o un `datetime` dan `DatoInvalido` con su campo.
 - **`test_la_nota_se_recorta`:** `"  Corte quincenal  "` se guarda recortada, y `"   "`, como `NULL`.
 - **`test_el_indice_unico_se_traduce_a_conteo_en_proceso`:** con `monkeypatch.setattr(services, "_conteo_en_proceso", ...)` que devuelve `None` la primera vez (simula la carrera), `iniciar_conteo` del Hogar llega al `INSERT`, choca con `uq_conteo_en_proceso` y lanza `ConteoEnProceso` con `conteo_id == 2`. Es la prueba determinista de la última barrera.
@@ -1071,9 +1133,20 @@ def test_los_renglones_de_un_conteo_cerrado(demo):
     ]
 
 
+def test_un_conteo_cerrado_no_muestra_pendientes(demo):
+    # El conteo 2 se cierra con Losartán y Tempra sin capturar: ya no son pendientes, porque
+    # el conteo cerrado solo muestra lo que se encontró (sin la regla, saldrían los 5)
+    conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    assert resumen(selectors.renglones_del_conteo(conteo=conteo)) == [
+        ("Aspirina Protect", 58, 58, 0),
+        ("Omeprazol", 58, 59, Decimal("-1")),
+        ("Paracetamol", 80, 80, 0),
+    ]
+
+
 def test_los_pendientes_de_un_residente_egresado(demo):
     ejecutar_sql("UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' "
-                 "WHERE entidad_id = 102")
+                 "WHERE entidad_id = 102", rol="app_owner")
     conteo = services.iniciar_conteo(usuario=demo.operador,
                                      entidad=Entidad.objects.get(pk=102),
                                      periodo_inicio=date(2026, 10, 1),
@@ -1102,7 +1175,10 @@ def test_la_lista_de_conteos(demo):
 Completa con:
 - **`test_la_lista_sin_n_mas_1`:** `django_assert_num_queries(1)` al recorrer la lista y leer `str(c.entidad)` y `c.usuario.username` de cada conteo.
 - **`test_la_lista_desempata_por_id`:** 2 conteos con el mismo `periodo_fin` (uno de Carmen y uno de José Luis) salen del más nuevo al más viejo.
-- **`test_listar_por_entidad_usa_su_indice`** (`@pytest.mark.lento`): con `SET LOCAL enable_seqscan = off`, `selectors.listar_conteos(entidad=demo.maria).explain()` contiene `ix_conteo_entidad_periodo`. Usa la técnica de `inventario/tests/test_selectors.py` (TK-03), con su misma limitación: prueba que el índice sirve, no que el planificador lo elija con estas pocas filas.
+- **`test_listar_por_entidad_usa_su_indice`** (`@pytest.mark.lento`): con `SET LOCAL enable_seqscan = off`, `selectors.listar_conteos(entidad=demo.maria).explain()` contiene `ix_conteo_entidad_periodo`.
+- **`test_los_renglones_usan_uq_detalle_conteo`** (`@pytest.mark.lento`, consulta 2a): con `SET LOCAL enable_seqscan = off`, `DetalleConteo.objects.filter(conteo_id=2).select_related("medicamento__presentacion").explain()` (la consulta de los capturados de `renglones_del_conteo`) contiene `uq_detalle_conteo`.
+
+Los 2 usan la técnica de `inventario/tests/test_selectors.py` (TK-03), con su misma limitación: prueban que el índice sirve, no que el planificador lo elija con estas pocas filas.
 
 ### 3.3 `apps/conteos/tests/test_concurrencia.py` (nuevo)
 
@@ -1120,18 +1196,42 @@ import threading
 import time
 from datetime import date
 
+import psycopg
 import pytest
 from django.db import connection
 
 from apps.conteos import services
 from apps.conteos.exceptions import ConteoCerrado
 from apps.conteos.models import ConteoFisico
-from apps.conteos.tests.test_esquema import conectar_como_app_user
 from pruebas import ejecutar_sql
 
 pytestmark = pytest.mark.django_db(transaction=True, serialized_rollback=True)
 TIEMPO_LIMITE = 20  # segundos: si un hilo se bloquea, el test falla en lugar de colgarse
 OCTUBRE = {"periodo_inicio": date(2026, 10, 1), "periodo_fin": date(2026, 10, 31)}
+
+
+def conectar_como_app_user() -> psycopg.Connection:
+    """Una conexión propia de psycopg a la base de pruebas, como app_user.
+
+    Copia de la de test_esquema.py (TK-01): un archivo de tests no importa de otro. Sin
+    lock_timeout, porque aquí esta conexión es la que tiene el bloqueo, no la que espera.
+    """
+    ajustes = connection.settings_dict
+    conexion = psycopg.connect(
+        dbname=ajustes["NAME"],
+        user=ajustes["USER"],
+        password=ajustes["PASSWORD"],
+        host=ajustes["HOST"] or None,
+        port=ajustes["PORT"] or None,
+        autocommit=False,
+    )
+    try:
+        conexion.execute("SET ROLE app_user")
+        conexion.commit()  # el SET se confirma: un rollback posterior no lo deshace
+    except BaseException:
+        conexion.close()
+        raise
+    return conexion
 
 
 def en_hilo_como_app_user(funcion):
@@ -1256,11 +1356,11 @@ Completa con **`test_el_cierre_de_un_conteo_vacio_espera_a_su_primer_renglon`**:
 
 4. **`test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]`** pasa a esperar `{"ix_conteo_entidad_periodo", "uq_conteo_en_proceso"}` (paso 4).
 5. **`test_dos_inicios_en_paralelo_en_la_base`** (`transaction=True, serialized_rollback=True`, con `dos_conexiones`): la primera inserta un conteo `EN_PROCESO` de José Luis sin confirmar; la segunda inserta otro y espera (`LockNotAvailable` por el `lock_timeout`); al confirmar la primera, el mismo `INSERT` de la segunda falla con `UniqueViolation` (`uq_conteo_en_proceso`). Es el lado de la base que pide el pendiente.
-6. **`test_la_consulta_2b_usa_ix_detalle_con_diferencia`** (`@pytest.mark.lento`): dentro de la transacción del test, como `app_owner`, `DROP INDEX ix_detalle_medicamento_conteo` (se revierte solo al terminar el test: el DDL de PostgreSQL es transaccional), `SET LOCAL enable_seqscan = off` y `EXPLAIN` de las 2 formas de la consulta 2b. Las 2 deben mostrar `ix_detalle_con_diferencia`:
-   - la del ORM: `DetalleConteo.objects.filter(medicamento_id=5).exclude(diferencia=0).explain()`, que Django escribe `NOT ("detalle_conteo"."diferencia" = 0)`; `explain()` corre en la misma conexión y transacción, así que ve el `DROP` y el `SET LOCAL`;
-   - la de la sección 3.3, literal, con `d.diferencia <> 0`, con `ejecutar_sql("EXPLAIN ...")`.
+6. **`test_la_consulta_2b_usa_ix_detalle_con_diferencia`** (`@pytest.mark.lento`): dentro de la transacción del test, como `app_owner`, `DROP INDEX ix_detalle_medicamento_conteo` (se revierte solo al terminar el test: el DDL de PostgreSQL es transaccional), `SET LOCAL enable_seqscan = off` y `EXPLAIN` de la consulta 2b **completa** (el `JOIN` a `conteo_fisico` y el `ORDER BY c.periodo_fin DESC`), escrita de 2 formas. Las 2 deben mostrar `ix_detalle_con_diferencia`:
+   - la del ORM: `DetalleConteo.objects.filter(medicamento_id=5).exclude(diferencia=0).select_related("conteo").order_by("-conteo__periodo_fin").explain()`, que Django escribe `NOT ("detalle_conteo"."diferencia" = 0)`; `explain()` corre en la misma conexión y transacción, así que ve el `DROP` y el `SET LOCAL`;
+   - la de la sección 3.3, literal (`d.diferencia <> 0`), con `ejecutar_sql("EXPLAIN SELECT c.id, ... ORDER BY c.periodo_fin DESC", [5])`.
 
-   > Se quita `ix_detalle_medicamento_conteo` porque también sirve para la consulta 2b (empieza por `medicamento_id` e incluye `diferencia`): con él, el planificador puede elegirlo, y el test no probaría lo que pide el pendiente, que el predicado del índice parcial se empareje con las 2 formas.
+   > **Qué prueba y qué no.** Prueba lo que pide el pendiente: que el predicado del índice parcial se empareja con las 2 formas de escribir la condición, así que el índice **sirve** para la consulta 2b. **No** prueba que el planificador lo elija en producción: `ix_detalle_medicamento_conteo` también cubre la consulta (empieza por `medicamento_id` e incluye `diferencia`), y con él presente el planificador puede preferirlo. Por eso el test lo quita. Elegir entre los 2 con datos reales queda para quien use la consulta (V2, `GET /conteos`).
 
 ### 3.5 Otros archivos (se modifican)
 
@@ -1278,10 +1378,10 @@ CONTEOS_LECTURA_Y_ESCRITURA = CONTEOS_SOLO_LECTURA | {
 ```
 
 - `test_solo_lectura_solo_puede_ver`: los 10 `view_` (se suman `view_conteofisico` y `view_detalleconteo`), y `permisos_con_app("Solo lectura") == esperados(["view"]) | INVENTARIO_SOLO_LECTURA | CONTEOS_SOLO_LECTURA`.
-- `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra`: `len(permisos) == 25` y la unión con `CONTEOS_LECTURA_Y_ESCRITURA`. Sigue sin ningún `delete_`.
+- `test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra`: `len(permisos) == 25` y la unión con `CONTEOS_LECTURA_Y_ESCRITURA`. Sigue sin ningún `delete_`. Su última aserción, la de las apps de los permisos (líneas 121-127), pasa a `{"catalogo", "conteos", "entidades", "inventario"}`, con su comentario.
 - El *docstring* del archivo dice desde cuándo y por qué cambian las cuentas.
 
-**`apps/accounts/tests/test_admin_usuarios.py`:** el control de la línea 227 pasa de 8 a 10 permisos ("los 5 de HB-08, los 3 de TK-01 y los 2 de TK-06").
+**`apps/accounts/tests/test_admin_usuarios.py`:** el control de la línea 227 pasa de 8 a 10 permisos, y los comentarios de las líneas 225 y 241 ("sus 8 permisos") dicen "sus 10 permisos: los 5 de HB-08, los 3 de TK-01 y los 2 de TK-06".
 
 **`apps/inventario/tests/test_integracion.py`:** el escenario 8.
 
@@ -1323,7 +1423,7 @@ def test_una_diferencia_del_conteo_se_resuelve_con_una_baja(cliente, demo):
 | Registro de eventos solo con identificadores y al confirmar la transacción | `test_los_eventos_llevan_solo_identificadores` |
 | Migraciones reversibles; `sqlmigrate` revisado; nombres exactos de la sección 3.3 | Comandos 5 y 6 de la sección 5 |
 | Sin N+1 en los selectores | `test_los_renglones_sin_n_mas_1` y `test_la_lista_sin_n_mas_1` |
-| Cobertura ≥ 90 % en `services.py` y `selectors.py` de `conteos`, y 100 % de ramas en `exceptions.py` | Comando 3 de la sección 5 |
+| Cobertura ≥ 90 % en `services.py` y en `selectors.py` de `conteos`, cada uno por separado, y 100 % de ramas en `exceptions.py` | Comando 3 de la sección 5 (un umbral por archivo) |
 | Tests de concurrencia deterministas: pasan 20 veces seguidas | Comando 7 de la sección 5 |
 
 ---
@@ -1338,9 +1438,11 @@ python scripts/verificar.py
 dtest -q -m "not e2e"
 dtest -m lento apps/conteos -q
 
-# 3. Cobertura del ticket (≥ 90 %) y la del CI (≥ 80 % en apps/)
-dtest apps/conteos --cov=apps.conteos.services --cov=apps.conteos.selectors \
-      --cov=apps.conteos.exceptions --cov-branch --cov-report=term-missing --cov-fail-under=90
+# 3. Cobertura del ticket, un umbral por archivo (--cov-fail-under mide el total de lo que se
+#    pide en --cov, así que se pide un módulo a la vez), y la del CI (≥ 80 % en apps/)
+dtest apps/conteos --cov=apps.conteos.services --cov-branch --cov-report=term-missing --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.selectors --cov-branch --cov-report=term-missing --cov-fail-under=90
+dtest apps/conteos --cov=apps.conteos.exceptions --cov-branch --cov-report=term-missing --cov-fail-under=100
 dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
 # 4. Una sola vía de escritura y ningún bloqueo de más
@@ -1390,7 +1492,8 @@ dj shell
 ...     for m, n in (("Losartán", 18), ("Tempra", 0)):
 ...         r = services.capturar_renglon(conteo=c2, medicamento=Medicamento.objects.get(nombre_comercial=m), cantidad_fisica=n)
 ...         print(m, r.cantidad_fisica, r.cantidad_sistema, r.diferencia)
-...     print(services.cerrar_conteo(conteo=c2).estado)
+...     c2 = services.cerrar_conteo(conteo=c2)   # la instancia al día, para el selector
+...     print(c2.estado)
 ...     print([(x.medicamento.nombre_comercial, x.diferencia) for x in selectors.renglones_del_conteo(conteo=c2)])
 ...     transaction.set_rollback(True)
 ...
@@ -1408,7 +1511,7 @@ CERRADO
 - [ ] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 6) están marcados.
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] La descripción del PR incluye la salida de la cobertura y explica en 2 líneas por qué el conteo no puede provocar un *deadlock* (un solo bloqueo, la fila del conteo) ni ajustar Existencias.
-- [ ] El PR avisa a TK-07 de los puntos de integración 12 y 18 (firmas, excepciones, `Renglon` y permisos).
+- [ ] El PR avisa a TK-07 de los puntos de integración 12 y 18 (firmas, excepciones, `Renglon` y permisos, incluido `change_detalleconteo` para recapturar).
 - [ ] Los pendientes de TK-06 de `pendientes.md` atendidos y quitados; los que deja, con su destino.
 
 ## 7. Si te bloqueas
@@ -1422,7 +1525,8 @@ CERRADO
 | `cerrado_en` es un objeto `Now` | Asignaste una expresión y no releíste | `conteo.refresh_from_db(fields=["cerrado_en"])` |
 | `IntegrityError ... uq_conteo_en_proceso` sale del servicio | El `create` no está en un *savepoint*, o el nombre de la restricción no coincide | `with transaction.atomic():` alrededor del `create`, y compara con `exc.__cause__.diag.constraint_name` |
 | `test_sin_indices_duplicados_sobre_las_fk[conteo-entidad]` falla después del paso 4 | El test esperaba solo `ix_conteo_entidad_periodo` | Es parte del cambio: el test y la spec pasan a esperar también `uq_conteo_en_proceso` |
-| Los tests de `accounts` fallan con 10/25 | No actualizaste los conjuntos exactos | Paso 3: `git grep` de los conjuntos y la spec de `accounts` |
+| Los tests de `accounts` fallan con 10/25, o con `{"catalogo", "entidades", "inventario"}` | No actualizaste los conjuntos exactos o la aserción de las apps de los permisos | Paso 3: la tabla de lo que cambia, el `git grep` y la spec de `accounts` |
+| `renglones_del_conteo` muestra pendientes en un conteo ya cerrado | Le pasaste una instancia leída antes del cierre | Pásale la que devuelve `cerrar_conteo` o vuelve a leer el conteo (su *docstring*) |
 | Un test de concurrencia se queda colgado | Un hilo espera un bloqueo que nadie suelta (la conexión de psycopg no se confirmó ni se revirtió) | El `finally` con `rollback()` y `close()`; `TIEMPO_LIMITE` hace que falle en vez de colgarse |
 | `esperar_a_que_espere` falla con "nadie esperó" | El servicio no esperó en el `FOR NO KEY UPDATE`: falta el bloqueo, o espera en otra sentencia (el `INSERT` del *trigger*) | Revisa `_bloquear_conteo`; con `SELECT query, wait_event_type FROM pg_stat_activity` ves dónde espera |
 | Después de un test de concurrencia, otros fallan con "Falta la entidad HOGAR" | Falta `serialized_rollback=True` | Usa el `pytestmark` de la sección 3.3 |
