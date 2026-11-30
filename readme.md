@@ -1735,7 +1735,7 @@ Se validó con **Redocly CLI** (`npx @redocly/cli lint docs/api/openapi.yaml`): 
 | Doble envío | Cabecera `Idempotency-Key` en los `POST` de movimientos (requiere la tabla `clave_idempotencia`) | V2 |
 | Respuesta de movimientos | `201` con el movimiento y los saldos resultantes de las entidades afectadas | V2 |
 
-> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo.
+> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo. La excepción es la captura de cada renglón del conteo (TK-07): se guarda en su lugar, sin redirigir, porque sobrescribe el renglón y un doble envío deja el mismo resultado ([ADR-0028](docs/adr/0028-captura-del-conteo-en-linea.md)).
 
 #### 4.2. Autenticación y niveles de acceso
 
@@ -2639,7 +2639,7 @@ Escenario: Un conteo en proceso no se imprime como definitivo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. Y TK-07, las pantallas del conteo (Ticket 7), que cierran HU-03. Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2660,7 +2660,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-04 | Frontend | HU-01 | 5 | TK-02, TK-03 | Formularios de entrada, transferencia y baja; historial de movimientos por entidad con el botón "Corregir"; patrón *Post/Redirect/Get* y doble envío bloqueado con HTMX; acciones en cada renglón de Existencias; mixins comunes. **Ficha completa abajo (Ticket 4) y [guía](docs/tickets/TK-04-formularios-movimientos.md)** |
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` |
 | TK-06 | Backend | HU-03 | 5 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`) y el bloqueo de la fila del conteo; selectores de los renglones (a ciegas) y de la lista; migraciones de los permisos de los grupos y de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3). **Ficha completa abajo (Ticket 6) y [guía](docs/tickets/TK-06-servicio-conteos.md)** |
-| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
+| TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). En 2 partes, cada una con su revisión. **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
 | TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
@@ -2814,7 +2814,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **Infra** (HB-01 a HB-04) | Sin secretos en el repositorio, en la imagen ni en Compose; solo `nginx` publica puertos; `web` corre sin `root` y solo recibe sus variables; imágenes y dependencias con versión fija | Bloqueante |
 | **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
-| **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío; toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; la captura reemplaza solo su renglón; ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py` | Bloqueante |
+| **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; la captura reemplaza solo el resultado del renglón, nunca su campo (el foco y la cola de HTMX se conservan); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>` | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
 
@@ -3504,12 +3504,12 @@ No hay dependencias nuevas.
 | Tipo | Frontend (vistas, formularios y plantillas Django + Bootstrap 5 + HTMX), con un cambio menor de backend en un selector de TK-04 |
 | Historia | HU-03 (EP-04) |
 | Prioridad | Must, camino crítico (TK-04 → TK-06 → TK-07, la cadena más larga) |
-| Estimación | **5 puntos** (como TK-04: 7 pantallas, 5 formularios y los 12 pendientes que le dejaron TK-04 y TK-06; si el PR pasa de ~400 líneas sin plantillas, se divide en lista, iniciar y detalle de solo lectura, por un lado, y captura, resolución, movimientos y cierre, por otro) |
+| Estimación | **5 puntos** (como TK-04: 7 pantallas, 5 formularios y los 12 pendientes que le dejaron TK-04 y TK-06). Su código de referencia ronda las 700 líneas de Python, así que se entrega en **2 partes**, cada una con su cambio de OpenSpec, su commit y su revisión adversarial: lectura (lista, iniciar, detalle de solo lectura y movimientos del período; ≈ 2 puntos) y captura (captura, agregar, resolución y cierre; ≈ 3 puntos). Guía, sección 0.6 |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-07-pantallas-conteo` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
 | Depende de | TK-04 (formularios prellenados, *mixins* e historial: puntos 15 a 17) y TK-06 (servicio, selectores y permisos: puntos 12 y 18), los 2 cerrados. Según el orden de ejecución (paso 5), se implementa después de HB-10, parte A |
 | Bloquea a | TK-11 (conteo impreso, punto 19) |
 
-**Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía).
+**Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía). Después atendió la revisión adversarial de `f064942`: la captura sin reemplazar el campo, ADR-0028, el CSRF y el `EXPLAIN` del período, el menú medido y la entrega en 2 partes.
 
 **Contexto.** TK-06 dejó listo el servicio del conteo, pero solo el mock y los tests lo usan. Este ticket le pone pantallas, para que el operador cuente frente al anaquel con el celular en la mano. La regla que más cuida es el conteo a ciegas: un pendiente nunca muestra lo registrado, así el número contado no se acomoda a lo que dice el sistema. Además, cada renglón se guarda al salir del campo, para no perder lo capturado si el operador se interrumpe.
 
@@ -3520,12 +3520,12 @@ No hay dependencias nuevas.
 | Tecnología | Versión | Uso en este ticket |
 |---|---|---|
 | Django | 5.2 LTS | `ListView`, `FormView`, `TemplateView`, `LoginRequiredMixin`, `PermissionRequiredMixin` (con 2 permisos en la captura), formularios con validación de formato, `messages`, filtros de plantilla propios |
-| Bootstrap | 5.3.9 (de `base.html`, HB-08) | Cuadrícula (`row`, `col-md-*`) para los renglones, `list-group`, tabla y tarjetas en la lista, *badges* de la diferencia, `navbar-expand-lg` |
-| HTMX | 2.0.11, servido desde `static/` (TK-03) | `hx-post` con `hx-trigger="change, submit"` (guardar al salir del campo), `hx-sync="this:queue last"` (solo la última captura de un renglón), `hx-target` + `hx-swap="outerHTML"` sobre el renglón, `hx-get` de los movimientos del período y de los filtros en vivo, `hx-sync="this:drop"` y `hx-disabled-elt` en iniciar, agregar y cerrar |
-| django-htmx | 1.29.0 (TK-03) | `request.htmx` y `HttpResponseClientRedirect` (vía `FormularioHtmxMixin`) |
+| Bootstrap | 5.3.9 (de `base.html`, HB-08) | Cuadrícula (`row`, `col-md-*`) para los renglones, `list-group`, tabla y tarjetas en la lista, *badges* de la diferencia, el desplegable "Registrar" del menú y `navbar-expand-xl` |
+| HTMX | 2.0.11, servido desde `static/` (TK-03) | `hx-post` con `hx-trigger="change, submit"` (guardar al salir del campo), `hx-sync="this:queue last"` (la última captura de un renglón), `hx-target="#resultado-N"` (al guardar no se reemplaza el campo), `HX-Retarget` y `hx-swap-oob` (el error y su corrección), los eventos `htmx:sendError` y `htmx:responseError` (el aviso de conexión), `hx-get` de los movimientos del período y de los filtros en vivo, `hx-sync="this:drop"` y `hx-disabled-elt` en iniciar, agregar y cerrar |
+| django-htmx | 1.29.0 (TK-03) | `request.htmx`, `HttpResponseClientRedirect` (vía `FormularioHtmxMixin`), `retarget` y `reswap` |
 | pytest-django y pytest-playwright | Los del proyecto | Tests de formulario, filtros, vista (`client`, `Client(enforce_csrf_checks=True)`, `django_assert_num_queries`) y e2e con Tab entre campos, 390 px y el foco |
 
-No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/0006_permisos_grupos`).
+No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/0006_permisos_grupos`). La captura sigue [ADR-0028](docs/adr/0028-captura-del-conteo-en-linea.md), que supersede en parte a ADR-0002 en 2 puntos: cuadrícula por renglón en lugar de tabla y tarjetas, y guardado sin PRG.
 
 1. **Piezas comunes** (punto 16, *refactor* en verde): `FormularioHtmxMixin` y `url_segura` pasan de `inventario/views.py` a `app/apps/vistas.py`, sin cambios.
 
@@ -3548,32 +3548,36 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
    | `conteos:lista` | `/conteos/?entidad=&estado=` | `view_conteofisico` | Lista con filtros en vivo y paginación de 20 |
    | `conteos:iniciar` | `/conteos/nuevo/?entidad=` | `add_conteofisico` | Por omisión, del 1 del mes a hoy. `ConteoEnProceso` va al aviso general, con el enlace "Abrir el conteo #2" (`conteo_id`); `DatoInvalido`, a su campo. Al guardar, al detalle (PRG) |
    | `conteos:detalle` | `/conteos/<id>/` | `view_conteofisico` | Encabezado (período en palabras, estado, quién contó, cierre y nota), los renglones de `renglones_del_conteo`, agregar y "Cerrar conteo" |
-   | `conteos:captura` | `/conteos/<id>/renglones/` (POST) | `add_detalleconteo` y `change_detalleconteo` | Con HTMX responde solo el renglón; sin HTMX, `302` al renglón. `ConteoCerrado` (otro usuario lo cerró) lleva al detalle con el mensaje. Un `GET` (el `next` del login) redirige al detalle |
+   | `conteos:captura` | `/conteos/<id>/renglones/` (POST) | `add_detalleconteo` y `change_detalleconteo` | Con HTMX responde solo el resultado del renglón y no reemplaza el campo; un error responde el `<form>` en su lugar (`HX-Retarget`) y el foco vuelve al campo; sin HTMX, `302` al renglón. `ConteoCerrado` (otro usuario lo cerró) lleva al detalle con el mensaje. Un `GET` (el `next` del login) redirige al detalle |
    | `conteos:agregar` | `/conteos/<id>/renglones/nuevo/` | Los mismos | Un Medicamento no registrado; al guardar, al detalle (PRG) |
-   | `conteos:cierre` | `/conteos/<id>/cierre/` | `change_conteofisico` | Confirmación con lo capturado, lo que tiene diferencia y lo que queda sin contar, y "Las Existencias no cambian"; `ConteoSinRenglones` y `ConteoCerrado` van en el aviso general |
+   | `conteos:cierre` | `/conteos/<id>/cierre/` | `change_conteofisico` | Confirmación con lo contado y su cifra (así se ve si la última captura no llegó), lo que tiene diferencia y lo que queda sin contar, y "Las Existencias no cambian"; `ConteoSinRenglones` y `ConteoCerrado` van en el aviso general |
    | `conteos:movimientos` | `/conteos/<id>/movimientos/<medicamento_id>/` | `view_conteofisico` y `inventario.view_movimiento` | Los Movimientos de la Entidad y el Medicamento en el período (hasta 50, con el enlace al historial completo); con HTMX, solo la lista, debajo del renglón |
 
-4. **El renglón** (`conteos/_renglon.html`), una cuadrícula que en el celular se lee como tarjeta y desde 768 px como tabla, con una fila de encabezados. Es una sola representación, porque cada campo de captura debe existir una vez:
+4. **El renglón** (`conteos/_renglon.html`, con `_captura_form.html` y `_resultado.html`), una cuadrícula que en el celular se lee como tarjeta y desde 768 px como tabla, con una fila de encabezados. Es una sola representación, porque cada campo de captura debe existir una vez (ADR-0028). Al guardar solo cambia el resultado: HTMX 2 solo devuelve el foco por `id` y descarta la petición en cola de un elemento reemplazado, así que reemplazar el campo perdería el foco y la última cifra:
    - **Pendiente:** el campo "Contadas", sin lo registrado ni la diferencia (el `Renglon` no los trae).
    - **Capturado:** contadas, registradas y la diferencia con signo, color y palabra: "−1 · Faltante" en rojo, "+2 · Sobrante" en amarillo y "0 · Cuadra" en verde.
-   - **Con diferencia:** "Movimientos del período" y, con `add_movimiento`, "Registrar baja" (faltante) o "Registrar entrada" (sobrante, solo si la Entidad y el Medicamento están activos). Abren el formulario de TK-04 prellenado (punto 15): la baja con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N"; la entrada, además, con origen `OTRO` y "Conteo físico #N" como quien la entregó. `volver` hace que "Cancelar" regrese al conteo.
+   - **Con diferencia:** "Movimientos del período" y, con `add_movimiento`, "Registrar baja" (faltante) o "Registrar entrada" (sobrante, solo si la Entidad y el Medicamento están activos). Abren el formulario de TK-04 prellenado (punto 15): la baja con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N"; la entrada, además, con origen `OTRO` y "Conteo físico #N" como quien la entregó. `volver` hace que "Cancelar" regrese al conteo. Si ya hay un Movimiento con la nota del conteo, el renglón dice "Ya registrado: #29" (`movimientos_del_conteo`, nuevo en `conteos/selectors.py`), para no resolver 2 veces la misma diferencia.
    - **Un Medicamento dado de baja** lleva la marca "Dado de baja".
 
    Un conteo cerrado no tiene campos, "Agregar" ni "Cerrar conteo". Sí conserva "Registrar baja/entrada": resolver una diferencia registra un Movimiento y no modifica el conteo.
 
-5. **Movimientos del período** (punto 17): `historial_movimientos` recibe `desde` y `hasta` opcionales, fechas de calendario incluidas y medidas en la hora del hogar. Compara `fecha_hora` con 2 instantes, no `fecha_hora::date`, para que sirvan los índices de la consulta c. Por ejemplo, la baja de las 20:00 del 30 de septiembre (las 02:00 del 1 de octubre en UTC) es de septiembre.
+5. **Movimientos del período** (punto 17): `historial_movimientos` recibe `desde` y `hasta` opcionales, fechas de calendario incluidas y medidas en la hora del hogar. Compara `fecha_hora` con 2 instantes, no `fecha_hora::date`, para que sirvan los índices de la consulta c, y un `EXPLAIN` `lento` por el ORM lo comprueba. Por ejemplo, la baja de las 20:00 del 30 de septiembre (las 02:00 del 1 de octubre en UTC) es de septiembre.
 
 6. **Pendientes de TK-04** que se atienden aquí:
    - El foco del error general: `FormularioBootstrap.solo_errores_generales`, con `role="alert"`, `tabindex="-1"` y `autofocus` en el aviso cuando no hay error de campo, también en las 3 plantillas de TK-04.
-   - `test_views_csrf.py`: los 8 `POST` de TK-04 y TK-07 con `Client(enforce_csrf_checks=True)`.
-   - "Conteos" en el menú (7 entradas), con `navbar-expand-lg` para que la barra quede colapsada entre 768 y 991 px.
+   - `test_views_csrf.py`: los 8 `POST` de TK-04 y TK-07 con `Client(enforce_csrf_checks=True)` y el token leído del HTML del `<form>` (del contexto no detectaría un `{% csrf_token %}` olvidado).
+   - "Conteos" en el menú. Se midió con Chromium: con 7 entradas, la barra solo cabe en una línea desde 1400 px. Por eso "Registrar entrada", "Transferencia" y "Baja" pasan a un desplegable "Registrar" (con los mismos textos), y con `navbar-expand-xl` la barra queda colapsada por debajo de 1200 px y en una línea desde ahí.
+   - Los mensajes de error, en rojo y con `role="alert"`, y un aviso de conexión (`static/js/avisos.js`) cuando una petición de HTMX falla.
    - Las 6 pantallas nuevas en `test_views_sin_cache.py`.
 
 7. **Decisiones** (guía, sección 0.4; la 1 y la 2, confirmadas por el dueño del producto):
    1. Guardar la baja o la entrada que resuelve una diferencia lleva al historial de la Entidad, como cualquier Movimiento: el punto 15 no cambia.
    2. Un Medicamento dado de baja con saldo 0 sigue como pendiente, marcado, para confirmar que no queda nada.
-   3. El detalle usa una cuadrícula y no tabla más tarjetas.
+   3. El detalle usa una cuadrícula y no tabla más tarjetas (ADR-0028).
    4. Se acepta que las 2 consultas de los renglones no sean una lectura consistente: la siguiente petición lo corrige.
+   5. La captura de un renglón no sigue PRG ni bloquea el doble envío, porque es idempotente (ADR-0028).
+   6. El menú agrupa los 3 registros en "Registrar" y se expande desde 1200 px (medido).
+   7. El ticket se entrega en 2 partes.
 
 **Fuera de alcance:**
 - El conteo impreso (TK-11), que reutiliza el detalle y sus filtros (punto 19).
@@ -3588,27 +3592,27 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Iniciar otro conteo del Hogar muestra "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro.", con el enlace al conteo 2, y no crea nada.
 - [ ] Del 31 al 1 de octubre, "La fecha de fin no puede ser anterior a la de inicio." en "Hasta", sin conteo nuevo. Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
 - [ ] El conteo 2 muestra Aspirina Protect y Paracetamol "0 · Cuadra", Omeprazol 58 contadas, 59 registradas y "−1 · Faltante" en rojo, y Losartán y Tempra pendientes.
-- [ ] Capturar 20 Losartán al salir del campo, sin recargar la página, muestra 20 registradas y "0 · Cuadra"; 18 da "−2 · Faltante". Recapturar Omeprazol con 59 da "0 · Cuadra" en el mismo renglón.
+- [ ] Capturar 20 Losartán al salir del campo, sin recargar la página, muestra 20 registradas y "0 · Cuadra", y el foco no se pierde; 18 da "−2 · Faltante". Recapturar Omeprazol con 59 da "0 · Cuadra" en el mismo renglón. 2 cambios rápidos guardan el último.
 - [ ] Agregar Ventolin con 2 al conteo de Carmen muestra 0 registradas y "+2 · Sobrante".
-- [ ] −1 muestra "La cantidad debe ser 0 o mayor." en el renglón y no guarda nada; 0.5 y 0 se guardan; "1_0" y "1e2" se rechazan.
+- [ ] −1 muestra "La cantidad debe ser 0 o mayor." en el renglón, con el foco en el campo, y no guarda nada; 0.5 y 0 se guardan; "1_0" y "1e2" se rechazan. Si la captura falla por la red o el servidor, aparece el aviso de conexión.
 - [ ] Cerrar el conteo 2 pide confirmación, lo deja "Cerrado" con la fecha y hora de cierre, sin campos ni botones de cambio, y las Existencias del Hogar no cambian. Cerrar un conteo sin renglones muestra "Captura al menos un medicamento antes de cerrar el conteo." con el foco en el aviso.
-- [ ] "Registrar baja" en Omeprazol abre la baja con el Hogar, Omeprazol, 1 y "Diferencia del conteo #2"; "Cancelar" vuelve al conteo. Con motivo `MERMA`, el saldo queda en 58 y el renglón conserva 59 registradas y −1.
+- [ ] "Registrar baja" en Omeprazol abre la baja con el Hogar, Omeprazol, 1 y "Diferencia del conteo #2"; "Cancelar" vuelve al conteo. Con motivo `MERMA`, el saldo queda en 58, el renglón conserva 59 registradas y −1 y dice "Ya registrado" con el Movimiento nuevo.
 - [ ] "Movimientos del período" en Omeprazol muestra solo la rotura del 5 de octubre de 2026.
 - [ ] El conteo 1 de María muestra Metformina "0 · Cuadra" y Atorvastatina 0 contadas, 1 registrada y "−1 · Faltante", su nota y "cerrado el 30 de septiembre de 2026 a las 21:30", sin opciones para editarlo.
 - [ ] La lista trae primero el conteo 2 del Hogar ("En proceso", del 1 al 15 de octubre de 2026) y después el conteo 1 de María ("Cerrado", del 1 al 30 de septiembre de 2026), y se filtra en vivo por Entidad y por estado.
 - [ ] `consulta.demo` ve la lista y los conteos con sus diferencias, sin campos ni botones de cambio; un `POST` directo a iniciar, capturar, agregar o cerrar responde `403` y no cambia nada.
 - [ ] Sin sesión, cada pantalla lleva al login; si la sesión vence durante una captura con HTMX, la página entera va al login y después vuelve al conteo.
-- [ ] A 390 × 844 no hay desplazamiento horizontal, cada control mide al menos 44 px, ningún `id` se repite, y el menú queda en una línea o colapsado en cualquier ancho.
+- [ ] A 390 × 844 no hay desplazamiento horizontal, cada control mide al menos 44 px (también los botones fuera de un formulario), ningún `id` se repite, y el menú queda colapsado por debajo de 1200 px y en una línea desde ahí.
 - [ ] Ninguna pantalla del ticket se guarda en el navegador (`no-store`), y los 8 `POST` de TK-04 y TK-07 rechazan una petición sin token CSRF.
 - [ ] Sin N+1 en la lista, el detalle y los movimientos del período, y `v_conciliacion_existencia` vacía después de cada test.
 
 **Pruebas**
-- `apps/inventario/tests/test_selectors.py`: `desde` y `hasta`, la frontera de la hora del hogar y el N+1.
+- `apps/inventario/tests/test_selectors.py`: `desde` y `hasta`, la frontera de la hora del hogar, el N+1 y el `EXPLAIN` `lento` por el ORM. `apps/conteos/tests/test_selectors.py`: `movimientos_del_conteo`.
 - `apps/conteos/tests/test_formularios.py` y `test_templatetags.py`: la cantidad contada, iniciar, agregar, la nota y los filtros de la diferencia y el período.
 - `apps/conteos/tests/test_views_lista.py` y `test_views_conteo.py`: cada escenario de HU-03 por HTTP como `app_user`, los permisos, el fragmento HTMX, el conteo a ciegas, la decisión 2 y el N+1.
 - `apps/inventario/tests/test_views_csrf.py` (nuevo), `test_views_sin_cache.py` y `test_views_historial.py` (el foco del aviso).
 - `test_integracion.py`: el escenario 9.
-- `app/e2e/test_conteos.py`: el paso 6 del guion de demo, la captura al salir del campo sin recargar, lo capturado que no se pierde, resolver una diferencia, los movimientos del período, el foco del error general, el celular y el menú.
+- `app/e2e/test_conteos.py`: el paso 6 del guion de demo, la captura al salir del campo sin recargar y sin perder el foco, 2 cambios rápidos, el error que vuelve al campo, cerrar sin salir del campo, el aviso de conexión, lo capturado que no se pierde, resolver una diferencia, los movimientos del período, el foco del error general, el celular y el menú en 6 anchos.
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
@@ -3616,16 +3620,18 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Cobertura ≥ 90 % de `views.py`, `forms.py` y `templatetags/conteos_extras.py` de `conteos`.
 - [ ] Revisado en Chrome y Firefox de escritorio y en Chrome de Android (o su emulación) a 390 px, con el teclado numérico.
 - [ ] Sin errores en la consola ni violaciones de la CSP; Lighthouse: Accesibilidad ≥ 90 en el detalle del conteo y en iniciar con un error.
-- [ ] Las specs de `conteos` e `inventario` actualizadas en el cambio de OpenSpec, con nombres de requisito que no choquen con los de TK-06.
+- [ ] Las specs de `conteos` e `inventario` actualizadas en los 2 cambios de OpenSpec, con nombres de requisito que no choquen con los de TK-06, y nada que contradiga ADR-0002 fuera de lo que supersede ADR-0028.
+- [ ] Cada parte con su commit y su revisión adversarial, sin pasar de ~400 líneas de Python.
 - [ ] Los 12 pendientes de TK-07 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
 - [ ] El PR avisa a TK-11 del punto 19 y describe la ampliación de los puntos 16 y 17.
 - [ ] Capturas de la lista, de la captura con diferencias, del conteo cerrado y de iniciar con el error, en escritorio y celular, en el PR.
 
 **Riesgos**
 - **Que la pantalla muestre lo registrado de un pendiente** y el conteo deje de ser a ciegas. Se cubre con el `Renglon` sin cantidades (TK-06) y con tests que exigen que el pendiente no tenga registradas ni diferencia.
-- **Que guardar al salir del campo pierda o desordene capturas** (2 cambios rápidos, o el foco que salta). Se cubre con `hx-sync="this:queue last"`, con el reemplazo solo del renglón y con el e2e de Tab entre campos.
-- **Que una diferencia se resuelva 2 veces**, porque el renglón no sabe si ya se registró su Movimiento. Se mitiga con la nota "Diferencia del conteo #N", visible en el historial y en los movimientos del período; marcarla como resuelta queda fuera de alcance.
-- **Que el menú con 7 entradas se parta en 2 líneas.** Se cubre con `navbar-expand-lg` y su e2e en 4 anchos.
+- **Que guardar al salir del campo pierda o desordene capturas** (2 cambios rápidos, o el foco que salta a `<body>`). Se cubre con no reemplazar nunca el campo al guardar, con `hx-sync="this:queue last"` y con los e2e del foco y de 2 cambios rápidos.
+- **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
+- **Que una diferencia se resuelva 2 veces.** Se mitiga con "Ya registrado: #N" en el renglón, que busca la nota "Diferencia del conteo #N"; si el usuario cambió la nota, el Movimiento solo se ve en el historial.
+- **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos.
 
 ---
 

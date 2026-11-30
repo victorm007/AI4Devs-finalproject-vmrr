@@ -91,7 +91,7 @@ Claude, NUNCA inventes sinónimos. Usa exclusivamente estos términos en variabl
 
 ## Frontend y Vistas
 * **HTML + HTMX:** Usa HTMX para interactividad sin recargar la página (`hx-get`, `hx-target`). Evita JavaScript en línea para cumplir con la CSP de Nginx.
-* **Responsive:** Tarjetas `list-group` en celular, tabla en escritorio. Sin desplazamiento horizontal en 390px.
+* **Responsive:** Tarjetas `list-group` en celular, tabla en escritorio. Sin desplazamiento horizontal en 390px. La excepción es la captura del conteo: una cuadrícula por renglón, guardada sin PRG (ADR-0028).
 * **Autorización:** Todo acceso se valida en el backend, nunca solo ocultando botones:
   * **Pantallas:** grupos de Django (`Solo lectura` vs `Lectura y escritura`) con `LoginRequiredMixin` y `PermissionRequiredMixin`.
   * **API del MVP:** `IsAuthenticated` de DRF, porque sus 3 endpoints son de solo lectura (sección 4.2).

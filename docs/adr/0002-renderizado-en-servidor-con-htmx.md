@@ -1,6 +1,6 @@
 # ADR-0002 · Renderizado en el servidor con plantillas, Bootstrap 5 y HTMX
 
-- **Estado:** Aceptado
+- **Estado:** Aceptado. Supersedido en parte por [ADR-0028](0028-captura-del-conteo-en-linea.md): en las pantallas de captura del conteo, una cuadrícula por renglón en lugar de tabla y tarjetas, y el guardado de cada renglón sin PRG ni bloqueo del doble envío
 - **Fecha:** 2026-11-16
 - **Actualización:** 2026-11-23, HB-08: versión fija de Bootstrap (5.3.9), sin cambiar la decisión
 - **Actualización:** 2026-11-28, revisión de TK-03: la restauración del historial de HTMX (`HX-History-Restore-Request`) también recibe la página completa, y las pantallas con datos no se guardan en el navegador (`Cache-Control: no-store` y `historyCacheSize: 0`). Con `refreshOnHistoryMiss: true` (segunda revisión de TK-03), "Atrás" recarga la página completa desde el servidor, que sin sesión lleva al login. No cambia la decisión

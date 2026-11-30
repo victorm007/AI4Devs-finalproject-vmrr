@@ -229,7 +229,7 @@ Se validó con **Redocly CLI** (`npx @redocly/cli lint docs/api/openapi.yaml`): 
 | Doble envío | Cabecera `Idempotency-Key` en los `POST` de movimientos (requiere la tabla `clave_idempotencia`) | V2 |
 | Respuesta de movimientos | `201` con el movimiento y los saldos resultantes de las entidades afectadas | V2 |
 
-> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo.
+> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo. La excepción es la captura de cada renglón del conteo (TK-07): se guarda en su lugar, sin redirigir, porque sobrescribe el renglón y un doble envío deja el mismo resultado ([ADR-0028](docs/adr/0028-captura-del-conteo-en-linea.md)).
 
 #### 4.2. Autenticación y niveles de acceso
 
