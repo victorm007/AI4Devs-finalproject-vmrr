@@ -28,35 +28,10 @@
           </p>
         </div>
       </div>
-      {# Lo que se registrará, o por qué no se puede corregir: los mismos textos que las #}
-      {# excepciones MovimientoEsCorreccion y MovimientoYaCorregido del servicio, que lo vuelve #}
-      {# a validar en el POST #}
-      {% if movimiento.corrige_a_id %}
-        <div class="alert alert-warning"
-             role="status"
-             data-test="no-se-puede-corregir">Una corrección no se puede corregir.</div>
-        <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
-      {% elif movimiento.tiene_correccion %}
-        <div class="alert alert-warning"
-             role="status"
-             data-test="no-se-puede-corregir">Este movimiento ya fue corregido.</div>
-        <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
-      {% else %}
-        {% if movimiento.tipo == "ENTRADA" %}
-          <p data-test="efecto">
-            Se registrará una baja de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} de {{ movimiento.entidad_destino }}, con motivo Corrección de un movimiento.
-          </p>
-        {% elif movimiento.tipo == "BAJA" %}
-          <p data-test="efecto">
-            Se registrará una entrada de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} a {{ movimiento.entidad_origen }}.
-          </p>
-        {% else %}
-          <p data-test="efecto">
-            Se registrará una transferencia de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} de {{ movimiento.entidad_destino }} a {{ movimiento.entidad_origen }}.
-          </p>
-        {% endif %}
-        {% include "inventario/_correccion_form.html" %}
-      {% endif %}
+      {# Lo que se registrará, o por qué no se puede corregir, con el formulario: en #}
+      {# _correccion.html, que la vista responde a HTMX con un error (revisión adversarial de #}
+      {# TK-04, M6) #}
+      {% include "inventario/_correccion.html" %}
     </div>
   </div>
 {% endblock %}

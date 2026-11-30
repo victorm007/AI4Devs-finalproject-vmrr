@@ -3,13 +3,14 @@
       method="post"
       action="{{ request.get_full_path }}"
       hx-post="{{ request.get_full_path }}"
-      hx-target="this"
+      hx-target="#correccion"
       hx-swap="outerHTML"
       hx-sync="this:drop"
       hx-disabled-elt="find button[type='submit']"
       novalidate>
-  {# Los mismos atributos HTMX que _movimiento_form.html: el doble clic no corrige 2 veces, y #}
-  {# con HTMX un error responde solo este formulario (el servicio vuelve a validar) #}
+  {# Los mismos atributos HTMX que _movimiento_form.html: el doble clic no corrige 2 veces. Con #}
+  {# HTMX, un error reemplaza todo #correccion (_correccion.html), con el estado actual del #}
+  {# Movimiento (revisión adversarial de TK-04, M6) #}
   {% csrf_token %}
   {% if form.non_field_errors %}
     <div class="alert alert-danger" role="alert" data-test="error-formulario">
@@ -19,9 +20,13 @@
   <div class="mb-3">
     <label for="{{ form.nota.id_for_label }}" class="form-label">{{ form.nota.label }}</label>
     {{ form.nota }}
-    {% for error in form.nota.errors %}
-      <div class="invalid-feedback d-block" data-test="error-nota">{{ error }}</div>
-    {% endfor %}
+    {% if form.nota.errors %}
+      <div id="error-{{ form.nota.name }}" role="alert">
+        {% for error in form.nota.errors %}
+          <div class="invalid-feedback d-block" data-test="error-nota">{{ error }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </div>
   <div class="d-flex flex-wrap gap-2">
     <button type="submit" class="btn btn-danger">Confirmar corrección</button>

@@ -26,6 +26,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from django.db.models import Q
 from playwright.sync_api import expect
 
 from apps.accounts.models import Usuario
@@ -331,3 +332,136 @@ def test_cancelar_vuelve_a_la_busqueda(pagina_operador, demo_e2e, pantalla):
     expect(vuelta.filter(has_text="Carmen Torres Vega")).to_have_count(1)
     # Sin nada que registrar: Cancelar no envía el formulario
     assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision)
+#
+# N3: doble clic en "Guardar" de una Entrada, con "Quién lo entregó" elegido a mano (ya no
+# llega elegido, M1). M7: tras el error del servicio por HTMX, el foco queda en "Cantidad"
+# (autofocus del contenido nuevo; sin JavaScript propio, ADR-0002) y el texto del error tiene
+# role="alert". M5: a 390 x 844, los enlaces de la paginación del historial (María con más de
+# 20 movimientos, registrados con services.py desde el hilo de la prueba) y los botones de la
+# corrección ("Confirmar corrección", "Cancelar" y, en #22, "Volver al historial") miden al
+# menos 44 px de alto.
+#
+# Rojo esperado:
+# - test_el_foco_queda_en_cantidad_tras_el_error: el foco no está en #id_cantidad (el botón
+#   reemplazado lo deja en <body>) y #error-cantidad no existe.
+# - test_paginacion_y_correccion_de_44_px_en_el_celular: los .page-link miden unos 38 px (y,
+#   según la hoja de estilos, también los botones de la corrección).
+#
+# Regresión (nace en verde): test_doble_clic_en_una_entrada_registra_un_solo_movimiento, porque
+# el formulario de Entrada ya lleva hx-sync="this:drop" y hx-disabled-elt; su control positivo
+# es test_doble_clic_registra_un_solo_movimiento (la Baja), que nació en rojo en TK-04.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_doble_clic_en_una_entrada_registra_un_solo_movimiento(
+    pagina_operador, live_server, demo_e2e
+):
+    # Scenario: Doble clic al guardar una Entrada (HU-01; revisión adversarial de TK-04, N3)
+    pagina = pagina_operador
+    eutirox = demo_e2e.med["Eutirox"]
+    abrir(
+        pagina,
+        live_server,
+        f"/inventario/entradas/?destino={demo_e2e.carmen}&medicamento={eutirox}",
+    )
+    # Control: el formulario llega prellenado con Carmen y Eutirox
+    expect(pagina.get_by_label("Para (residente u Hogar)")).to_have_value(str(demo_e2e.carmen))
+    expect(pagina.get_by_label("Medicamento", exact=True)).to_have_value(str(eutirox))
+    pagina.get_by_label("Cantidad (dosis)").fill("1")
+    elegir(pagina, "origen_entrada", "FAMILIAR")
+    pagina.get_by_label("Nombre de quien lo entregó").fill("Rosa Torres")
+    pagina.get_by_label("Nota").fill("doble clic entrada")
+    pagina.get_by_role("button", name="Guardar").dblclick()
+    expect(pagina).to_have_url(re.compile(rf"/inventario/movimientos/\?entidad={demo_e2e.carmen}$"))
+    # Sin peticiones pendientes: un segundo envío, si lo hubiera, ya habría llegado
+    pagina.wait_for_load_state("networkidle")
+    assert Movimiento.objects.filter(nota="doble clic entrada").count() == 1
+    existencia = Existencia.objects.get(entidad_id=demo_e2e.carmen, medicamento_id=eutirox)
+    assert existencia.saldo == Decimal("34")
+
+
+def test_el_foco_queda_en_cantidad_tras_el_error(pagina_operador, live_server, demo_e2e):
+    # Scenario: El error se anuncia y el foco va al campo (revisión adversarial de TK-04, M7)
+    pagina = pagina_operador
+    atorvastatina = demo_e2e.med["Atorvastatina"]
+    abrir(
+        pagina,
+        live_server,
+        f"/inventario/bajas/?origen={demo_e2e.maria}&medicamento={atorvastatina}",
+    )
+    pagina.evaluate("window.__sin_recarga = true")
+    pagina.get_by_label("Cantidad (dosis)").fill("5")
+    pagina.get_by_label("Motivo").select_option(label="Consumo / administración")
+    pagina.get_by_role("button", name="Guardar").click()
+    error = pagina.locator("#error-cantidad")
+    expect(error).to_contain_text(MENSAJE_INSUFICIENTE)
+    expect(error).to_have_attribute("role", "alert")
+    expect(pagina.locator("#id_cantidad")).to_have_attribute("aria-describedby", "error-cantidad")
+    # El foco, en "Cantidad (dosis)"
+    expect(pagina.get_by_label("Cantidad (dosis)")).to_be_focused()
+    assert pagina.evaluate("document.activeElement && document.activeElement.id") == "id_cantidad"
+    # Control: llegó por HTMX, sin recargar la página
+    assert pagina.evaluate("window.__sin_recarga === true")
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_paginacion_y_correccion_de_44_px_en_el_celular(pagina_operador, live_server, demo_e2e):
+    # Scenario: Paginación y corrección en el celular (revisión adversarial de TK-04, M5)
+    pagina = pagina_operador
+    pagina.set_viewport_size({"width": 390, "height": 844})
+    maria = Entidad.objects.get(pk=demo_e2e.maria)
+    metformina = Medicamento.objects.get(pk=demo_e2e.med["Metformina"])
+
+    def movimientos_de_maria() -> int:
+        return Movimiento.objects.filter(
+            Q(entidad_origen_id=demo_e2e.maria) | Q(entidad_destino_id=demo_e2e.maria)
+        ).count()
+
+    # 25 Movimientos de María: las Entradas que faltan, con el servicio (se confirman solas)
+    entradas = [
+        services.registrar_entrada(
+            usuario=demo_e2e.operador,
+            destino=maria,
+            medicamento=metformina,
+            cantidad=Decimal("1"),
+            origen_entrada="FAMILIAR",
+            entregado_por="Rosa Torres",
+        )
+        for _ in range(25 - movimientos_de_maria())
+    ]
+    assert movimientos_de_maria() == 25
+
+    # El historial, con la paginación
+    abrir(pagina, live_server, f"/inventario/movimientos/?entidad={demo_e2e.maria}")
+    expect(pagina.locator(RENGLONES)).to_have_count(20)
+    enlaces = pagina.locator(".page-link").filter(visible=True)
+    expect(enlaces.first).to_be_visible()
+    # Control: al menos la página actual y la siguiente
+    assert enlaces.count() >= 2
+    assert controles_bajos(enlaces) == []
+
+    # La corrección de una Entrada que se puede corregir
+    abrir(pagina, live_server, f"/inventario/movimientos/{entradas[-1].pk}/correccion/")
+    confirmar = pagina.get_by_role("button", name="Confirmar corrección").filter(visible=True)
+    cancelar = pagina.get_by_role("link", name="Cancelar", exact=True).filter(visible=True)
+    expect(confirmar).to_have_count(1)
+    expect(cancelar).to_have_count(1)
+    assert controles_bajos(confirmar) == []
+    assert controles_bajos(cancelar) == []
+
+    # La corrección de #22, ya corregido: solo "Volver al historial"
+    abrir(pagina, live_server, "/inventario/movimientos/22/correccion/")
+    volver = (
+        pagina.locator("a, button")
+        .filter(has_text=re.compile(r"^\s*Volver al historial\s*$"))
+        .filter(visible=True)
+    )
+    expect(volver).to_have_count(1)
+    expect(pagina.get_by_role("button", name="Confirmar corrección")).to_have_count(0)
+    assert controles_bajos(volver) == []
+    # Nada se registró desde las pantallas
+    assert movimientos_de_maria() == 25

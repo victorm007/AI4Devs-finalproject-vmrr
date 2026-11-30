@@ -59,3 +59,13 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* La paginación (historial y Existencias) y los botones de la corrección ("Confirmar
+   corrección", "Cancelar" y "Volver al historial"): también 44 px, con el texto centrado
+   (revisión adversarial de TK-04, M5). */
+.pagination .page-link,
+#correccion .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

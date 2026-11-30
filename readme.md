@@ -3255,19 +3255,23 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
    | Formulario | Campos | Validación del formulario (formato) |
    |---|---|---|
-   | `EntradaForm` | `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `nota` | Destino entre el Hogar y los residentes activos; medicamento activo; `entregado_por` obligatorio, de hasta 150 caracteres |
+   | `EntradaForm` | `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `nota` | Destino entre el Hogar y los residentes activos; medicamento activo; `origen_entrada` obligatorio y sin opción elegida de antemano; `entregado_por` obligatorio, de hasta 150 caracteres |
    | `TransferenciaForm` | `origen`, `destino`, `medicamento`, `cantidad`, `nota` | El origen puede ser un residente egresado, que cede sus sobrantes; destino activo |
    | `BajaForm` | `origen`, `medicamento`, `cantidad`, `motivo_baja`, `nota` | Motivo obligatorio, sin el reservado `CORRECCION` |
    | `CorreccionForm` | `nota` | Opcional |
 
    - `cantidad` es un `CantidadField`: solo dígitos ASCII y un punto con hasta 2 decimales, mayor que 0. Rechaza `1_0` y los dígitos de otros alfabetos, que `Decimal` aceptaría (pendiente de TK-02).
    - `nota` es opcional y de hasta 1000 caracteres en los 4 formularios, el `maxLength` del esquema `Nota` de `docs/api/openapi.yaml` (un par de párrafos de una nota operativa). La columna `movimiento.nota` sigue siendo `text`.
-   - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`.
+   - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`. Las listas sí se filtran (el destino solo ofrece entidades activas, la baja no ofrece `CORRECCION`) como ayuda de interfaz, y el servicio lo vuelve a validar.
+   - La nota cuenta cada salto de línea como 1 carácter, igual que el navegador (`
+` se guarda como `
+`).
 
 3. **Vistas** (`apps/inventario/views.py`), sin reglas de negocio:
    - `EntradaView`, `TransferenciaView` y `BajaView` heredan de `RegistrarMovimientoView`, con `PermissionRequiredMixin("inventario.add_movimiento")`.
    - Al guardar llaman al servicio de TK-02 y redirigen al historial de la entidad (*Post/Redirect/Get*): con HTMX, `HX-Redirect`; sin HTMX, `302`.
-   - Una excepción del servicio se muestra en su campo (`ExistenciaInsuficiente` en `cantidad`, `MismaEntidad` y `EntidadInactiva` en `destino`...), y el formulario responde `200`, porque HTMX 2 no muestra una respuesta `4xx`.
+   - Una excepción del servicio se muestra en su campo (`ExistenciaInsuficiente` y `CantidadInvalida`, por ejemplo un saldo que pasaría de 99999999.99, en `cantidad`; `MismaEntidad` y `EntidadInactiva` en `destino`...), y el formulario responde `200`, porque HTMX 2 no muestra una respuesta `4xx`.
+   - El mensaje de éxito, que lleva el nombre del Residente, se guarda en la sesión y no en una cookie (`MESSAGE_STORAGE`).
    - Con HTMX, un error responde solo el formulario.
    - **Prellenado por la URL** (punto de integración 15): `?origen=1&medicamento=5&cantidad=1&nota=...` abre el formulario con esos valores.
    - **"Cancelar" vuelve a donde estaba el usuario:** el parámetro `volver` lleva la URL de la pantalla de origen, con sus filtros y su página (las acciones de cada renglón de Existencias lo agregan). Solo se usa si es una ruta del mismo sitio; si no, o sin `volver` (al entrar desde el menú), "Cancelar" lleva a Existencias. Guardar no cambia: sigue yendo al historial de la entidad.
@@ -3277,11 +3281,13 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    - Cada renglón muestra la fecha, el tipo, el medicamento, la cantidad con signo (+ entra, − sale), el detalle (quién entregó, de o para quién, el motivo y la nota) y quién lo registró.
    - Las marcas "Corrige #N" y "Corregido" indican las correcciones, y el botón "Corregir" aparece solo si el usuario tiene `add_movimiento`, el movimiento no es una corrección y no tiene una.
    - Paginación de 20.
+   - Un filtro de Medicamento inválido se ignora y se conserva la Entidad.
    - **Filtros en vivo**, como en Existencias: al cambiar la Entidad o el Medicamento, HTMX pide solo los resultados y pone los filtros en la URL (`hx-push-url`), sin recargar la página. Sin JavaScript, el botón "Ver" envía el formulario. La vista responde el fragmento solo a HTMX (no a la restauración del historial), y sin sesión, `HX-Redirect` al login.
 
 5. **Corrección** (`CorreccionView`, `/inventario/movimientos/<id>/correccion/`):
    - El `GET` confirma qué se va a registrar ("Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, con motivo Corrección de un movimiento."). El `POST` llama a `services.corregir` y vuelve al historial.
    - Si el movimiento ya se corrigió, o es una corrección, la pantalla lo dice y no ofrece el botón. El servicio lo vuelve a validar.
+   - Con HTMX, un error del servicio al confirmar vuelve a dibujar el efecto y el formulario juntos, con el estado actual del movimiento: si otro usuario ya lo corrigió, la pantalla lo dice y no ofrece el botón.
    - "Corregir" lleva `volver` con la URL del historial (con su filtro de Medicamento y su página), y "Cancelar" vuelve ahí; sin `volver`, al historial de la entidad del movimiento.
 
 6. **Rutas** (`apps/inventario/urls.py`):
@@ -3295,12 +3301,12 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    | `inventario:correccion` | `/inventario/movimientos/<id>/correccion/` | `add_movimiento` |
 
 7. **Acciones en Existencias y menú** (pendiente de TK-03):
-   - Cada renglón de la consulta (tabla y tarjetas) tiene "Historial", para los 2 grupos, y "Entrada", "Transferir" y "Baja", solo con `add_movimiento` y prellenados con la entidad y el medicamento.
+   - Cada renglón de la consulta (tabla y tarjetas) tiene "Historial", para los 2 grupos, y "Entrada", "Transferir" y "Baja", solo con `add_movimiento` y prellenados con la entidad y el medicamento. "Entrada" solo aparece si la entidad está activa: un residente egresado no puede recibir.
    - El menú de `base.html` agrega "Historial", "Registrar entrada", "Transferencia" y "Baja", según el permiso.
 
 8. **Diseño:**
-   - Los controles miden al menos 44 px (`static/css/app.css`), y no hay desplazamiento horizontal a 390 px.
-   - Cada campo tiene su `<label>`, y los campos con error llevan `aria-invalid` y el texto del error.
+   - Los controles miden al menos 44 px (`static/css/app.css`), también la paginación y los botones de la corrección, y no hay desplazamiento horizontal a 390 px.
+   - Cada campo tiene su `<label>`, y los campos con error llevan `aria-invalid`, `aria-describedby` hacia el texto del error (con `role="alert"`) y el foco en el primero (`autofocus`), también después de un envío con HTMX.
    - No hay JavaScript propio ni en línea: el doble envío lo resuelven `hx-sync` y `hx-disabled-elt` (ADR-0002).
 
 **Fuera de alcance:**

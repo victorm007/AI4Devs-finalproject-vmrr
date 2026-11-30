@@ -1,8 +1,9 @@
-"""Prueba de integración de TK-01 + TK-02 + TK-03 (readme, sección 6; integracion.md, sección 2).
+"""Prueba de integración de TK-01 + TK-02 + TK-03 + TK-04 (readme, sección 6; integracion.md).
 
 Cada escenario registra Movimientos con services.py (TK-02), sobre el esquema y los permisos de
 app_user (TK-01), y comprueba lo que muestra la pantalla de Existencias (TK-03): Vista →
-Servicio → Base de datos → v_conciliacion_existencia. Toda la base se usa como app_user
+Servicio → Base de datos → v_conciliacion_existencia. Los 2 últimos escenarios registran desde
+los formularios de TK-04 (Entrada, Baja y corrección por HTTP). Toda la base se usa como app_user
 (como_app_user, punto de integración 4), y al terminar cada test la conciliación queda vacía
 (punto de integración 8).
 
@@ -16,6 +17,10 @@ privilegio.
 
 Rojo esperado: URL = reverse("inventario:existencias") falla al recolectar el módulo
 (NoReverseMatch) y ningún test llega a correr.
+
+Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision, N4): solo cambia este
+docstring, que ahora incluye TK-04; ningún test cambia, así que no hay rojo esperado y todos
+siguen en verde (regresión).
 """
 
 from decimal import Decimal

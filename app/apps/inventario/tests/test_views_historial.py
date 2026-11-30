@@ -857,3 +857,162 @@ def test_correccion_con_nota_de_1001_caracteres(operador, demo):
     respuesta = operador.post(url_correccion(entrada.pk), {"nota": "n" * 1000})
     assert respuesta.status_code == 302
     assert Movimiento.objects.get(corrige_a=entrada).nota == "n" * 1000
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision)
+#
+# M6: el aviso, el efecto y el formulario de la corrección van dentro de <div id="correccion">
+# (_correccion.html), y el <form id="formulario-correccion"> apunta hx-target="#correccion" con
+# hx-swap="outerHTML" (design, decisión 5). Con HTMX, un error del servicio responde ese
+# fragmento con el estado actual del Movimiento: si ya tiene una corrección, "Este movimiento ya
+# fue corregido." sin "Se registrará…" ni "Confirmar corrección"; guardar responde HX-Redirect.
+# La carrera (otro usuario corrige entre la lectura del Movimiento y services.corregir) se
+# provoca con monkeypatch de apps.inventario.services.corregir: el falso registra primero la
+# corrección "del otro usuario" con el servicio real y después llama otra vez al real, que lanza
+# MovimientoYaCorregido. N1: un Medicamento inválido en el filtro del historial se ignora y se
+# conserva la Entidad.
+#
+# Rojo esperado:
+# - test_la_correccion_va_dentro_de_su_contenedor: no hay <div id="correccion"> y el formulario
+#   no apunta a #correccion.
+# - test_correccion_ya_hecha_por_htmx_responde_el_estado_actual: el fragmento no trae el
+#   div#correccion.
+# - test_otro_usuario_corrigio_antes_por_htmx: el fragmento no trae el div#correccion y, con la
+#   cached_property desactualizada, sigue diciendo "Se registrará…" y ofreciendo el botón.
+# - test_historial_con_medicamento_invalido (2 casos): se pide elegir una Entidad, sin
+#   renglones.
+#
+# Regresión (puede nacer en verde):
+# - test_correccion_por_htmx_responde_hx_redirect: si CorreccionView ya responde HX-Redirect
+#   con HTMX (como RegistrarMovimientoView), nace en verde; fija que el cambio a
+#   _correccion.html no lo rompa. Su control positivo es
+#   test_otro_usuario_corrigio_antes_por_htmx, que hoy falla.
+# ---------------------------------------------------------------------------------------------
+
+SE_REGISTRARA = "Se registrará"
+CORRECCION_DE_CARMEN = (
+    "Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, "
+    "con motivo Corrección de un movimiento."
+)
+
+
+def elementos_de_primer_nivel(raiz) -> list[dict]:
+    return [hijo for hijo in raiz["hijos"] if isinstance(hijo, dict)]
+
+
+def es_fragmento_de_correccion(respuesta) -> dict:
+    """El fragmento de HTMX es un solo <div id="correccion">, sin la página completa."""
+    html = respuesta.content.decode()
+    assert "<html" not in html, html[:200]
+    primer_nivel = elementos_de_primer_nivel(arbol(respuesta))
+    assert len(primer_nivel) == 1, [n["tag"] for n in primer_nivel]
+    contenedor = primer_nivel[0]
+    assert contenedor["tag"] == "div", contenedor["tag"]
+    assert contenedor["attrs"].get("id") == "correccion", contenedor["attrs"]
+    return contenedor
+
+
+def uno_solo(encontrados: list[dict]) -> dict:
+    assert len(encontrados) == 1, len(encontrados)
+    return encontrados[0]
+
+
+def test_la_correccion_va_dentro_de_su_contenedor(operador, demo):
+    # Requirement: Error de la corrección con el estado actual (design, decisión 5: el aviso, el
+    # efecto y el formulario dentro de <div id="correccion">, que el formulario reemplaza)
+    entrada = entrada_de(demo, demo.carmen, demo.med["Eutirox"], "300")
+    respuesta = operador.get(url_correccion(entrada.pk))
+    assert respuesta.status_code == 200
+    assert '<div id="correccion"' in respuesta.content.decode()
+    raiz = arbol(respuesta)
+    contenedor = uno_solo(buscar(raiz, "div", id="correccion"))
+    formulario = uno_solo(buscar(contenedor, "form", id="formulario-correccion"))
+    assert formulario["attrs"].get("hx-target") == "#correccion", formulario["attrs"]
+    assert formulario["attrs"].get("hx-swap") == "outerHTML", formulario["attrs"]
+    assert "hx-post" in formulario["attrs"], formulario["attrs"]
+    # El efecto y el botón, dentro del contenedor
+    assert CORRECCION_DE_CARMEN in texto_de(contenedor), texto_de(contenedor)
+    assert CONFIRMAR in [texto_de(b) for b in buscar(formulario, "button")] + [
+        i["attrs"].get("value") for i in buscar(formulario, "input", type="submit")
+    ]
+
+
+def test_correccion_ya_hecha_por_htmx_responde_el_estado_actual(operador, demo):
+    # Scenario: Otro usuario corrigió antes (revisión adversarial de TK-04, M6): con la
+    # Entrada ya corregida por el servicio, el envío con HTMX responde el fragmento con el aviso
+    entrada = entrada_de(demo, demo.carmen, demo.med["Eutirox"], "300")
+    services.corregir(usuario=demo.operador, movimiento=entrada)  # el otro usuario
+    antes = Movimiento.objects.count()
+    respuesta = operador.post(url_correccion(entrada.pk), headers=HTMX)
+    assert respuesta.status_code == 200
+    contenedor = es_fragmento_de_correccion(respuesta)
+    assert YA_CORREGIDO in texto_de(contenedor), texto_de(contenedor)
+    assert SE_REGISTRARA not in texto_de(contenedor), texto_de(contenedor)
+    assert not boton_confirmar(respuesta), respuesta.content.decode()
+    assert CONFIRMAR not in visible(respuesta)
+    assert Movimiento.objects.count() == antes
+    assert Movimiento.objects.filter(corrige_a=entrada).count() == 1
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
+
+
+def test_otro_usuario_corrigio_antes_por_htmx(operador, demo, monkeypatch):
+    # Scenario: Otro usuario corrigió antes (revisión adversarial de TK-04, M6): la vista ya
+    # leyó el Movimiento sin corrección cuando el otro usuario lo corrige, justo antes de que
+    # ella llame a services.corregir
+    eutirox = demo.med["Eutirox"]
+    entrada = entrada_de(demo, demo.carmen, eutirox, "300")
+    # Control: la confirmación abierta en el navegador sí ofrece el botón
+    confirmacion = operador.get(url_correccion(entrada.pk))
+    assert confirmacion.status_code == 200
+    assert boton_confirmar(confirmacion)
+    corregir_de_verdad = services.corregir
+    llamadas = []
+
+    def corregir_tras_el_otro_usuario(*args, **kwargs):
+        llamadas.append(kwargs)
+        corregir_de_verdad(usuario=demo.operador, movimiento=entrada)  # el otro usuario
+        return corregir_de_verdad(*args, **kwargs)  # lanza MovimientoYaCorregido
+
+    monkeypatch.setattr(services, "corregir", corregir_tras_el_otro_usuario)
+    antes = Movimiento.objects.count()
+    respuesta = operador.post(url_correccion(entrada.pk), headers=HTMX)
+    assert respuesta.status_code == 200
+    # Control: la vista sí llamó al servicio (no se quedó en su propia comprobación)
+    assert len(llamadas) == 1, llamadas
+    contenedor = es_fragmento_de_correccion(respuesta)
+    assert YA_CORREGIDO in texto_de(contenedor), texto_de(contenedor)
+    assert SE_REGISTRARA not in texto_de(contenedor), texto_de(contenedor)
+    assert not boton_confirmar(respuesta), respuesta.content.decode()
+    # Solo la corrección del otro usuario: la mía no se registró
+    assert Movimiento.objects.count() == antes + 1
+    assert Movimiento.objects.filter(corrige_a=entrada).count() == 1
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+
+
+def test_correccion_por_htmx_responde_hx_redirect(operador, demo):
+    # Scenario: Corrección por HTMX (revisión adversarial de TK-04, M6)
+    eutirox = demo.med["Eutirox"]
+    entrada = entrada_de(demo, demo.carmen, eutirox, "300")
+    respuesta = operador.post(url_correccion(entrada.pk), headers=HTMX)
+    assert respuesta.status_code == 200  # sin 302: HTMX lo seguiría dentro del contenedor
+    assert respuesta["HX-Redirect"] == historial_de(demo.carmen.pk)
+    assert respuesta["HX-Redirect"] == "/inventario/movimientos/?entidad=103"
+    assert Movimiento.objects.filter(corrige_a=entrada).count() == 1
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+
+
+@pytest.mark.parametrize("medicamento", ["abc", "99999"])
+def test_historial_con_medicamento_invalido(consulta, demo, medicamento):
+    # Scenario: Medicamento inválido (revisión adversarial de TK-04, N1)
+    # Control: 99999 no es un Medicamento del mock (demo.med los tiene todos)
+    assert 99999 not in {m.pk for m in demo.med.values()}
+    respuesta = consulta.get(
+        url_historial(), {"entidad": demo.maria.pk, "medicamento": medicamento}
+    )
+    assert respuesta.status_code == 200
+    assert ELIGE not in visible(respuesta)
+    assert ids(respuesta) == [24, 23, 22, 16, 15, 6, 5]
+    # Se conserva la Entidad: el título es el de María
+    titulos = [texto_de(t) for t in buscar(arbol(respuesta), "h2", data_test="entidad-historial")]
+    assert titulos and set(titulos) == {MARIA}, respuesta.content.decode()

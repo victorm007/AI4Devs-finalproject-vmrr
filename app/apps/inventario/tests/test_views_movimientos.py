@@ -14,8 +14,8 @@ las acciones y los campos se buscan por sus atributos (data-test, id, for) sin d
 djLint parta las líneas.
 
 Saldos del mock (sección 3.4): Carmen (103), Eutirox 33 y Paracetamol 14; el Hogar (1),
-Paracetamol 80 y Omeprazol 59; María (101), Atorvastatina 1; José Luis (102), Cozaar 32 y
-Donepezilo 2. El mock tiene 28 Movimientos.
+Paracetamol 80 y Omeprazol 59; María (101), Atorvastatina 1; José Luis (102), Losartán 10,
+Cozaar 32 y Donepezilo 2. El mock tiene 28 Movimientos.
 
 Rojo esperado: NoReverseMatch ('entrada', 'transferencia', 'baja' o 'historial' is not a valid
 view function or pattern name) en cada test, porque las rutas se resuelven dentro de los tests.
@@ -28,6 +28,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.template.loader import render_to_string
@@ -36,6 +37,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import Usuario
+from apps.inventario import services
+from apps.inventario.exceptions import EntidadInactiva, MedicamentoInactivo, MotivoReservado
 from apps.inventario.models import Movimiento
 from pruebas import ejecutar_sql, saldo
 
@@ -1071,3 +1074,307 @@ def test_acciones_por_renglon_llevan_volver(operador, demo, cabeceras, filtros):
             ruta_volver, de_volver = parametros(volver)
             assert ruta_volver == EXISTENCIAS, (rotulo, volver)
             assert de_volver == {campo: [valor] for campo, valor in filtros.items()}, volver
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision)
+#
+# M1: "Quién lo entregó" llega sin opción elegida (solo la vacía puede llevar selected) y, sin
+# elegirla, el campo dice "Este campo es obligatorio." sin registrar nada. M2: los errores del
+# servicio van a su campo: el saldo que pasaría de 99999999.99 en "Cantidad" (con el servicio
+# real) y, con monkeypatch del servicio que llama la vista (apps.inventario.services, que la
+# vista usa como services.<función>), EntidadInactiva en "destino", MedicamentoInactivo en
+# "medicamento" y MotivoReservado en "motivo_baja". M3: una nota de 1000 caracteres con "\r\n"
+# se registra con "\n". M7: el control con error lleva aria-describedby="error-<campo>" hacia
+# un contenedor id="error-<campo>" con role="alert" (que conserva data-test="error-<campo>"), y
+# solo el primero lleva autofocus, también en el fragmento de HTMX. M8: los mensajes van en la
+# sesión (MESSAGE_STORAGE = SessionStorage), sin cookie "messages". N5: en Existencias,
+# "Entrada" solo en los renglones de una Entidad activa.
+#
+# Rojo esperado:
+# - test_entrada_llega_sin_origen_elegido (2 casos): "Familiar" llega con selected.
+# - test_entrada_sin_origen_no_registra_nada (2 casos): la Entrada sin origen se guarda (302;
+#   tasks.md, 1.2).
+# - test_nota_de_1000_caracteres_con_saltos_crlf_se_registra: 200 en vez de 302 (la nota
+#   llega con 1009 caracteres). La nota no empieza ni termina en un salto ni en un espacio:
+#   el formulario y services._limpiar_nota recortan los extremos (strip()).
+# - test_error_del_servicio_anunciado_y_con_foco (2 casos): el control no lleva
+#   aria-describedby ni autofocus, y no hay id="error-cantidad" con role="alert".
+# - test_errores_del_formulario_anunciados_y_foco_en_el_primero: ídem.
+# - test_mensajes_en_la_sesion_sin_cookie: la respuesta pone la cookie "messages" y
+#   MESSAGE_STORAGE no es SessionStorage.
+# - test_existencias_de_un_egresado_sin_entrada: "Entrada" aparece en los renglones de José
+#   Luis egresado.
+#
+# Regresión (nacen en verde; la vista ya traduce DatoInvalido y CAMPO_DEL_ERROR, design,
+# decisión 2):
+# - test_entrada_que_pasaria_del_saldo_maximo: el mensaje de CantidadInvalida ya va a
+#   "Cantidad".
+# - test_errores_de_una_carrera_en_su_campo (5 casos): cada excepción ya va a su campo. Su
+#   control positivo es que el servicio falso sí se llamó (la vista no se quedó en el
+#   formulario).
+# ---------------------------------------------------------------------------------------------
+
+LIMITE_DEL_SALDO = "La cantidad deja el saldo por encima de 99999999.99 dosis."
+# 1000 caracteres contando cada salto como 1 (100 + 9 * 100); 1009 al enviarse con "\r\n"
+NOTA_CRLF_1000 = "a" * 100 + ("\r\n" + "a" * 99) * 9
+NOTA_LF_1000 = "a" * 100 + ("\n" + "a" * 99) * 9
+
+
+def entrada_de_eutirox_para_carmen(demo, **cambios) -> dict:
+    return {
+        "destino": demo.carmen.pk,
+        "medicamento": demo.med["Eutirox"].pk,
+        "cantidad": "30",
+        "origen_entrada": "FAMILIAR",
+        "entregado_por": "Rosa Torres",
+        **cambios,
+    }
+
+
+def transferencia_de_paracetamol_a_carmen(demo) -> dict:
+    return {
+        "origen": demo.hogar.pk,
+        "destino": demo.carmen.pk,
+        "medicamento": demo.med["Paracetamol"].pk,
+        "cantidad": "10",
+    }
+
+
+def con_autofocus(nodo) -> list[dict]:
+    return [n for n in nodos(nodo) if "autofocus" in n["attrs"]]
+
+
+def contenedor_del_error(raiz, campo) -> dict:
+    """El contenedor id="error-<campo>", con role="alert" y el data-test del error."""
+    contenedor = uno(raiz, id=f"error-{campo}")
+    assert contenedor["attrs"].get("role") == "alert", contenedor["attrs"]
+    con_data_test = contenedor["attrs"].get("data-test") == f"error-{campo}" or buscar(
+        contenedor, data_test=f"error-{campo}"
+    )
+    assert con_data_test, contenedor
+    return contenedor
+
+
+@pytest.mark.parametrize("prellenado", [False, True], ids=["menu", "prellenado"])
+def test_entrada_llega_sin_origen_elegido(operador, demo, prellenado):
+    # Scenario: Entrada sin origen (revisión adversarial de TK-04, M1): "Quién lo entregó" no
+    # tiene ninguna opción elegida, tampoco al abrirla desde un renglón de Existencias
+    consulta_url = (
+        {"destino": demo.carmen.pk, "medicamento": demo.med["Eutirox"].pk} if prellenado else {}
+    )
+    respuesta = operador.get(url("entrada"), consulta_url)
+    assert respuesta.status_code == 200
+    raiz = arbol(respuesta)
+    lista = uno(raiz, "select", name="origen_entrada")
+    valores = [o["attrs"].get("value") for o in buscar(lista, "option")]
+    # Control: la vacía primero, y después Familiar, Hogar y Otro
+    assert valores[0] == "", valores
+    assert set(valores[1:]) == {"FAMILIAR", "HOGAR", "OTRO"}, valores
+    # Ninguna opción con valor lleva selected (Django marca la vacía cuando no hay valor)
+    elegidas = [
+        o["attrs"].get("value") for o in buscar(lista, "option") if "selected" in o["attrs"]
+    ]
+    assert all(valor == "" for valor in elegidas), elegidas
+    if consulta_url:
+        # Control: el prellenado sí elige el destino
+        assert elegida(raiz, "destino") == str(demo.carmen.pk)
+
+
+@pytest.mark.parametrize("origen", [None, ""], ids=["sin-campo", "vacio"])
+def test_entrada_sin_origen_no_registra_nada(operador, demo, origen):
+    # Scenario: Entrada sin origen (revisión adversarial de TK-04, M1): si guardo sin elegirla,
+    # el campo muestra "Este campo es obligatorio." y no se crea ningún Movimiento
+    datos = entrada_de_eutirox_para_carmen(demo)
+    del datos["origen_entrada"]
+    if origen is not None:
+        datos["origen_entrada"] = origen
+    respuesta = operador.post(url("entrada"), datos)
+    assert respuesta.status_code == 200
+    assert respuesta.context["form"].errors["origen_entrada"] == ["Este campo es obligatorio."]
+    errores = buscar(arbol(respuesta), data_test="error-origen_entrada")
+    assert errores and "Este campo es obligatorio." in texto_de(errores[0])
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+    assert saldo(demo.carmen, demo.med["Eutirox"]) == Decimal("33")
+
+
+def test_entrada_que_pasaria_del_saldo_maximo(operador, demo):
+    # Scenario: Saldo que pasaría del máximo (revisión adversarial de TK-04, M2)
+    eutirox = demo.med["Eutirox"]
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+    respuesta = operador.post(
+        url("entrada"), entrada_de_eutirox_para_carmen(demo, cantidad="99999999")
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.context["form"].errors["cantidad"] == [LIMITE_DEL_SALDO]
+    errores = buscar(arbol(respuesta), data_test="error-cantidad")
+    assert errores and LIMITE_DEL_SALDO in texto_de(errores[0]), respuesta.content.decode()
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+    assert saldo(demo.carmen, eutirox) == Decimal("33")
+
+
+CARRERAS = [
+    ("entrada", "registrar_entrada", EntidadInactiva, "destino"),
+    ("transferencia", "transferir", EntidadInactiva, "destino"),
+    ("entrada", "registrar_entrada", MedicamentoInactivo, "medicamento"),
+    ("transferencia", "transferir", MedicamentoInactivo, "medicamento"),
+    ("baja", "dar_de_baja", MotivoReservado, "motivo_baja"),
+]
+
+
+@pytest.mark.parametrize(
+    ("nombre", "funcion", "excepcion", "campo"),
+    CARRERAS,
+    ids=[f"{nombre}-{excepcion.__name__}" for nombre, _, excepcion, _ in CARRERAS],
+)
+def test_errores_de_una_carrera_en_su_campo(
+    operador, demo, monkeypatch, nombre, funcion, excepcion, campo
+):
+    # Scenario: Errores que llegan por una carrera (revisión adversarial de TK-04, M2): el
+    # servicio, parchado, lanza la excepción como si el estado cambiara tras validar el
+    # formulario
+    error = excepcion()
+    mensaje = str(error)
+    # Control: la excepción trae su mensaje, para que la comparación no sea con ""
+    assert mensaje, excepcion
+    llamadas = []
+
+    def servicio_que_falla(*args, **kwargs):
+        llamadas.append((args, kwargs))
+        raise error
+
+    monkeypatch.setattr(services, funcion, servicio_que_falla)
+    datos = {
+        "entrada": entrada_de_eutirox_para_carmen(demo),
+        "transferencia": transferencia_de_paracetamol_a_carmen(demo),
+        "baja": baja_de_paracetamol_del_hogar(demo),
+    }[nombre]
+    respuesta = operador.post(url(nombre), datos)
+    assert respuesta.status_code == 200
+    # Control: el formulario era válido y la vista sí llamó al servicio
+    assert len(llamadas) == 1, llamadas
+    errores = respuesta.context["form"].errors
+    assert errores[campo] == [mensaje], errores
+    assert set(errores) == {campo}, errores
+    en_el_campo = buscar(arbol(respuesta), data_test=f"error-{campo}")
+    assert en_el_campo and mensaje in texto_de(en_el_campo[0]), respuesta.content.decode()
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_nota_de_1000_caracteres_con_saltos_crlf_se_registra(operador, demo):
+    # Scenario: Nota de 1000 caracteres con saltos de línea (revisión adversarial de TK-04, M3)
+    # Se envía como un navegador: application/x-www-form-urlencoded, con los saltos "\r\n"
+    cuerpo = urlencode(baja_de_paracetamol_del_hogar(demo, nota=NOTA_CRLF_1000))
+    assert "%0D%0A" in cuerpo  # control: los saltos viajan como \r\n
+    # Control: 1009 al enviarse, 1000 contando cada salto 1, y sin nada que recortar
+    assert len(NOTA_CRLF_1000) == 1009 and len(NOTA_LF_1000) == 1000
+    assert NOTA_CRLF_1000 == NOTA_CRLF_1000.strip()
+    respuesta = operador.post(url("baja"), cuerpo, content_type="application/x-www-form-urlencoded")
+    assert respuesta.status_code == 302, respuesta.content.decode()[:500]
+    assert respuesta["Location"] == historial_de(demo.hogar.pk)
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
+    baja = Movimiento.objects.latest("id")
+    assert baja.tipo == Movimiento.Tipo.BAJA
+    assert "\r" not in baja.nota
+    assert len(baja.nota) == 1000
+    assert baja.nota == NOTA_LF_1000
+    assert saldo(demo.hogar, demo.med["Paracetamol"]) == Decimal("79")
+
+
+@pytest.mark.parametrize("cabeceras", [{}, HTMX], ids=["pagina", "htmx"])
+def test_error_del_servicio_anunciado_y_con_foco(operador, demo, cabeceras):
+    # Scenario: El error se anuncia y el foco va al campo (revisión adversarial de TK-04, M7)
+    respuesta = operador.post(
+        url("baja"), baja_de_5_atorvastatina_de_maria(demo), headers=cabeceras
+    )
+    html = respuesta.content.decode()
+    assert respuesta.status_code == 200
+    # Control: con HTMX es el fragmento del formulario; sin HTMX, la página completa
+    assert ("<html" in html) == (not cabeceras), html[:200]
+    assert respuesta.context["form"].errors["cantidad"] == [MENSAJE_INSUFICIENTE]
+    raiz = arbol(respuesta)
+    cantidad = uno(raiz, id="id_cantidad")
+    assert cantidad["tag"] in ("input", "select"), cantidad
+    assert cantidad["attrs"].get("aria-describedby") == "error-cantidad", cantidad["attrs"]
+    assert "autofocus" in cantidad["attrs"], cantidad["attrs"]
+    assert cantidad["attrs"].get("aria-invalid") == "true", cantidad["attrs"]
+    contenedor = contenedor_del_error(raiz, "cantidad")
+    assert MENSAJE_INSUFICIENTE in texto_de(contenedor), texto_de(contenedor)
+    # Solo un control del formulario lleva el foco, y los campos sin error no se describen
+    formulario = uno(raiz, "form", id="formulario-movimiento")
+    assert con_autofocus(formulario) == [cantidad], con_autofocus(formulario)
+    origen = uno(raiz, "select", id="id_origen")
+    assert "aria-describedby" not in origen["attrs"], origen["attrs"]
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_errores_del_formulario_anunciados_y_foco_en_el_primero(operador, demo):
+    # Requirement: Errores anunciados y con el foco (cada campo con error se describe; el foco,
+    # en el primero en el orden de los campos)
+    respuesta = operador.post(
+        url("baja"),
+        {"origen": demo.hogar.pk, "medicamento": demo.med["Paracetamol"].pk, "cantidad": "abc"},
+    )
+    assert respuesta.status_code == 200
+    # Control: los 2 campos tienen error
+    assert set(respuesta.context["form"].errors) == {"cantidad", "motivo_baja"}
+    raiz = arbol(respuesta)
+    cantidad = uno(raiz, id="id_cantidad")
+    motivo = uno(raiz, id="id_motivo_baja")
+    assert cantidad["attrs"].get("aria-describedby") == "error-cantidad", cantidad["attrs"]
+    assert motivo["attrs"].get("aria-describedby") == "error-motivo_baja", motivo["attrs"]
+    contenedor_del_error(raiz, "cantidad")
+    assert "Este campo es obligatorio." in texto_de(contenedor_del_error(raiz, "motivo_baja"))
+    formulario = uno(raiz, "form", id="formulario-movimiento")
+    assert con_autofocus(formulario) == [cantidad], con_autofocus(formulario)
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+def test_mensajes_en_la_sesion_sin_cookie(operador, demo):
+    # Scenario: Sin cookie de mensajes (revisión adversarial de TK-04, M8)
+    assert settings.MESSAGE_STORAGE == "django.contrib.messages.storage.session.SessionStorage"
+    respuesta = operador.post(url("entrada"), entrada_de_eutirox_para_carmen(demo))
+    assert respuesta.status_code == 302
+    cookie = respuesta.cookies.get("messages")
+    assert cookie is None or not cookie.value, cookie
+    # El historial muestra el mensaje de éxito
+    historial = operador.get(respuesta["Location"])
+    assert historial.status_code == 200
+    assert "Entrada registrada: 30 dosis de Eutirox 100 mcg para Carmen Torres Vega." in visible(
+        historial
+    )
+    cookie = historial.cookies.get("messages")
+    assert cookie is None or not cookie.value, cookie
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
+
+
+def test_existencias_de_un_egresado_sin_entrada(operador, demo):
+    # Scenario: Residente egresado sin Entrada (revisión adversarial de TK-04, N5)
+    existencias = reverse("inventario:existencias")
+    # Control: con Carmen (activa), cada renglón sí ofrece "Entrada"
+    carmen = operador.get(existencias, {"entidad": demo.carmen.pk})
+    assert carmen.status_code == 200
+    bloques = bloques_de_acciones(carmen)
+    assert bloques, carmen.content.decode()
+    for bloque in bloques:
+        assert "Entrada" in enlaces(bloque), enlaces(bloque)
+
+    egresar_a_jose_luis()
+    respuesta = operador.get(existencias, {"entidad": demo.jose.pk})
+    assert respuesta.status_code == 200
+    # Control: los 3 renglones de José Luis (Losartán, Cozaar y Donepezilo), en la tabla y en
+    # las tarjetas
+    renglones = respuesta.context["existencias"]
+    assert {e.entidad_id for e in renglones} == {demo.jose.pk}
+    assert len(renglones) == 3
+    bloques = bloques_de_acciones(respuesta)
+    assert len(bloques) == 6, respuesta.content.decode()
+    for bloque in bloques:
+        de_bloque = enlaces(bloque)
+        assert {"Historial", "Transferir", "Baja"} <= set(de_bloque), de_bloque
+        assert "Entrada" not in de_bloque, de_bloque
+    # Ningún enlace de la página abre una Entrada para José Luis
+    for a in buscar(arbol(respuesta), "a"):
+        ruta, valores = parametros(a["attrs"].get("href") or "")
+        if ruta == url("entrada"):
+            assert valores.get("destino") != [str(demo.jose.pk)], a["attrs"]

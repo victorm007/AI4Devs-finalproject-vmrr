@@ -97,6 +97,10 @@ SESSION_COOKIE_AGE = 1800
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+# Mensajes de éxito en la sesión, no en una cookie: llevan el nombre del Residente y del
+# Medicamento, que no deben viajar en el navegador (revisión adversarial de TK-04, M8)
+MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inventario:existencias"  # la página de inicio tras el login (TK-03)
 LOGOUT_REDIRECT_URL = "login"

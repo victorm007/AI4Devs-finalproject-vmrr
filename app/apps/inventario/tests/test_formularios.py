@@ -536,3 +536,149 @@ def test_el_widget_de_la_nota_lleva_maxlength(como_app_user, nombre):
     assert 'maxlength="1000"' in html, (nombre, html)
     # La nota sigue siendo opcional
     assert not formulario.fields["nota"].required, nombre
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión adversarial de TK-04 (tk-04-ajustes-revision)
+#
+# M1: "Quién lo entregó" (origen_entrada) empieza con la opción vacía ("", "---------") y sigue
+# siendo obligatorio. M3: la nota es un formularios.NotaField que cambia "\r\n" (y "\r" suelto)
+# por "\n" antes de medir el largo, así que cada salto cuenta como 1 carácter, igual que el
+# maxlength del navegador. M7: tras is_valid(), cada campo con error lleva
+# aria-describedby="error-<campo>", y solo el primero (en el orden de los campos) autofocus.
+#
+# Rojo esperado:
+# - test_origen_entrada_empieza_sin_opcion_elegida: la primera opción es "FAMILIAR", no "".
+# - test_origen_entrada_vacio_es_obligatorio (2 casos): según tasks.md (1.2), hoy la Entrada
+#   sin origen se guarda, así que el formulario no marca origen_entrada. Si el campo ya fuera
+#   obligatorio, estos 2 casos nacen en verde (regresión de "obligatorio"); el rojo de M1 lo
+#   da entonces el test anterior.
+# - test_la_nota_es_un_nota_field (4 casos): AttributeError (module 'apps.inventario.forms'
+#   has no attribute 'NotaField').
+# - test_nota_de_1000_caracteres_con_saltos_crlf (4 casos): la nota llega con 1009 caracteres
+#   ("\r\n" cuenta 2), así que el formulario no es válido.
+# - test_retorno_de_carro_suelto_se_guarda_como_salto: el "\r" se conserva.
+# - test_errores_con_aria_describedby_y_foco_en_el_primero: el widget no lleva
+#   aria-describedby ni autofocus.
+#
+# Regresión (nacen en verde):
+# - test_nota_de_1001_caracteres_con_saltos_se_rechaza: hoy la nota mide 1010 y se rechaza;
+#   fija que contar el salto como 1 no quite el límite (su control positivo es
+#   test_nota_de_1000_caracteres_con_saltos_crlf, que hoy falla).
+#
+# Las notas con saltos no empiezan ni terminan en un salto ni en un espacio: el campo recorta
+# los extremos como cualquier CharField, y services._limpiar_nota también (strip()), así que
+# ningún test depende de que se conserve un salto final.
+# ---------------------------------------------------------------------------------------------
+
+# 1000 caracteres contando cada salto como 1 (100 + 9 * 100); 1009 al enviarse con "\r\n"
+NOTA_CRLF_1000 = "a" * 100 + ("\r\n" + "a" * 99) * 9
+NOTA_LF_1000 = "a" * 100 + ("\n" + "a" * 99) * 9
+
+
+def test_origen_entrada_empieza_sin_opcion_elegida(como_app_user):
+    # Scenario: Entrada sin origen (revisión adversarial de TK-04, M1): sin opción elegida
+    opciones_origen = list(formularios.EntradaForm().fields["origen_entrada"].choices)
+    assert opciones_origen[0][0] == "", opciones_origen
+    # Control: después de la vacía, Familiar, Hogar y Otro, y nada más
+    assert len(opciones_origen) == 4, opciones_origen
+    assert {valor for valor, _ in opciones_origen[1:]} == {"FAMILIAR", "HOGAR", "OTRO"}
+    # Sigue siendo obligatorio y sin valor inicial
+    campo = formularios.EntradaForm().fields["origen_entrada"]
+    assert campo.required
+    assert formularios.EntradaForm()["origen_entrada"].value() in (None, "")
+
+
+@pytest.mark.parametrize("origen", [None, ""], ids=["sin-campo", "vacio"])
+def test_origen_entrada_vacio_es_obligatorio(como_app_user, origen):
+    # Scenario: Entrada sin origen (revisión adversarial de TK-04, M1): si guardo sin elegirla,
+    # "Este campo es obligatorio."
+    demo = como_app_user
+    datos = {
+        "destino": demo.carmen.pk,
+        "medicamento": demo.med["Eutirox"].pk,
+        "cantidad": "30",
+        "entregado_por": "Rosa Torres",
+    }
+    # Control: con el origen elegido, el mismo formulario es válido
+    assert formularios.EntradaForm(data={**datos, "origen_entrada": "FAMILIAR"}).is_valid()
+    if origen is not None:
+        datos["origen_entrada"] = origen
+    formulario = formularios.EntradaForm(data=datos)
+    assert not formulario.is_valid()
+    assert formulario.errors["origen_entrada"] == ["Este campo es obligatorio."]
+    # Solo ese campo tiene error
+    assert set(formulario.errors) == {"origen_entrada"}, formulario.errors
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS_CON_NOTA)
+def test_la_nota_es_un_nota_field(como_app_user, nombre):
+    # Requirement: Saltos de línea en la nota (design, decisión 3: NotaField en los 4
+    # formularios, por campo_nota())
+    formulario = formulario_con_nota(como_app_user, nombre)
+    assert isinstance(formulario.fields["nota"], formularios.NotaField), nombre
+    # Sigue siendo opcional y de hasta 1000
+    assert not formulario.fields["nota"].required, nombre
+    assert 'maxlength="1000"' in str(formulario["nota"]), nombre
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS_CON_NOTA)
+def test_nota_de_1000_caracteres_con_saltos_crlf(como_app_user, nombre):
+    # Scenario: Nota de 1000 caracteres con saltos de línea (revisión adversarial de TK-04, M3)
+    # Control: así llega del navegador, con 1009 caracteres, y son 1000 contando cada salto 1;
+    # sin saltos ni espacios en los extremos, que el recorte quitaría
+    assert len(NOTA_CRLF_1000) == 1009
+    assert len(NOTA_CRLF_1000.replace("\r\n", "\n")) == 1000
+    assert NOTA_CRLF_1000 == NOTA_CRLF_1000.strip()
+    formulario = formulario_con_nota(como_app_user, nombre, NOTA_CRLF_1000)
+    assert formulario.is_valid(), (nombre, formulario.errors)
+    nota = formulario.cleaned_data["nota"]
+    assert "\r" not in nota, nombre
+    assert len(nota) == 1000, (nombre, len(nota))
+    assert nota == NOTA_LF_1000, nombre
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS_CON_NOTA)
+def test_nota_de_1001_caracteres_con_saltos_se_rechaza(como_app_user, nombre):
+    # Requirement: Saltos de línea en la nota (el límite de 1000 sigue, contando cada salto 1)
+    formulario = formulario_con_nota(como_app_user, nombre, NOTA_CRLF_1000 + "a")
+    assert not formulario.is_valid(), nombre
+    assert set(formulario.errors) == {"nota"}, (nombre, formulario.errors)
+
+
+def test_retorno_de_carro_suelto_se_guarda_como_salto(como_app_user):
+    # Requirement: Saltos de línea en la nota (design, decisión 3: también el "\r" suelto)
+    formulario = formulario_con_nota(como_app_user, "baja", "uno\rdos\r\ntres")
+    assert formulario.is_valid(), formulario.errors
+    assert formulario.cleaned_data["nota"] == "uno\ndos\ntres"
+
+
+def test_errores_con_aria_describedby_y_foco_en_el_primero(como_app_user):
+    # Scenario: El error se anuncia y el foco va al campo (revisión adversarial de TK-04, M7)
+    demo = como_app_user
+    formulario = formularios.BajaForm(
+        data={
+            "origen": demo.hogar.pk,
+            "medicamento": demo.med["Paracetamol"].pk,
+            "cantidad": "abc",
+        }
+    )
+    assert not formulario.is_valid()
+    # Control: los 2 errores, en cantidad y en motivo_baja
+    assert set(formulario.errors) == {"cantidad", "motivo_baja"}, formulario.errors
+    cantidad = formulario.fields["cantidad"].widget.attrs
+    assert cantidad.get("aria-describedby") == "error-cantidad", cantidad
+    assert cantidad.get("autofocus"), cantidad
+    motivo = formulario.fields["motivo_baja"].widget.attrs
+    assert motivo.get("aria-describedby") == "error-motivo_baja", motivo
+    assert not motivo.get("autofocus"), motivo
+    # Los campos sin error no llevan ninguno de los 2
+    for campo in ("origen", "medicamento", "nota"):
+        atributos = formulario.fields[campo].widget.attrs
+        assert "aria-describedby" not in atributos, (campo, atributos)
+        assert not atributos.get("autofocus"), (campo, atributos)
+    # Y así se dibuja el control
+    html = str(formulario["cantidad"])
+    assert 'aria-describedby="error-cantidad"' in html, html
+    assert "autofocus" in html, html
+    assert "autofocus" not in str(formulario["motivo_baja"])

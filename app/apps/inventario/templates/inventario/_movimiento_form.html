@@ -22,9 +22,15 @@
     <div class="mb-3">
       <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
       {{ campo }}
-      {% for error in campo.errors %}
-        <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
-      {% endfor %}
+      {# El control con error lleva aria-describedby hacia este contenedor, que solo existe #}
+      {# si hay errores (revisión adversarial de TK-04, M7) #}
+      {% if campo.errors %}
+        <div id="error-{{ campo.name }}" role="alert">
+          {% for error in campo.errors %}
+            <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
     </div>
   {% endfor %}
   <div class="d-flex flex-wrap gap-2">

@@ -246,6 +246,11 @@ class HistorialView(
 
     def get(self, request, *args, **kwargs):
         self.form = FiltroHistorialForm(request.GET)
+        # Un filtro inválido no está en cleaned_data y se ignora: con ?medicamento=abc se
+        # conserva la Entidad (revisión adversarial de TK-04, N1)
+        self.form.is_valid()
+        self.entidad = self.form.cleaned_data.get("entidad")
+        self.medicamento = self.form.cleaned_data.get("medicamento")
         return super().get(request, *args, **kwargs)
 
     def get_template_names(self):
@@ -254,13 +259,12 @@ class HistorialView(
         return ["inventario/historial.html"]
 
     def get_queryset(self):
-        if not self.form.is_valid() or self.form.cleaned_data["entidad"] is None:
+        if self.entidad is None:
             return Movimiento.objects.none()  # la pantalla pide elegir una entidad
-        return historial_movimientos(**self.form.cleaned_data)
+        return historial_movimientos(entidad=self.entidad, medicamento=self.medicamento)
 
     def get_context_data(self, **kwargs):
-        entidad = self.form.cleaned_data.get("entidad") if self.form.is_valid() else None
-        return super().get_context_data(form=self.form, entidad=entidad, **kwargs)
+        return super().get_context_data(form=self.form, entidad=self.entidad, **kwargs)
 
 
 class CorreccionView(
@@ -270,13 +274,15 @@ class CorreccionView(
 
     El Movimiento se busca en una cached_property, que se evalúa después de
     PermissionRequiredMixin.dispatch: sin permiso, 403 aunque el id no exista (design,
-    decisión 10). El servicio vuelve a validar que se pueda corregir.
+    decisión 10). El servicio vuelve a validar que se pueda corregir. Con HTMX, un error
+    responde #correccion (_correccion.html) con el estado actual del Movimiento (revisión
+    adversarial de TK-04, M6).
     """
 
     permission_required = "inventario.add_movimiento"
     form_class = CorreccionForm
     template_name = "inventario/correccion.html"
-    fragmento = "inventario/_correccion_form.html"
+    fragmento = "inventario/_correccion.html"
 
     @cached_property
     def movimiento(self):
@@ -309,6 +315,9 @@ class CorreccionView(
             )
         except ErrorInventario as error:
             form.add_error(None, error.mensaje)
+            # El Movimiento leído antes de llamar al servicio puede estar desactualizado (otro
+            # usuario lo corrigió): se vuelve a leer para dibujar el estado actual
+            self.__dict__.pop("movimiento", None)
             return self.form_invalid(form)
         messages.success(
             self.request,

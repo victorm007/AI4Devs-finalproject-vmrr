@@ -46,7 +46,9 @@
           <td class="text-nowrap">{{ e.actualizado_en|date:"d/m/Y H:i" }}</td>
           <td>
             {# Acciones del renglón (TK-04): con entidad_id y medicamento_id, sin consultas extra; #}
-            {# volver es esta URL con sus filtros, a la que regresa "Cancelar" #}
+            {# volver es esta URL con sus filtros, a la que regresa "Cancelar". "Entrada", solo #}
+            {# para una Entidad activa (buscar_existencias ya trae su Residente; revisión #}
+            {# adversarial de TK-04, N5) #}
             <div class="acciones-existencia d-flex flex-wrap gap-1"
                  data-test="acciones">
               {% if perms.inventario.view_movimiento %}
@@ -54,8 +56,10 @@
                    href="{% url 'inventario:historial' %}?entidad={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Historial</a>
               {% endif %}
               {% if perms.inventario.add_movimiento %}
-                <a class="btn btn-sm btn-outline-primary"
-                   href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+                {% if e.entidad.activa %}
+                  <a class="btn btn-sm btn-outline-primary"
+                     href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+                {% endif %}
                 <a class="btn btn-sm btn-outline-primary"
                    href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Transferir</a>
                 <a class="btn btn-sm btn-outline-primary"
@@ -85,8 +89,10 @@
                  href="{% url 'inventario:historial' %}?entidad={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Historial</a>
             {% endif %}
             {% if perms.inventario.add_movimiento %}
-              <a class="btn btn-sm btn-outline-primary"
-                 href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+              {% if e.entidad.activa %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+              {% endif %}
               <a class="btn btn-sm btn-outline-primary"
                  href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Transferir</a>
               <a class="btn btn-sm btn-outline-primary"

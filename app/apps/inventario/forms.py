@@ -6,6 +6,10 @@
 Validan solo el formato (obligatoriedad, opciones válidas y CantidadField). Las reglas de
 negocio (saldo suficiente, destino activo, origen distinto del destino) las aplica services.py
 (ADR-0011, ADR-0005): la vista solo traduce sus excepciones a un mensaje en el campo.
+
+Filtrar las listas (el destino solo con entidades activas, la Baja sin el motivo CORRECCION) es
+ayuda de interfaz, no la regla: el servicio la vuelve a validar, y si el estado cambió entre el
+formulario y el registro, su excepción llega al campo (revisión adversarial de TK-04, M4).
 """
 
 import re
@@ -48,7 +52,11 @@ def entidades_ordenadas():
 
 
 def entidades_activas():
-    """Las que pueden recibir medicamento: el Hogar y los residentes activos (HU-01)."""
+    """Las que pueden recibir medicamento: el Hogar y los residentes activos (HU-01).
+
+    Es ayuda de interfaz: services.py vuelve a validar que el destino esté activo
+    (EntidadInactiva).
+    """
     return entidades_ordenadas().filter(Q(tipo=Entidad.Tipo.HOGAR) | Q(residente__estado="ACTIVO"))
 
 
@@ -106,7 +114,13 @@ class CantidadField(forms.CharField):
 
 
 class FormularioBootstrap(forms.Form):
-    """Clases de Bootstrap en cada control, y aria-invalid e is-invalid en los campos con error."""
+    """Clases de Bootstrap en cada control, y los atributos de los campos con error.
+
+    Cada campo con error lleva aria-invalid, is-invalid y aria-describedby="error-<campo>" (el
+    contenedor de su texto en la plantilla, con role="alert"); el primero, en el orden de los
+    campos, lleva además autofocus, que HTMX 2 aplica al contenido nuevo sin JavaScript propio
+    (ADR-0002; revisión adversarial de TK-04, M7).
+    """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -118,17 +132,40 @@ class FormularioBootstrap(forms.Form):
         # Lo llama la validación de Django y también la vista con el error del servicio: así el
         # campo queda marcado en los 2 casos (design, decisión 4)
         super().add_error(field, error)
-        for nombre in self.errors:
-            if nombre in self.fields:
-                attrs = self.fields[nombre].widget.attrs
-                attrs["aria-invalid"] = "true"
-                if "is-invalid" not in attrs["class"].split():
-                    attrs["class"] += " is-invalid"
+        primero = True
+        for nombre, campo in self.fields.items():  # en el orden de los campos
+            attrs = campo.widget.attrs
+            if nombre not in self.errors:
+                attrs.pop("autofocus", None)
+                continue
+            attrs["aria-invalid"] = "true"
+            attrs["aria-describedby"] = f"error-{nombre}"
+            if "is-invalid" not in attrs["class"].split():
+                attrs["class"] += " is-invalid"
+            if primero:
+                attrs["autofocus"] = True
+                primero = False
+            else:
+                attrs.pop("autofocus", None)
 
 
-def campo_nota(etiqueta: str = "Nota") -> forms.CharField:
+class NotaField(forms.CharField):
+    """Nota de un Movimiento: cada salto de línea cuenta como 1 carácter.
+
+    El navegador envía los saltos de un <textarea> como "\\r\\n", pero su maxlength los cuenta
+    como 1. Se cambian "\\r\\n" y "\\r" suelto por "\\n" antes de validar el largo, así una nota
+    que el navegador deja escribir no se rechaza, y se guarda con "\\n" (revisión adversarial de
+    TK-04, M3). Los espacios y saltos de los extremos se recortan, como en cualquier CharField.
+    """
+
+    def to_python(self, value):
+        texto = super().to_python(value)  # CharField recorta los extremos
+        return texto.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def campo_nota(etiqueta: str = "Nota") -> NotaField:
     # Con max_length, Django agrega maxlength al <textarea> y rechaza una nota más larga en "nota"
-    return forms.CharField(
+    return NotaField(
         label=etiqueta,
         required=False,
         max_length=LARGO_NOTA,
@@ -142,8 +179,11 @@ class EntradaForm(FormularioBootstrap):
     destino = EntidadChoiceField(label="Para (residente u Hogar)", queryset=Entidad.objects.none())
     medicamento = MedicamentoChoiceField(label="Medicamento", queryset=Medicamento.objects.none())
     cantidad = CantidadField()
+    # Sin opción elegida de antemano: la vacía primero, y sigue siendo obligatorio (revisión
+    # adversarial de TK-04, M1)
     origen_entrada = forms.ChoiceField(
-        label="Quién lo entregó", choices=Movimiento.OrigenEntrada.choices
+        label="Quién lo entregó",
+        choices=[("", "---------"), *Movimiento.OrigenEntrada.choices],
     )
     entregado_por = forms.CharField(
         label="Nombre de quien lo entregó", max_length=LARGO_ENTREGADO_POR
@@ -153,7 +193,8 @@ class EntradaForm(FormularioBootstrap):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Un residente egresado o fallecido no recibe medicamento (HU-01): si llega igual en el
-        # POST, Django responde "Escoja una opción válida" y el servicio lo rechazaría
+        # POST, Django responde "Escoja una opción válida". Es ayuda de interfaz: si egresa
+        # después de validar el formulario, el servicio lo rechaza (EntidadInactiva)
         self.fields["destino"].queryset = entidades_activas()
         self.fields["medicamento"].queryset = medicamentos_ordenados().filter(activo=True)
 
@@ -194,7 +235,8 @@ class BajaForm(FormularioBootstrap):
         self.fields["origen"].queryset = entidades_ordenadas()
         # También un medicamento dado de baja del catálogo: sus sobrantes se pueden retirar
         self.fields["medicamento"].queryset = medicamentos_ordenados()
-        # CORRECCION es solo de las correcciones (MotivoReservado, TK-02)
+        # CORRECCION es solo de las correcciones: quitarlo de la lista es ayuda de interfaz, y el
+        # servicio lo vuelve a rechazar (MotivoReservado, TK-02)
         self.fields["motivo_baja"].queryset = (
             MotivoBaja.objects.filter(activo=True)
             .exclude(clave=CLAVE_CORRECCION)
