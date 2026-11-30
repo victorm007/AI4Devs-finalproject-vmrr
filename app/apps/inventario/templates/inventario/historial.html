@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Historial de movimientos{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">Historial de movimientos</h1>
+  {# Al cambiar un filtro, HTMX pide solo los resultados y pone los filtros en la URL, como en #}
+  {# Existencias (design, decisión 9); sin JavaScript, el botón de noscript envía el #}
+  {# formulario y llega la página completa. El <h1> no lleva la Entidad: HTMX solo reemplaza #}
+  {# #resultados-historial, y el nombre va en el <h2> del fragmento #}
+  <form id="filtro-historial"
+        method="get"
+        action="{% url 'inventario:historial' %}"
+        class="row g-2 align-items-end mb-3"
+        hx-get="{% url 'inventario:historial' %}"
+        hx-target="#resultados-historial"
+        hx-push-url="true"
+        hx-sync="this:replace"
+        hx-trigger="change, submit">
+    <div class="col-12 col-md-5">
+      <label for="{{ form.entidad.id_for_label }}" class="form-label">{{ form.entidad.label }}</label>
+      {{ form.entidad }}
+    </div>
+    <div class="col-12 col-md-5">
+      <label for="{{ form.medicamento.id_for_label }}" class="form-label">{{ form.medicamento.label }}</label>
+      {{ form.medicamento }}
+    </div>
+    <noscript>
+      <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Ver</button>
+      </div>
+    </noscript>
+  </form>
+  <div id="resultados-historial" aria-live="polite">{% include "inventario/_historial_resultados.html" %}</div>
+{% endblock %}

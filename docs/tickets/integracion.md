@@ -154,6 +154,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > Los escenarios usan `entidad_id` en lugar del nombre mostrado, para no depender del formato de `Entidad.__str__`.
 
+> **Ampliación de TK-04 (flujo por HTTP):** TK-04, la primera pantalla que escribe, agregó al final de `test_integracion.py` 2 escenarios que registran desde los formularios con el cliente de pruebas, como `operador.demo` y `app_user`: formulario → `services.py` → base → pantalla de Existencias → `v_conciliacion_existencia` (readme, sección 6, prueba de integración, escenarios 6 y 7). `test_lo_que_se_registra_en_los_formularios_aparece_en_la_pantalla` registra una entrada de 30 Eutirox a Carmen y la corrige desde el historial (la pantalla muestra 63 y después 33), y `test_una_baja_rechazada_en_el_formulario_no_cambia_nada` intenta dar de baja 5 Atorvastatina de María (el formulario responde con el error y la pantalla sigue mostrando 1).
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -171,7 +173,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 5 escenarios en PASSED
+dtest apps/inventario/tests/test_integracion.py -v           # los 7 escenarios en PASSED (5 de TK-03 y 2 de TK-04)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE
@@ -200,6 +202,21 @@ $CURL -b "$JAR" -H "HX-Request: true" "$BASE/existencias/?entidad=103&q=paraceta
 $CURL -b "$JAR" -H "HX-Request: true" "$BASE/existencias/?q=paracetamol" | grep -o '70 dosis' | head -1
 # 70 dosis   (Hogar: 80 - 10)
 
+# 4b. Prueba de humo de TK-04: formulario (TK-04) → servicio (TK-02) → base (TK-01), con login() de arriba
+login operador.demo 'DemoEscritura2026!'                                  # login: 302
+csrf=$(awk '$6 == "csrftoken" { print $7 }' "$JAR")
+consumo=$(docker compose exec -T db psql -U app_owner -d "$POSTGRES_DB" -tAc \
+    "SELECT id FROM motivo_baja WHERE clave = 'CONSUMO'")
+# 5 Atorvastatina (id 9) de María (101), que tiene 1
+$CURL -b "$JAR" -X POST "$BASE/inventario/bajas/" \
+    -H "Referer: $BASE/inventario/bajas/" --data-urlencode "csrfmiddlewaretoken=$csrf" \
+    -d origen=101 -d medicamento=9 -d cantidad=5 -d motivo_baja="$consumo" \
+    | grep -o 'Existencia insuficiente: hay 1 dosis disponible.'
+# Existencia insuficiente: hay 1 dosis disponible.   (y ningún movimiento nuevo)
+login consulta.demo 'DemoLectura2026!'                                    # login: 302
+$CURL -b "$JAR" -o /dev/null -w "%{http_code}\n" "$BASE/inventario/bajas/"
+# 403   (Solo lectura no abre los formularios)
+
 # 5. La aplicación no puede reescribir el historial y todo cuadra
 docker compose exec db psql -U app_user -d "$POSTGRES_DB" -c 'DELETE FROM movimiento'
 # ERROR:  permission denied for table movimiento
@@ -213,7 +230,7 @@ dpsql -c 'SELECT count(*) FROM v_conciliacion_existencia'               # 0
 - [ ] `git rebase main` sin conflictos pendientes; las reglas de "Archivos que tocan varios tickets" se respetaron.
 - [ ] Los puntos de integración de la sección 6 siguen como están documentados; si alguno cambió, el readme está actualizado.
 - [ ] `test_integracion.py` está en el repositorio y pasa en CI.
-- [ ] Los 5 comandos de la sección 3 dan el resultado esperado; la salida de los pasos 2 y 4 está en la descripción del PR.
+- [ ] Los 5 comandos de la sección 3 (y el 4b de TK-04) dan el resultado esperado; la salida de los pasos 2 y 4 está en la descripción del PR.
 - [ ] El guion de demo de la sección 3.4 (pasos 1, 2, 3 y 5) se puede hacer en la pantalla nueva.
 
 ## 5. Si algo no integra

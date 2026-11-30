@@ -23,6 +23,9 @@
         <th scope="col">Medicamento</th>
         <th scope="col" class="text-end">Saldo</th>
         <th scope="col">Último movimiento</th>
+        <th scope="col">
+          <span class="visually-hidden">Acciones</span>
+        </th>
       </tr>
     </thead>
     <tbody>
@@ -41,6 +44,25 @@
             {% endif %}
           </td>
           <td class="text-nowrap">{{ e.actualizado_en|date:"d/m/Y H:i" }}</td>
+          <td>
+            {# Acciones del renglón (TK-04): con entidad_id y medicamento_id, sin consultas extra; #}
+            {# volver es esta URL con sus filtros, a la que regresa "Cancelar" #}
+            <div class="acciones-existencia d-flex flex-wrap gap-1"
+                 data-test="acciones">
+              {% if perms.inventario.view_movimiento %}
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="{% url 'inventario:historial' %}?entidad={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Historial</a>
+              {% endif %}
+              {% if perms.inventario.add_movimiento %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Transferir</a>
+                <a class="btn btn-sm btn-outline-primary"
+                   href="{% url 'inventario:baja' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Baja</a>
+              {% endif %}
+            </div>
+          </td>
         </tr>
       {% endfor %}
     </tbody>
@@ -55,6 +77,22 @@
              href="{% url 'inventario:existencias' %}{% querystring medicamento=e.medicamento_id page=None %}">{{ e.medicamento.nombre_comercial }}</a>
           <span>{{ e.medicamento.presentacion }} {{ e.medicamento.concentracion }}</span>
           <div class="small text-body-secondary">{{ e.entidad }} · {{ e.actualizado_en|date:"d/m/Y H:i" }}</div>
+          {# Debajo de la entidad; flex-wrap evita el desplazamiento horizontal a 390 px #}
+          <div class="acciones-existencia d-flex flex-wrap gap-1 mt-2"
+               data-test="acciones">
+            {% if perms.inventario.view_movimiento %}
+              <a class="btn btn-sm btn-outline-secondary"
+                 href="{% url 'inventario:historial' %}?entidad={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Historial</a>
+            {% endif %}
+            {% if perms.inventario.add_movimiento %}
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Transferir</a>
+              <a class="btn btn-sm btn-outline-primary"
+                 href="{% url 'inventario:baja' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Baja</a>
+            {% endif %}
+          </div>
         </div>
         <span class="text-nowrap">
           {% if e.saldo %}

@@ -101,7 +101,8 @@ app/
     ├── urls.py                                        # MODIFICAR: 5 rutas nuevas
     ├── templates/inventario/movimiento_form.html      # NUEVO: página de los 3 formularios
     ├── templates/inventario/_movimiento_form.html     # NUEVO: el <form> (también es el fragmento HTMX)
-    ├── templates/inventario/historial.html            # NUEVO: historial por entidad, tabla y tarjetas
+    ├── templates/inventario/historial.html            # NUEVO: historial por entidad, con los filtros en vivo
+    ├── templates/inventario/_historial_resultados.html # NUEVO: tabla, tarjetas y paginación (fragmento HTMX)
     ├── templates/inventario/_detalle_movimiento.html  # NUEVO: el detalle de un movimiento (historial y corrección)
     ├── templates/inventario/correccion.html           # NUEVO: confirmación de la corrección
     ├── templates/inventario/_correccion_form.html     # NUEVO: el <form> de la corrección (fragmento HTMX)
@@ -576,17 +577,27 @@ class BajaView(RegistrarMovimientoView):
         )
 
 
-class HistorialView(SinCacheMixin, PaginaToleranteMixin, LoginRequiredMixin, PermissionRequiredMixin, ListView):
-    """Historial de movimientos de una Entidad (HU-01): lo ven los 2 grupos."""
+class HistorialView(
+    SinCacheMixin, HtmxLoginMixin, PaginaToleranteMixin, LoginRequiredMixin, PermissionRequiredMixin, ListView
+):
+    """Historial de movimientos de una Entidad (HU-01): lo ven los 2 grupos.
+
+    Los filtros son en vivo, como en Existencias: a HTMX le responde solo los resultados, y a la
+    restauración del historial, la página completa.
+    """
 
     permission_required = "inventario.view_movimiento"
-    template_name = "inventario/historial.html"
     context_object_name = "movimientos"
     paginate_by = 20
 
     def get(self, request, *args, **kwargs):
         self.form = FiltroHistorialForm(request.GET)
         return super().get(request, *args, **kwargs)
+
+    def get_template_names(self):
+        if self.es_fragmento():
+            return ["inventario/_historial_resultados.html"]
+        return ["inventario/historial.html"]
 
     def get_queryset(self):
         if not self.form.is_valid() or self.form.cleaned_data["entidad"] is None:
@@ -680,7 +691,7 @@ urlpatterns = [
   {% endfor %}
   <div class="d-flex flex-wrap gap-2">
     <button type="submit" class="btn btn-primary">Guardar</button>
-    <a class="btn btn-outline-secondary" href="{% url 'inventario:existencias' %}">Cancelar</a>
+    <a class="btn btn-outline-secondary" href="{{ url_cancelar }}">Cancelar</a>
   </div>
 </form>
 ```
@@ -702,20 +713,46 @@ urlpatterns = [
 {% endblock %}
 ```
 
-`templates/inventario/historial.html`: el filtro, la tabla en escritorio y las tarjetas en el celular, como `_resultados.html` de TK-03. Lo esencial:
+`templates/inventario/historial.html`: el filtro en vivo y el contenedor de los resultados, como `existencias.html` de TK-03:
 
 ```django
 {% extends "base.html" %}
-{% load inventario_extras %}
 {% block title %}Historial de movimientos{% endblock %}
 {% block content %}
-  <h1 class="h3 mb-3">Historial de movimientos{% if entidad %} de {{ entidad }}{% endif %}</h1>
-  <form method="get" class="row g-2 align-items-end mb-3" id="filtro-historial">
-    <div class="col-md-5">{{ form.entidad.label_tag }} {{ form.entidad }}</div>
-    <div class="col-md-5">{{ form.medicamento.label_tag }} {{ form.medicamento }}</div>
-    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Ver</button></div>
+  <h1 class="h3 mb-3">Historial de movimientos</h1>
+  {# Al cambiar un filtro, HTMX pide solo los resultados y pone los filtros en la URL; sin #}
+  {# JavaScript, el botón de noscript envía el formulario y llega la página completa #}
+  <form id="filtro-historial"
+        method="get"
+        action="{% url 'inventario:historial' %}"
+        class="row g-2 align-items-end mb-3"
+        hx-get="{% url 'inventario:historial' %}"
+        hx-target="#resultados-historial"
+        hx-push-url="true"
+        hx-sync="this:replace"
+        hx-trigger="change, submit">
+    <div class="col-12 col-md-5">
+      <label for="{{ form.entidad.id_for_label }}" class="form-label">{{ form.entidad.label }}</label>
+      {{ form.entidad }}
+    </div>
+    <div class="col-12 col-md-5">
+      <label for="{{ form.medicamento.id_for_label }}" class="form-label">{{ form.medicamento.label }}</label>
+      {{ form.medicamento }}
+    </div>
+    <noscript>
+      <div class="col-12 col-md-2"><button type="submit" class="btn btn-primary w-100">Ver</button></div>
+    </noscript>
   </form>
-  {% if not entidad %}
+  <div id="resultados-historial" aria-live="polite">{% include "inventario/_historial_resultados.html" %}</div>
+{% endblock %}
+```
+
+`templates/inventario/_historial_resultados.html`: lo que reemplaza HTMX (también lo incluye la página completa). Lleva el nombre de la Entidad, la tabla en escritorio, las tarjetas en el celular y la paginación, como `_resultados.html` de TK-03. Lo esencial:
+
+```django
+{% load inventario_extras %}
+{% if entidad %}<h2 class="h5 mb-3" data-test="entidad-historial">{{ entidad }}</h2>{% endif %}
+{% if not entidad %}
     <p class="text-body-secondary" data-test="sin-entidad">Elige un residente o el Hogar para ver sus movimientos.</p>
   {% elif not movimientos %}
     <p class="text-body-secondary" data-test="sin-movimientos">No hay movimientos con estos filtros.</p>
@@ -749,7 +786,7 @@ urlpatterns = [
             <td>{{ m.usuario.get_full_name|default:m.usuario.username }}</td>
             <td>
               {% if perms.inventario.add_movimiento and not m.corrige_a_id and not m.tiene_correccion %}
-                <a class="btn btn-sm btn-outline-danger" href="{% url 'inventario:correccion' m.pk %}">Corregir</a>
+                <a class="btn btn-sm btn-outline-danger" href="{% url 'inventario:correccion' m.pk %}?volver={{ request.get_full_path|urlencode }}">Corregir</a>
               {% endif %}
             </td>
           </tr>
@@ -757,10 +794,14 @@ urlpatterns = [
       </tbody>
     </table>
     {# Celular: una tarjeta por movimiento, con el mismo contenido y sin desplazamiento horizontal #}
-    {# Paginación: como _resultados.html, con {% querystring page=... %} #}
+    {# Paginación: como _resultados.html, con href y hx-get a {% querystring page=... %}, #}
+    {# hx-target="#resultados-historial", hx-swap="innerHTML show:#resultados-historial:top" y hx-push-url #}
   {% endif %}
-{% endblock %}
 ```
+
+- **Por qué en vivo:** el historial solo tiene 2 listas, así que basta `change` (sin la espera de 300 ms ni el aviso de búsqueda corta de Existencias). Es el mismo comportamiento que el usuario ya conoce de Existencias, y en el celular ahorra pulsar "Ver".
+- **El `<h1>` no lleva la Entidad,** porque HTMX solo reemplaza `#resultados-historial`: el nombre va en el `<h2>` del fragmento.
+- `HtmxLoginMixin` responde `HX-Redirect` al login si la sesión venció al cambiar un filtro, y `SinCacheMixin` pone el `Vary` que evita servir el fragmento como página.
 
 `templates/inventario/_detalle_movimiento.html` (lo usan la tabla, las tarjetas y la confirmación):
 
@@ -819,11 +860,11 @@ En `templates/inventario/_resultados.html` (TK-03), en la tabla y en las tarjeta
   {% endif %}
   {% if perms.inventario.add_movimiento %}
     <a class="btn btn-sm btn-outline-primary"
-       href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Entrada</a>
+       href="{% url 'inventario:entrada' %}?destino={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Entrada</a>
     <a class="btn btn-sm btn-outline-primary"
-       href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Transferir</a>
+       href="{% url 'inventario:transferencia' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Transferir</a>
     <a class="btn btn-sm btn-outline-primary"
-       href="{% url 'inventario:baja' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}">Baja</a>
+       href="{% url 'inventario:baja' %}?origen={{ e.entidad_id }}&amp;medicamento={{ e.medicamento_id }}&amp;volver={{ request.get_full_path|urlencode }}">Baja</a>
   {% endif %}
 </div>
 ```
@@ -847,11 +888,22 @@ En `templates/base.html`, dentro de `navbar-nav`, después de "Existencias":
 
 ### Paso 8. La prueba de integración por HTTP (≈ 30 min)
 
-TK-04 es el primer ticket en el que una **pantalla escribe**. Agrega a `apps/inventario/tests/test_integracion.py` los tests de la sección 3.6, sin tocar los que ya existen. Recorren la ruta completa: formulario → `services.py` → base de datos → pantalla de Existencias → `v_conciliacion_existencia` (el *fixture* `todo_cuadra_al_terminar` ya lo comprueba). En [`integracion.md`](integracion.md), sección 2, agrega una línea que diga que TK-04 amplió la prueba con el flujo por HTTP, y en la sección 3, la prueba de humo con curl (comando 3 de la sección 5 de esta guía).
+TK-04 es el primer ticket en el que una **pantalla escribe**. Agrega a `apps/inventario/tests/test_integracion.py` los tests de la sección 3.6, sin tocar los que ya existen. Recorren la ruta completa: formulario → `services.py` → base de datos → pantalla de Existencias → `v_conciliacion_existencia` (el *fixture* `todo_cuadra_al_terminar` ya lo comprueba). En [`integracion.md`](integracion.md), sección 2, agrega una línea que diga que TK-04 amplió la prueba con el flujo por HTTP, y en la sección 3, la prueba de humo con curl (comando 4 de la sección 5 de esta guía).
 
 ### Paso 9. Verde, verificación y *pull request* (≈ 1 h)
 
 Ejecuta la sección 5 completa, revisa la lista de la sección 6, actualiza el readme si algo del diseño cambió y abre el PR con la plantilla.
+
+> **Lo implementado difiere de esta guía en estos puntos** (cambio de OpenSpec `tk-04-formularios-movimientos`). Mandan el readme, los ADR y los tests:
+> - **Filtros del historial en vivo** (decisión del usuario al aprobar el plan; ya están en la ficha y en los pasos 5 y 6 de esta guía): `historial.html` y `_historial_resultados.html`, con `HtmxLoginMixin` en `HistorialView`.
+> - **Etiquetas del filtro del historial** escritas con `<label for>` y `{{ campo.label }}`, no con `label_tag`, que agrega ":" al final (el e2e busca la etiqueta exacta "Medicamento").
+> - **El signo de la cantidad** va pegado al número dentro de cada rama del `{% if %}` (`+{{ m.cantidad|dosis }}` y `−{{ m.cantidad|dosis }}`), para que djLint no lo separe en "+ 60".
+> - **`CorreccionView.url_volver()`** da el mismo destino a "Cancelar" y al guardado (el historial de la Entidad del original), así la plantilla no calcula la Entidad.
+> - **Agregados:** el contador "N movimientos" del historial, el botón "Corregir" de las tarjetas en `.acciones-movimiento` (44 px en `app.css`), `inline-flex` en los botones de las acciones para centrar el texto, y la tarjeta del movimiento original en la confirmación de la corrección.
+> - **`integracion.md`:** la prueba de humo de TK-04 va como comando "4b" de su sección 3, porque reutiliza `login()` del comando 4.
+> - **Ajustes de la revisión manual** (cambio de OpenSpec `tk-04-ajustes-revision-manual`, decisiones del usuario):
+>   - **Nota de hasta 1000 caracteres** en los 4 formularios: `LARGO_NOTA = 1000` (el `maxLength` de `Nota` en `openapi.yaml`) y `max_length=LARGO_NOTA` en `campo_nota()`, que arma la nota de todos. El navegador no deja escribir más (`maxlength`) y el servidor marca "Nota" si llega más larga. `services.py` y la columna `text` no cambian (pendiente de TK-05 para la V2).
+>   - **"Cancelar" vuelve a la pantalla de origen** con el parámetro `volver`: las acciones de cada renglón de Existencias (paso 7) y "Corregir" del historial (paso 6) lo agregan con `{{ request.get_full_path|urlencode }}`. `url_segura()` de `views.py` solo lo acepta si es una ruta del mismo sitio (empieza con `/`, no con `//` ni `/\`, y pasa `url_has_allowed_host_and_scheme`), y las vistas lo dan como `url_cancelar`: si no vale, los formularios llevan a Existencias y la corrección al historial de la Entidad. Guardar sigue yendo al historial (punto de integración 15).
 
 ---
 
@@ -1026,6 +1078,10 @@ def test_con_htmx_guardar_responde_hx_redirect(operador, demo):
 |---|---|---|
 | `test_historial_de_maria` | Descripción técnica 4 | Los 7 movimientos en orden, con "+60" en la entrada #5 y "−58" en la baja #15 |
 | `test_historial_sin_entidad_pide_elegir` | Descripción técnica 4 | "Elige un residente o el Hogar para ver sus movimientos." y ninguna consulta a `movimiento` |
+| `test_historial_con_htmx_devuelve_solo_los_resultados` | Descripción técnica 4, filtros en vivo | Con `HX-Request`: `200`, los renglones de María, el `<h2>` con su nombre y sin `<html` ni el formulario `#filtro-historial` |
+| `test_historial_restaurar_devuelve_la_pagina_completa` | Descripción técnica 4, filtros en vivo | Con `HX-Request` y `HX-History-Restore-Request`: la página completa, con `<html` y `#filtro-historial` |
+| `test_historial_sin_sesion_en_htmx_redirige_la_pagina_entera` | Descripción técnica 4, filtros en vivo | Sin sesión y con `HX-Request`: `HX-Redirect` al login con la consulta en `next`; sin `HX-Request`, `302` |
+| `test_historial_filtro_en_vivo_y_paginacion` | Descripción técnica 4, filtros en vivo | El formulario lleva `hx-get`, `hx-target="#resultados-historial"`, `hx-push-url` y el botón "Ver" dentro de `<noscript>`; con 25 movimientos, los enlaces de página llevan `hx-get` y conservan la Entidad |
 | `test_corregir_no_aparece_en_lo_ya_corregido` | HU-01, "Corrección de una captura errónea" | En el historial de María, el enlace "Corregir" aparece en #24 y no en #22 ni en #23; #23 dice "Corrige #22" |
 | `test_correccion_de_una_captura_erronea` | HU-01, "Corrección de una captura errónea" | Una entrada errónea de 300 Eutirox a Carmen; la confirmación dice "Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, con motivo Corrección de un movimiento."; el `POST` → `302`, Eutirox vuelve a 33, el historial tiene los 2 y ninguno ofrece "Corregir" |
 | `test_corregir_2_veces` | `MovimientoYaCorregido` | La confirmación de #22 dice "Este movimiento ya fue corregido." sin botón; un `POST` directo responde `200` con ese mensaje, sin movimiento nuevo |
@@ -1106,6 +1162,7 @@ Con `pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True, seri
 | `test_doble_clic_registra_un_solo_movimiento` | HU-01, "Doble clic al guardar" | `dblclick()` en "Guardar" de una baja de 1 Paracetamol del Hogar; al llegar al historial, `Movimiento.objects.filter(nota="doble clic").count() == 1` |
 | `test_el_error_del_servicio_aparece_sin_recargar` | Descripción técnica 3 | Baja de 5 Atorvastatina de María: el mensaje aparece en `[data-test=error-cantidad]`, la marca `window.__sin_recarga` sigue y la URL no cambia |
 | `test_corregir_desde_el_historial` | HU-01, corrección | Entrada de 300 Eutirox a Carmen (por el servicio, desde el hilo de la prueba); en su historial pulsa "Corregir" y "Confirmar corrección"; el mensaje de éxito y ningún "Corregir" en esos 2 renglones |
+| `test_filtros_del_historial_en_vivo` | Descripción técnica 4, filtros en vivo | En el historial de María, elige Metformina: quedan 5 renglones, la URL lleva `medicamento=1` y la marca `window.__sin_recarga` sigue (no se recargó la página) |
 | `test_acciones_de_existencias_prellenan_el_formulario` | Pendiente de TK-03 | Busca "eutirox", pulsa "Baja" en el renglón de Carmen: el formulario trae a Carmen y Eutirox elegidos |
 | `test_formulario_en_el_celular` | HU-01, requisito no funcional | A 390 × 844: sin desplazamiento horizontal en el formulario de entrada ni en Existencias con las acciones visibles, y cada control mide ≥ 44 px |
 

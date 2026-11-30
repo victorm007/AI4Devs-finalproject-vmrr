@@ -40,3 +40,22 @@
   align-items: center;
   min-height: 44px;
 }
+
+/* Formularios de Movimientos, filtros del historial y acciones: controles de al menos 44 px
+   de alto para el dedo en el celular (TK-04, criterio 12). */
+.formulario-movimiento .form-control,
+.formulario-movimiento .form-select,
+.formulario-movimiento .btn,
+#filtro-historial .form-select,
+#filtro-historial .btn,
+.acciones-existencia .btn,
+.acciones-movimiento .btn {
+  min-height: 44px;
+}
+
+/* Los botones pequeños de las acciones centran su texto en los 44 px. */
+.acciones-existencia .btn,
+.acciones-movimiento .btn {
+  display: inline-flex;
+  align-items: center;
+}

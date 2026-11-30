@@ -1,16 +1,19 @@
-"""Consultas de lectura del inventario. Las reutilizan la pantalla (TK-03) y la API (TK-05).
+"""Consultas de lectura del inventario. Las reutilizan las pantallas (TK-03 y TK-04) y la API
+(TK-05).
 
 Solo leen: la única vía de escritura de existencia y movimiento es services.py (ADR-0011).
+Nunca bloquean movimiento con select_for_update: app_user no tiene UPDATE (ADR-0006).
 """
 
 import unicodedata
 
-from django.db.models import QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 
 from apps.catalogo.models import Medicamento, MedicamentoPrincipioActivo
+from apps.entidades.models import Entidad
 from apps.expresiones import sin_acentos
 
-from .models import Existencia
+from .models import Existencia, Movimiento
 
 
 def normalizar(texto: str) -> str:
@@ -106,3 +109,41 @@ def buscar_existencias(
         "medicamento__concentracion",
         "id",
     )
+
+
+def movimientos_con_detalle() -> QuerySet[Movimiento]:
+    """Movimientos con todo lo que muestra el historial, sin N+1, y la marca tiene_correccion.
+
+    tiene_correccion es True si otro Movimiento lo corrige (su corrige_a apunta a él). Lo usan
+    el historial y la confirmación de la corrección (TK-04).
+    """
+    return Movimiento.objects.select_related(
+        "medicamento__presentacion",
+        "entidad_origen__residente",
+        "entidad_destino__residente",
+        "motivo_baja",
+        "usuario",
+    ).annotate(tiene_correccion=Exists(Movimiento.objects.filter(corrige_a=OuterRef("pk"))))
+
+
+def historial_movimientos(
+    *, entidad: Entidad, medicamento: Medicamento | None = None
+) -> QuerySet[Movimiento]:
+    """Movimientos en los que la Entidad es origen o destino, del más reciente al más antiguo.
+
+    Punto de integración 17 (TK-07 lo reutiliza para los movimientos del período de un renglón
+    del conteo). El OR de origen y destino lo resuelve PostgreSQL con
+    ix_movimiento_origen_med_fecha e ix_movimiento_dest_med_fecha (BitmapOr; consulta c de la
+    sección 3.3, ADR-0018). El -id desempata 2 Movimientos con la misma hora, para que la
+    paginación sea estable.
+
+    Ejemplo, con el mock:
+        historial_movimientos(entidad=maria)  # 24, 23, 22, 16, 15, 6, 5 (ids)
+        historial_movimientos(entidad=maria, medicamento=metformina)  # 24, 23, 22, 15, 5
+    """
+    movimientos = movimientos_con_detalle().filter(
+        Q(entidad_origen=entidad) | Q(entidad_destino=entidad)
+    )
+    if medicamento is not None:
+        movimientos = movimientos.filter(medicamento=medicamento)
+    return movimientos.order_by("-fecha_hora", "-id")

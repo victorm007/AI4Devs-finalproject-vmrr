@@ -1854,6 +1854,84 @@ Con eso, HU-01 pasa a 10 puntos, EP-02 a 15 y el MVP a 64. Lo pendiente queda en
 
 ---
 
+## Prompt 64 — Usuario
+
+(Al revisar el plan de implementación de TK-04, punto 6: el filtro del historial sería un `GET` normal, sin HTMX.) ¿Implica mucho esfuerzo cambiarlo a búsqueda en vivo con HTMX? (Tras la respuesta:) Inclúyelo y ajusta la documentación.
+
+---
+
+## Respuesta 64 — Claude
+
+**Cuesta poco.** El historial solo tiene 2 listas (Entidad y Medicamento), sin texto libre, así que no necesita lo más delicado de Existencias: la espera de 300 ms ni el aviso de búsqueda corta. Reutiliza los *mixins* del paso 1 del ticket.
+
+**Cómo queda:**
+- **Vista.** `HistorialView` también hereda `HtmxLoginMixin`. A HTMX le responde solo los resultados (`_historial_resultados.html`), y a la restauración del historial, la página completa. Sin sesión, `HX-Redirect` al login.
+- **Filtro.** Al cambiar una lista, HTMX pide los resultados y pone los filtros en la URL (`hx-push-url`). Sin JavaScript, el botón "Ver" (en `<noscript>`) envía el formulario.
+- **Paginación.** Los enlaces de página se piden por HTMX, como en Existencias.
+
+**Por qué conviene:** es el mismo comportamiento que el usuario ya conoce de Existencias, y en el celular ahorra pulsar "Ver". El selector `historial_movimientos` (punto de integración 17) no cambia.
+
+**Documentación:** la descripción técnica 4 de la ficha de TK-04 y sus pruebas en el readme, la guía (vista, plantillas, 4 tests de vista y 1 e2e) y el cambio de OpenSpec `tk-04-formularios-movimientos` (un requisito nuevo con 5 escenarios).
+
+---
+
+## Prompt 65 — Usuario
+
+(Tras el plan de implementación de TK-04, con los filtros del historial en vivo.) Apruebo.
+
+---
+
+## Respuesta 65 — Claude
+
+TK-04 quedó implementado con la skill `implementar-ticket` (cambio de OpenSpec `tk-04-formularios-movimientos`, ya archivado y sincronizado con la spec de `inventario`). No hay commit.
+
+**Cómo se hizo:**
+1. **Los *mixins*, en verde.** `app/apps/vistas.py` reúne `SinCacheMixin`, `HtmxLoginMixin` y `PaginaToleranteMixin`, y `ExistenciasView` los usa: los 313 tests y los 15 e2e de TK-03 siguieron en verde sin cambiarlos.
+2. **Tests en rojo y congelados.** 7 archivos con los 47 escenarios de la spec. En `test_selectors.py` y `test_formularios.py`, los nombres nuevos se usan por el módulo (`selectors.historial_movimientos`), para que el rojo no tumbara los tests de TK-03 del mismo archivo.
+3. **Implementación hasta el verde,** sin disputas y con la huella de los tests intacta.
+
+**Resultados:**
+
+| Comprobación | Resultado |
+|---|---|
+| Suite del CI | 638 pasan y 1 se omite, con 98,81 % de cobertura |
+| `lento` y e2e | 6 y 22 en verde |
+| Cobertura del ticket | `views.py` 99 % y `forms.py` 98 % (umbral 90 %) |
+| Prueba de humo por nginx | "Existencia insuficiente: hay 1 dosis disponible.", `403` a `consulta.demo`, `no-store` y ningún movimiento nuevo |
+
+**Diferencias con la guía,** anotadas en ella: las etiquetas del filtro del historial sin el ":" de `label_tag`, el signo pegado a la cantidad y `CorreccionView.url_volver()`.
+
+**Pendientes:** los 4 de TK-04 quedaron atendidos. La parte de la cantidad para la V2 pasa a TK-05; el uso de los *mixins* y del prellenado, a TK-07 y TK-09; y la revisión manual (Chrome, Firefox, Lighthouse y capturas), al usuario.
+
+---
+
+## Prompt 66 — Usuario
+
+(Tras la revisión manual de TK-04 en el navegador, con los casos que propuso Claude.) Todas las pruebas fueron exitosas, hay estas observaciones:
+- Caso 13, Corregir: el campo Nota, ¿cuál es el límite, está validado? En general, el campo de Notas para transferencia, baja y entrada, ¿cuánto es el máximo admitido? Parece que no tiene un límite.
+- Caso 16: se cumple al dar clic en los enlaces del renglón, pero si presionas el botón Cancelar se regresa a la página anterior (Existencias) sin ningún filtro. Deseable que lo mantuviera; si das Atrás en el navegador sí se mantiene el filtro, en celular y PC. Esto sucede también en las pantallas de Entrada, Transferir y Baja.
+
+(Tras la propuesta:) Hazlo así: 1000 caracteres es el punto dulce para un par de párrafos de una nota operativa. De acuerdo con el parámetro `volver`. Haz la anotación en los pendientes de TK-07. (Tras el plan:) Aprobado. (Tras el aviso de 2 tests de TK-04 que chocaban con `volver`:) Autorizo.
+
+---
+
+## Respuesta 66 — Claude
+
+**Las 2 observaciones eran huecos del diseño**, no fallos de los tests:
+- **La nota no tenía límite** en ninguna capa (la base es `text`), aunque el contrato de la API fija `maxLength: 1000` en `Nota`. La pantalla aceptaba notas que la V2 rechazaría.
+- **"Cancelar" apuntaba siempre a `/existencias/`**, sin la consulta.
+
+**Los ajustes** (cambio de OpenSpec `tk-04-ajustes-revision-manual`, con `implementar-ticket`):
+- **Nota de hasta 1000 caracteres** en los 4 formularios (`LARGO_NOTA`). El navegador no deja escribir más, y el servidor marca "Nota" si llega más larga. `services.py` y la base no cambian: la regla para la V2 queda en el pendiente de TK-05.
+- **Parámetro `volver`:** las acciones de cada renglón de Existencias y "Corregir" del historial llevan la URL actual, con sus filtros y su página, y "Cancelar" vuelve ahí. Solo se acepta una ruta del mismo sitio (`url_segura()`), para que nadie arme un enlace que saque a otro dominio. Guardar sigue yendo al historial (punto de integración 15).
+- **2 tests de TK-04 se ajustaron con permiso:** exigían los parámetros exactos de los enlaces, y ahora aceptan `volver` sin dejar de comprobar la Entidad y el Medicamento.
+
+**Resultados:** 693 tests del CI con 98,66 % de cobertura, 6 `lento` y 24 e2e en verde, con la huella intacta.
+
+**Para TK-07:** "Registrar baja/entrada" del conteo pasará `volver` con la URL del conteo, así "Cancelar" regresará a él. Su guía decidirá si también debe volver al conteo después de guardar.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -1991,7 +2069,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
-| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` de TK-04 |
+| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` y los tests de `volver` de TK-04 |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`) | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL |
 | 17 | Selector `historial_movimientos` | TK-04 | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`; TK-07 puede agregar `desde` y `hasta` opcionales | Tests de selector de TK-04 |
 
@@ -2483,6 +2561,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    | `CorreccionForm` | `nota` | Opcional |
 
    - `cantidad` es un `CantidadField`: solo dígitos ASCII y un punto con hasta 2 decimales, mayor que 0. Rechaza `1_0` y los dígitos de otros alfabetos, que `Decimal` aceptaría (pendiente de TK-02).
+   - `nota` es opcional y de hasta 1000 caracteres en los 4 formularios, el `maxLength` del esquema `Nota` de `docs/api/openapi.yaml` (un par de párrafos de una nota operativa). La columna `movimiento.nota` sigue siendo `text`.
    - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`.
 
 3. **Vistas** (`apps/inventario/views.py`), sin reglas de negocio:
@@ -2491,16 +2570,19 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    - Una excepción del servicio se muestra en su campo (`ExistenciaInsuficiente` en `cantidad`, `MismaEntidad` y `EntidadInactiva` en `destino`...), y el formulario responde `200`, porque HTMX 2 no muestra una respuesta `4xx`.
    - Con HTMX, un error responde solo el formulario.
    - **Prellenado por la URL** (punto de integración 15): `?origen=1&medicamento=5&cantidad=1&nota=...` abre el formulario con esos valores.
+   - **"Cancelar" vuelve a donde estaba el usuario:** el parámetro `volver` lleva la URL de la pantalla de origen, con sus filtros y su página (las acciones de cada renglón de Existencias lo agregan). Solo se usa si es una ruta del mismo sitio; si no, o sin `volver` (al entrar desde el menú), "Cancelar" lleva a Existencias. Guardar no cambia: sigue yendo al historial de la entidad.
 
 4. **Historial** (`HistorialView`, `/inventario/movimientos/?entidad=&medicamento=`, permiso `inventario.view_movimiento`, los 2 grupos):
    - Usa el selector `historial_movimientos` (punto de integración 17): movimientos de la entidad como origen o destino, del más reciente al más antiguo, con `tiene_correccion` y sin N+1.
    - Cada renglón muestra la fecha, el tipo, el medicamento, la cantidad con signo (+ entra, − sale), el detalle (quién entregó, de o para quién, el motivo y la nota) y quién lo registró.
    - Las marcas "Corrige #N" y "Corregido" indican las correcciones, y el botón "Corregir" aparece solo si el usuario tiene `add_movimiento`, el movimiento no es una corrección y no tiene una.
    - Paginación de 20.
+   - **Filtros en vivo**, como en Existencias: al cambiar la Entidad o el Medicamento, HTMX pide solo los resultados y pone los filtros en la URL (`hx-push-url`), sin recargar la página. Sin JavaScript, el botón "Ver" envía el formulario. La vista responde el fragmento solo a HTMX (no a la restauración del historial), y sin sesión, `HX-Redirect` al login.
 
 5. **Corrección** (`CorreccionView`, `/inventario/movimientos/<id>/correccion/`):
    - El `GET` confirma qué se va a registrar ("Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, con motivo Corrección de un movimiento."). El `POST` llama a `services.corregir` y vuelve al historial.
    - Si el movimiento ya se corrigió, o es una corrección, la pantalla lo dice y no ofrece el botón. El servicio lo vuelve a validar.
+   - "Corregir" lleva `volver` con la URL del historial (con su filtro de Medicamento y su página), y "Cancelar" vuelve ahí; sin `volver`, al historial de la entidad del movimiento.
 
 6. **Rutas** (`apps/inventario/urls.py`):
 
@@ -2550,9 +2632,9 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
   - Las marcas de corrección.
   - El N+1.
   - Un `EXPLAIN` `lento` con los índices de movimiento de la consulta c.
-- `test_formularios.py`: `CantidadField` con los formatos que rechaza y los que acepta, el motivo obligatorio, sin `CORRECCION`, y los destinos activos.
-- `test_views_movimientos.py`: cada escenario de HU-01 por HTTP, como `app_user`. También el `403` de *Solo lectura*, el login sin sesión, el fragmento y el `HX-Redirect` con HTMX, y el prellenado.
-- `test_views_historial.py`: el historial, la corrección con su confirmación y sus 3 errores, los permisos y el `404`.
+- `test_formularios.py`: `CantidadField` con los formatos que rechaza y los que acepta, el motivo obligatorio, sin `CORRECCION`, los destinos activos y la nota de hasta 1000 caracteres.
+- `test_views_movimientos.py`: cada escenario de HU-01 por HTTP, como `app_user`. También el `403` de *Solo lectura*, el login sin sesión, el fragmento y el `HX-Redirect` con HTMX, el prellenado y "Cancelar" con `volver` (con filtros, sin `volver` y con una URL de otro sitio).
+- `test_views_historial.py`: el historial, el fragmento de los filtros en vivo (y la página completa al restaurar el historial), la corrección con su confirmación y sus 3 errores, los permisos y el `404`.
 - `test_views_sin_cache.py`: `no-store` y `Vary` en las 6 pantallas del inventario.
 - `test_integracion.py` (se agregan): formulario → servicio → base → Existencias → conciliación.
 - `app/e2e/test_movimientos.py`, como `operador.demo` y sin errores de JavaScript ni violaciones de CSP:
@@ -2560,7 +2642,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
   - El doble clic.
   - El error sin recargar.
   - La corrección desde el historial.
-  - Las acciones de Existencias.
+  - Los filtros del historial en vivo, sin recargar.
+  - Las acciones de Existencias, y "Cancelar" de vuelta a la búsqueda.
   - El celular a 390 px.
 
 **Definición de hecho**

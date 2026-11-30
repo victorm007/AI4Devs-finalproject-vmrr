@@ -38,6 +38,23 @@
                   <a class="nav-link" href="{% url 'inventario:existencias' %}">Existencias</a>
                 </li>
               {% endif %}
+              {# Movimientos (TK-04): el historial para los 2 grupos; registrar, solo Lectura y escritura #}
+              {% if perms.inventario.view_movimiento %}
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'inventario:historial' %}">Historial</a>
+                </li>
+              {% endif %}
+              {% if perms.inventario.add_movimiento %}
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'inventario:entrada' %}">Registrar entrada</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'inventario:transferencia' %}">Transferencia</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'inventario:baja' %}">Baja</a>
+                </li>
+              {% endif %}
               {% block menu %}{% endblock %}
               {% if user.is_staff %}
                 <li class="nav-item">

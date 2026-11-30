@@ -168,3 +168,75 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
     exelon = next(e for e in despues if e.medicamento.nombre_comercial == "Exelon")
     assert exelon.saldo == 10
     assert exelon.actualizado_en > fecha_antes
+
+
+# ---------------------------------------------------------------------------------------------
+# Integración de TK-04: formulario → services.py (TK-02) → base (TK-01) → Existencias (TK-03)
+# → v_conciliacion_existencia (readme, sección 6, prueba de integración, escenarios 6 y 7).
+#
+# operador.demo registra desde los formularios de TK-04 con el cliente de pruebas; la pantalla
+# de Existencias se lee con pantalla(), y todo_cuadra_al_terminar exige la conciliación vacía.
+#
+# Rojo esperado: NoReverseMatch ('entrada', 'baja' o 'correccion' is not a valid view function
+# or pattern name) en los 2 tests nuevos; las rutas se resuelven dentro de los tests, así que
+# los de TK-03 siguen en verde.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_lo_que_se_registra_en_los_formularios_aparece_en_la_pantalla(cliente, demo):
+    # Scenario: Entrada y corrección desde las pantallas (integración; TK-04, criterio 15)
+    cliente.force_login(demo.operador)
+    eutirox = demo.med["Eutirox"]
+    # Control: antes de la Entrada, la pantalla muestra Eutirox 33 para Carmen
+    assert ("Eutirox", Decimal("33")) in [
+        (m, s) for _, m, s in pantalla(cliente, entidad=demo.carmen.pk)
+    ]
+    respuesta = cliente.post(
+        reverse("inventario:entrada"),
+        {
+            "destino": demo.carmen.pk,
+            "medicamento": eutirox.pk,
+            "cantidad": "30",
+            "origen_entrada": "FAMILIAR",
+            "entregado_por": "Rosa Torres",
+        },
+    )
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == f"{reverse('inventario:historial')}?entidad={demo.carmen.pk}"
+    assert ("Eutirox", Decimal("63")) in [
+        (m, s) for _, m, s in pantalla(cliente, entidad=demo.carmen.pk)
+    ]
+    entrada = Movimiento.objects.latest("id")
+    assert entrada.tipo == Movimiento.Tipo.ENTRADA and entrada.entregado_por == "Rosa Torres"
+    # La corrección desde el historial: la confirmación y el POST
+    correccion = reverse("inventario:correccion", kwargs={"pk": entrada.pk})
+    assert cliente.get(correccion).status_code == 200
+    assert cliente.post(correccion).status_code == 302
+    assert ("Eutirox", Decimal("33")) in [
+        (m, s) for _, m, s in pantalla(cliente, entidad=demo.carmen.pk)
+    ]
+    assert Movimiento.objects.filter(corrige_a=entrada).count() == 1
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía
+
+
+def test_una_baja_rechazada_en_el_formulario_no_cambia_nada(cliente, demo):
+    # Scenario: Una baja rechazada en el formulario no cambia nada (integración)
+    cliente.force_login(demo.operador)
+    antes = Movimiento.objects.count()
+    respuesta = cliente.post(
+        reverse("inventario:baja"),
+        {
+            "origen": demo.maria.pk,
+            "medicamento": demo.med["Atorvastatina"].pk,
+            "cantidad": "5",
+            "motivo_baja": demo.motivo["CONSUMO"].pk,
+        },
+    )
+    assert respuesta.status_code == 200
+    assert respuesta.context["form"].errors["cantidad"] == [
+        "Existencia insuficiente: hay 1 dosis disponible."
+    ]
+    assert Movimiento.objects.count() == antes
+    assert ("Atorvastatina", Decimal("1")) in [
+        (m, s) for _, m, s in pantalla(cliente, entidad=demo.maria.pk)
+    ]

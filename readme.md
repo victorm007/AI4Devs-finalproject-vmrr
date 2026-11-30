@@ -2769,7 +2769,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 12 | Servicio de conteos y sus excepciones | TK-06 | TK-07 | `iniciar_conteo`, `capturar_renglon` y `cerrar_conteo` con argumentos por nombre; `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` con `code` de la sección 4.4; el conteo nunca ajusta existencias | Tests de servicio de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
-| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` de TK-04 |
+| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` y los tests de `volver` de TK-04 |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`) | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL |
 | 17 | Selector `historial_movimientos` | TK-04 | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`; TK-07 puede agregar `desde` y `hasta` opcionales | Tests de selector de TK-04 |
 
@@ -3261,6 +3261,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    | `CorreccionForm` | `nota` | Opcional |
 
    - `cantidad` es un `CantidadField`: solo dígitos ASCII y un punto con hasta 2 decimales, mayor que 0. Rechaza `1_0` y los dígitos de otros alfabetos, que `Decimal` aceptaría (pendiente de TK-02).
+   - `nota` es opcional y de hasta 1000 caracteres en los 4 formularios, el `maxLength` del esquema `Nota` de `docs/api/openapi.yaml` (un par de párrafos de una nota operativa). La columna `movimiento.nota` sigue siendo `text`.
    - Las reglas de negocio (saldo suficiente, destino activo, origen distinto del destino) **no** se repiten en el formulario: las aplica `services.py`.
 
 3. **Vistas** (`apps/inventario/views.py`), sin reglas de negocio:
@@ -3269,16 +3270,19 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    - Una excepción del servicio se muestra en su campo (`ExistenciaInsuficiente` en `cantidad`, `MismaEntidad` y `EntidadInactiva` en `destino`...), y el formulario responde `200`, porque HTMX 2 no muestra una respuesta `4xx`.
    - Con HTMX, un error responde solo el formulario.
    - **Prellenado por la URL** (punto de integración 15): `?origen=1&medicamento=5&cantidad=1&nota=...` abre el formulario con esos valores.
+   - **"Cancelar" vuelve a donde estaba el usuario:** el parámetro `volver` lleva la URL de la pantalla de origen, con sus filtros y su página (las acciones de cada renglón de Existencias lo agregan). Solo se usa si es una ruta del mismo sitio; si no, o sin `volver` (al entrar desde el menú), "Cancelar" lleva a Existencias. Guardar no cambia: sigue yendo al historial de la entidad.
 
 4. **Historial** (`HistorialView`, `/inventario/movimientos/?entidad=&medicamento=`, permiso `inventario.view_movimiento`, los 2 grupos):
    - Usa el selector `historial_movimientos` (punto de integración 17): movimientos de la entidad como origen o destino, del más reciente al más antiguo, con `tiene_correccion` y sin N+1.
    - Cada renglón muestra la fecha, el tipo, el medicamento, la cantidad con signo (+ entra, − sale), el detalle (quién entregó, de o para quién, el motivo y la nota) y quién lo registró.
    - Las marcas "Corrige #N" y "Corregido" indican las correcciones, y el botón "Corregir" aparece solo si el usuario tiene `add_movimiento`, el movimiento no es una corrección y no tiene una.
    - Paginación de 20.
+   - **Filtros en vivo**, como en Existencias: al cambiar la Entidad o el Medicamento, HTMX pide solo los resultados y pone los filtros en la URL (`hx-push-url`), sin recargar la página. Sin JavaScript, el botón "Ver" envía el formulario. La vista responde el fragmento solo a HTMX (no a la restauración del historial), y sin sesión, `HX-Redirect` al login.
 
 5. **Corrección** (`CorreccionView`, `/inventario/movimientos/<id>/correccion/`):
    - El `GET` confirma qué se va a registrar ("Se registrará una baja de 300 dosis de Eutirox 100 mcg de Carmen Torres Vega, con motivo Corrección de un movimiento."). El `POST` llama a `services.corregir` y vuelve al historial.
    - Si el movimiento ya se corrigió, o es una corrección, la pantalla lo dice y no ofrece el botón. El servicio lo vuelve a validar.
+   - "Corregir" lleva `volver` con la URL del historial (con su filtro de Medicamento y su página), y "Cancelar" vuelve ahí; sin `volver`, al historial de la entidad del movimiento.
 
 6. **Rutas** (`apps/inventario/urls.py`):
 
@@ -3328,9 +3332,9 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
   - Las marcas de corrección.
   - El N+1.
   - Un `EXPLAIN` `lento` con los índices de movimiento de la consulta c.
-- `test_formularios.py`: `CantidadField` con los formatos que rechaza y los que acepta, el motivo obligatorio, sin `CORRECCION`, y los destinos activos.
-- `test_views_movimientos.py`: cada escenario de HU-01 por HTTP, como `app_user`. También el `403` de *Solo lectura*, el login sin sesión, el fragmento y el `HX-Redirect` con HTMX, y el prellenado.
-- `test_views_historial.py`: el historial, la corrección con su confirmación y sus 3 errores, los permisos y el `404`.
+- `test_formularios.py`: `CantidadField` con los formatos que rechaza y los que acepta, el motivo obligatorio, sin `CORRECCION`, los destinos activos y la nota de hasta 1000 caracteres.
+- `test_views_movimientos.py`: cada escenario de HU-01 por HTTP, como `app_user`. También el `403` de *Solo lectura*, el login sin sesión, el fragmento y el `HX-Redirect` con HTMX, el prellenado y "Cancelar" con `volver` (con filtros, sin `volver` y con una URL de otro sitio).
+- `test_views_historial.py`: el historial, el fragmento de los filtros en vivo (y la página completa al restaurar el historial), la corrección con su confirmación y sus 3 errores, los permisos y el `404`.
 - `test_views_sin_cache.py`: `no-store` y `Vary` en las 6 pantallas del inventario.
 - `test_integracion.py` (se agregan): formulario → servicio → base → Existencias → conciliación.
 - `app/e2e/test_movimientos.py`, como `operador.demo` y sin errores de JavaScript ni violaciones de CSP:
@@ -3338,7 +3342,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
   - El doble clic.
   - El error sin recargar.
   - La corrección desde el historial.
-  - Las acciones de Existencias.
+  - Los filtros del historial en vivo, sin recargar.
+  - Las acciones de Existencias, y "Cancelar" de vuelta a la búsqueda.
   - El celular a 390 px.
 
 **Definición de hecho**

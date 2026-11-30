@@ -15,18 +15,28 @@ Ajustes de la revisión de TK-03 (tk-03-ajustes-revision, M1):
 test_homonimos_en_la_lista_de_entidades registra "Ana Ruiz Mora" antes que "Ana Ruiz López".
 Rojo esperado: la lista las ordena solo por primer apellido y primer nombre, así que Mora (id
 menor) aparece antes que López.
+
+TK-04 (formularios de Movimientos, al final del archivo): CantidadField, etiquetas, motivo
+obligatorio con aria-invalid, sin CORRECCION y solo activos, destinos activos, origen con
+egresados, Medicamentos activos salvo en la Baja y FiltroHistorialForm. Rojo esperado:
+AttributeError en cada test nuevo, porque forms no tiene CantidadField, EntradaForm...; los de
+TK-03 siguen en verde (se usan por el módulo, sin importar los nombres).
 """
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from django.conf import settings
+from django.core.exceptions import ValidationError
 
 from apps.catalogo.models import PrincipioActivo
 from apps.entidades.models import Residente
 from apps.entidades.services import registrar_residente
+from apps.inventario import forms as formularios
 from apps.inventario.forms import FiltroExistenciasForm
 from apps.inventario.selectors import buscar_existencias
+from pruebas import ejecutar_sql
 
 pytestmark = pytest.mark.django_db
 
@@ -192,3 +202,337 @@ def test_filtro_por_medicamento_desde_el_campo_oculto(como_app_user):
     assert formulario.cleaned_data["medicamento"] == demo.med["Losartán"]
     resultado = [(e.entidad_id, e.saldo) for e in buscar_existencias(**formulario.cleaned_data)]
     assert resultado == [(demo.hogar.pk, 20), (demo.jose.pk, 10)]
+
+
+# ---------------------------------------------------------------------------------------------
+# Formularios de Movimientos (TK-04)
+#
+# CantidadField, EntradaForm, TransferenciaForm, BajaForm, CorreccionForm y FiltroHistorialForm
+# validan solo el formato; las reglas de negocio las aplica services.py (design, decisión 2).
+# Los cambios de estado de los datos de partida (egresar a José Luis, dar de baja Tempra o un
+# motivo) se hacen como app_owner con ejecutar_sql, para que no dependan del privilegio.
+#
+# Rojo esperado: AttributeError (module 'apps.inventario.forms' has no attribute
+# 'CantidadField', 'EntradaForm'...). Se usan por el módulo, sin importar los nombres, para que
+# los tests de TK-03 de este archivo sigan en verde durante el rojo.
+# ---------------------------------------------------------------------------------------------
+
+
+def egresar_a_jose_luis():
+    """José Luis (102) egresa: fecha_baja es obligatoria fuera de ACTIVO (ck_residente_*)."""
+    ejecutar_sql(
+        "UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-20' "
+        "WHERE entidad_id = 102",
+        rol="app_owner",
+    )
+    # Control: la preparación sí egresó a José Luis
+    assert ejecutar_sql("SELECT estado FROM residente WHERE entidad_id = 102") == [("EGRESADO",)]
+
+
+def pks(formulario, campo) -> list[int]:
+    return list(formulario.fields[campo].queryset.values_list("pk", flat=True))
+
+
+@pytest.mark.parametrize("texto", ["1_0", "١٠", "-3", "0", "0.00", "1.234", "abc", "1e3", "NaN"])
+def test_cantidad_rechaza_lo_que_no_es_una_cantidad(texto):
+    # Scenario: Formatos que se rechazan (TK-04, descripción técnica 2; pendiente de TK-02)
+    # Decimal acepta "1_0" (10) y los dígitos de otros alfabetos ("١٠" es 10 en árabe)
+    campo = formularios.CantidadField()
+    with pytest.raises(ValidationError) as error:
+        campo.clean(texto)
+    assert error.value.messages == [formularios.MENSAJE_CANTIDAD]
+
+
+def test_el_mensaje_de_la_cantidad():
+    # Requirement: Cantidad en dosis con formato estricto (el texto del mensaje)
+    assert formularios.MENSAJE_CANTIDAD == (
+        "La cantidad debe ser mayor a 0 y tener máximo 2 decimales."
+    )
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"), [("0.5", "0.5"), (" 30 ", "30"), ("12.25", "12.25")]
+)
+def test_cantidad_acepta_dosis_con_hasta_2_decimales(texto, esperado):
+    # Scenario: Formatos que se aceptan (TK-04, descripción técnica 2)
+    valor = formularios.CantidadField().clean(texto)
+    assert isinstance(valor, Decimal)
+    assert valor == Decimal(esperado)
+
+
+def test_campos_y_etiquetas_de_los_formularios(como_app_user):
+    # Requirement: Formulario de Entrada, de Transferencia y de Baja (los campos, con los nombres
+    # de los argumentos del servicio, y sus etiquetas)
+    esperado = {
+        formularios.EntradaForm: {
+            "destino": "Para (residente u Hogar)",
+            "medicamento": "Medicamento",
+            "cantidad": "Cantidad (dosis)",
+            "origen_entrada": "Quién lo entregó",
+            "entregado_por": "Nombre de quien lo entregó",
+            "nota": "Nota",
+        },
+        formularios.TransferenciaForm: {
+            "origen": "De",
+            "destino": "Para",
+            "medicamento": "Medicamento",
+            "cantidad": "Cantidad (dosis)",
+            "nota": "Nota",
+        },
+        formularios.BajaForm: {
+            "origen": "De (residente u Hogar)",
+            "medicamento": "Medicamento",
+            "cantidad": "Cantidad (dosis)",
+            "motivo_baja": "Motivo",
+            "nota": "Nota",
+        },
+        formularios.CorreccionForm: {"nota": "Nota (opcional)"},
+    }
+    for clase, etiquetas in esperado.items():
+        formulario = clase()
+        assert list(formulario.fields) == list(etiquetas), clase
+        assert {nombre: campo.label for nombre, campo in formulario.fields.items()} == etiquetas
+    # La cantidad es un CantidadField en los 3 formularios
+    for clase in (formularios.EntradaForm, formularios.TransferenciaForm, formularios.BajaForm):
+        assert isinstance(clase().fields["cantidad"], formularios.CantidadField), clase
+    # La nota es opcional, también la de la corrección
+    assert not formularios.CorreccionForm().fields["nota"].required
+    assert formularios.CorreccionForm({}).is_valid()
+
+
+def test_entrada_valida_da_los_argumentos_del_servicio(como_app_user):
+    # Requirement: Formulario de Entrada (el formulario alimenta al servicio tal cual; design,
+    # decisión 3)
+    demo = como_app_user
+    formulario = formularios.EntradaForm(
+        data={
+            "destino": demo.carmen.pk,
+            "medicamento": demo.med["Eutirox"].pk,
+            "cantidad": "30",
+            "origen_entrada": "FAMILIAR",
+            "entregado_por": "Rosa Torres",
+        }
+    )
+    assert formulario.is_valid(), formulario.errors
+    datos = formulario.cleaned_data
+    assert set(datos) == {
+        "destino",
+        "medicamento",
+        "cantidad",
+        "origen_entrada",
+        "entregado_por",
+        "nota",
+    }
+    assert datos["destino"].pk == demo.carmen.pk
+    assert datos["medicamento"] == demo.med["Eutirox"]
+    assert datos["cantidad"] == Decimal("30") and isinstance(datos["cantidad"], Decimal)
+    assert datos["origen_entrada"] == "FAMILIAR"
+    assert datos["entregado_por"] == "Rosa Torres"
+
+
+def test_quien_lo_entrego_ofrece_familiar_hogar_u_otro(como_app_user):
+    # Requirement: Formulario de Entrada ("Quién lo entregó": Familiar, Hogar u Otro)
+    valores = {
+        valor for valor, _ in formularios.EntradaForm().fields["origen_entrada"].choices if valor
+    }
+    assert valores == {"FAMILIAR", "HOGAR", "OTRO"}
+
+
+def test_nombre_de_quien_lo_entrego_obligatorio_y_de_hasta_150(como_app_user):
+    # Requirement: Formulario de Entrada ("Nombre de quien lo entregó", obligatorio, de hasta 150
+    # caracteres)
+    demo = como_app_user
+    datos = {
+        "destino": demo.carmen.pk,
+        "medicamento": demo.med["Eutirox"].pk,
+        "cantidad": "30",
+        "origen_entrada": "FAMILIAR",
+    }
+    # Control: con 150 caracteres el formulario es válido
+    assert formularios.EntradaForm(data={**datos, "entregado_por": "a" * 150}).is_valid()
+    sin_nombre = formularios.EntradaForm(data=datos)
+    assert not sin_nombre.is_valid()
+    assert sin_nombre.errors["entregado_por"] == ["Este campo es obligatorio."]
+    largo = formularios.EntradaForm(data={**datos, "entregado_por": "a" * 151})
+    assert not largo.is_valid()
+    assert "entregado_por" in largo.errors
+
+
+def test_baja_sin_motivo_marca_el_campo(como_app_user):
+    # Scenario: Baja sin motivo (HU-01; TK-04, criterio 4)
+    demo = como_app_user
+    formulario = formularios.BajaForm(
+        data={"origen": demo.hogar.pk, "medicamento": demo.med["Paracetamol"].pk, "cantidad": "1"}
+    )
+    assert not formulario.is_valid()
+    assert formulario.errors["motivo_baja"] == ["Este campo es obligatorio."]
+    widget = formulario.fields["motivo_baja"].widget
+    assert widget.attrs["aria-invalid"] == "true"
+    assert "is-invalid" in widget.attrs.get("class", "").split()
+    # Control: los campos sin error no se marcan
+    assert formulario.fields["cantidad"].widget.attrs.get("aria-invalid") != "true"
+
+
+def test_baja_no_ofrece_el_motivo_correccion(como_app_user):
+    # Scenario: La baja no ofrece el motivo de corrección (TK-04, descripción técnica 2)
+    claves = {m.clave for m in formularios.BajaForm().fields["motivo_baja"].queryset}
+    assert "CORRECCION" not in claves and "CONSUMO" in claves
+
+
+def test_baja_solo_ofrece_motivos_activos(como_app_user):
+    # Requirement: Formulario de Baja ("Motivo", de los motivos activos)
+    # Control: MERMA se ofrece mientras está activo
+    assert "MERMA" in {m.clave for m in formularios.BajaForm().fields["motivo_baja"].queryset}
+    ejecutar_sql("UPDATE motivo_baja SET activo = false WHERE clave = 'MERMA'", rol="app_owner")
+    claves = {m.clave for m in formularios.BajaForm().fields["motivo_baja"].queryset}
+    assert "MERMA" not in claves and "CONSUMO" in claves
+
+
+def test_destino_solo_entidades_activas(como_app_user):
+    # Scenario: El destino solo ofrece entidades activas (TK-04, criterio 6)
+    demo = como_app_user
+    # Control: mientras está activo, José Luis es un destino
+    assert demo.jose.pk in pks(formularios.EntradaForm(), "destino")
+    egresar_a_jose_luis()
+    for clase in (formularios.EntradaForm, formularios.TransferenciaForm):
+        destinos = pks(clase(), "destino")
+        assert demo.jose.pk not in destinos, clase
+        assert demo.hogar.pk in destinos and demo.carmen.pk in destinos, clase
+
+
+def test_un_residente_egresado_puede_ser_origen(como_app_user):
+    # Scenario: Un residente egresado cede sus sobrantes (TK-04, criterio 6)
+    # Scenario: Un residente egresado da de baja sus sobrantes (TK-04, criterio 6)
+    demo = como_app_user
+    egresar_a_jose_luis()
+    for clase in (formularios.TransferenciaForm, formularios.BajaForm):
+        origenes = pks(clase(), "origen")
+        assert demo.jose.pk in origenes, clase
+        assert demo.hogar.pk in origenes, clase
+
+
+def test_lista_de_entidades_con_el_hogar_primero(como_app_user):
+    # Requirement: Formulario de Entrada y de Transferencia (design, decisión 2: el Hogar primero
+    # y los residentes por apellido, como FiltroExistenciasForm)
+    demo = como_app_user
+    orden = [demo.hogar.pk, demo.maria.pk, demo.jose.pk, demo.carmen.pk]
+    assert pks(formularios.EntradaForm(), "destino") == orden
+    assert pks(formularios.TransferenciaForm(), "origen") == orden
+    assert pks(formularios.BajaForm(), "origen") == orden
+
+
+def test_medicamentos_activos_salvo_en_la_baja(como_app_user):
+    # Requirement: Formulario de Entrada y de Transferencia ("Medicamento", solo los activos) y
+    # de Baja (también los dados de baja del catálogo, para retirar sus sobrantes)
+    demo = como_app_user
+    tempra = demo.med["Tempra"].pk
+    # Control: mientras está activo, Tempra se ofrece en los 3
+    assert tempra in pks(formularios.EntradaForm(), "medicamento")
+    # tg_medicamento_baja permite la baja lógica porque su saldo es 0
+    ejecutar_sql(
+        "UPDATE medicamento SET activo = false WHERE nombre_comercial = 'Tempra'", rol="app_owner"
+    )
+    assert tempra not in pks(formularios.EntradaForm(), "medicamento")
+    assert tempra not in pks(formularios.TransferenciaForm(), "medicamento")
+    assert tempra in pks(formularios.BajaForm(), "medicamento")
+
+
+def test_filtros_del_historial(como_app_user):
+    # Requirement: Historial de Movimientos por Entidad (FiltroHistorialForm con la Entidad y el
+    # Medicamento)
+    demo = como_app_user
+    assert set(formularios.FiltroHistorialForm().fields) == {"entidad", "medicamento"}
+    formulario = formularios.FiltroHistorialForm(
+        {"entidad": str(demo.maria.pk), "medicamento": str(demo.med["Metformina"].pk)}
+    )
+    assert formulario.is_valid(), formulario.errors
+    assert formulario.cleaned_data["entidad"].pk == demo.maria.pk
+    assert formulario.cleaned_data["medicamento"] == demo.med["Metformina"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión manual de TK-04 (tk-04-ajustes-revision-manual)
+#
+# La "Nota" de los 4 formularios (EntradaForm, TransferenciaForm, BajaForm y CorreccionForm) es
+# opcional y de hasta 1000 caracteres (formularios.LARGO_NOTA), el maxLength del esquema Nota de
+# docs/api/openapi.yaml, y su widget lleva maxlength="1000" para que el navegador no deje
+# escribir más. No se compara el texto del mensaje de Django, solo que el error está en "nota".
+#
+# Rojo esperado:
+# - test_el_largo_de_la_nota_es_el_del_contrato: AttributeError (module 'apps.inventario.forms'
+#   has no attribute 'LARGO_NOTA').
+# - test_nota_de_hasta_1000_caracteres (4 casos): la nota de 1001 caracteres es válida, así que
+#   falla "assert not formulario.is_valid()" (el control de 1000 caracteres pasa).
+# - test_el_widget_de_la_nota_lleva_maxlength (4 casos): el <textarea> no lleva maxlength.
+# ---------------------------------------------------------------------------------------------
+
+FORMULARIOS_CON_NOTA = ["entrada", "transferencia", "baja", "correccion"]
+
+
+def formulario_con_nota(demo, nombre, nota=None):
+    """El formulario, válido salvo quizá la nota (sin datos si nota es None)."""
+    clase = {
+        "entrada": formularios.EntradaForm,
+        "transferencia": formularios.TransferenciaForm,
+        "baja": formularios.BajaForm,
+        "correccion": formularios.CorreccionForm,
+    }[nombre]
+    if nota is None:
+        return clase()
+    datos = {
+        "entrada": {
+            "destino": demo.carmen.pk,
+            "medicamento": demo.med["Eutirox"].pk,
+            "cantidad": "30",
+            "origen_entrada": "FAMILIAR",
+            "entregado_por": "Rosa Torres",
+        },
+        "transferencia": {
+            "origen": demo.hogar.pk,
+            "destino": demo.carmen.pk,
+            "medicamento": demo.med["Paracetamol"].pk,
+            "cantidad": "10",
+        },
+        "baja": {
+            "origen": demo.hogar.pk,
+            "medicamento": demo.med["Paracetamol"].pk,
+            "cantidad": "1",
+            "motivo_baja": demo.motivo["CONSUMO"].pk,
+        },
+        "correccion": {},
+    }[nombre]
+    return clase(data={**datos, "nota": nota})
+
+
+def test_el_largo_de_la_nota_es_el_del_contrato():
+    # Requirement: Nota de los Movimientos de hasta 1000 caracteres (el maxLength del esquema
+    # Nota de docs/api/openapi.yaml; design, decisión 1)
+    assert formularios.LARGO_NOTA == 1000
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS_CON_NOTA)
+def test_nota_de_hasta_1000_caracteres(como_app_user, nombre):
+    # Scenario: Una nota de 1000 caracteres se acepta (ajustes de la revisión manual de TK-04)
+    # Scenario: Una nota de 1001 caracteres se rechaza (ajustes de la revisión manual de TK-04)
+    demo = como_app_user
+    # Control: con 1000 caracteres el formulario es válido y conserva la nota completa
+    aceptado = formulario_con_nota(demo, nombre, "n" * 1000)
+    assert aceptado.is_valid(), (nombre, aceptado.errors)
+    assert aceptado.cleaned_data["nota"] == "n" * 1000
+    formulario = formulario_con_nota(demo, nombre, "n" * 1001)
+    assert not formulario.is_valid(), nombre
+    # Solo la nota tiene error: los demás campos son los del control
+    assert set(formulario.errors) == {"nota"}, (nombre, formulario.errors)
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS_CON_NOTA)
+def test_el_widget_de_la_nota_lleva_maxlength(como_app_user, nombre):
+    # Scenario: El campo no deja escribir más de 1000 caracteres (ajustes de la revisión manual
+    # de TK-04)
+    formulario = formulario_con_nota(como_app_user, nombre)
+    html = str(formulario["nota"])
+    # Control: es el campo de la nota
+    assert 'name="nota"' in html, html
+    assert 'maxlength="1000"' in html, (nombre, html)
+    # La nota sigue siendo opcional
+    assert not formulario.fields["nota"].required, nombre

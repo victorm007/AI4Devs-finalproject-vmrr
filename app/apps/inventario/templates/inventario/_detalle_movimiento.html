@@ -1,0 +1,14 @@
+{# El detalle de un Movimiento m, visto desde la Entidad entidad: quién entregó, de o para #}
+{# quién, el motivo y la nota. Lo usan la tabla y las tarjetas del historial y la corrección #}
+{% if m.tipo == "ENTRADA" and m.entregado_por %}
+  Entregó {{ m.entregado_por }} ({{ m.get_origen_entrada_display }})
+{% elif m.tipo == "TRANSFERENCIA" %}
+  {% if m.entidad_destino_id == entidad.pk %}
+    De {{ m.entidad_origen }}
+  {% else %}
+    Para {{ m.entidad_destino }}
+  {% endif %}
+{% elif m.tipo == "BAJA" %}
+  Motivo: {{ m.motivo_baja.descripcion }}
+{% endif %}
+{% if m.nota %}<div class="small text-body-secondary text-break">{{ m.nota }}</div>{% endif %}

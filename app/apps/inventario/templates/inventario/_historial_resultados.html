@@ -1,0 +1,124 @@
+{% load inventario_extras %}
+{# Lo que reemplaza HTMX al cambiar un filtro (también lo incluye la página completa): el #}
+{# nombre de la Entidad, la tabla en escritorio, las tarjetas en el celular y la paginación. #}
+{# La cantidad lleva el signo junto al número: + entra a la Entidad, − (U+2212) sale #}
+{% if entidad %}<h2 class="h5 mb-3" data-test="entidad-historial">{{ entidad }}</h2>{% endif %}
+{% if not entidad %}
+  <p class="text-body-secondary" data-test="sin-entidad">Elige un residente o el Hogar para ver sus movimientos.</p>
+{% elif not movimientos %}
+  <p class="text-body-secondary" data-test="sin-movimientos">No hay movimientos con estos filtros.</p>
+{% else %}
+  <p class="small text-body-secondary mb-2">{{ paginator.count }} movimiento{{ paginator.count|pluralize }}</p>
+  {# Escritorio (desde 768 px): tabla #}
+  <table class="table table-sm align-middle d-none d-md-table">
+    <thead>
+      <tr>
+        <th scope="col">Fecha</th>
+        <th scope="col">Movimiento</th>
+        <th scope="col">Medicamento</th>
+        <th scope="col" class="text-end">Cantidad</th>
+        <th scope="col">Detalle</th>
+        <th scope="col">Registró</th>
+        <th scope="col">
+          <span class="visually-hidden">Acciones</span>
+        </th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in movimientos %}
+        <tr data-test="movimiento" data-movimiento="{{ m.pk }}">
+          <td class="text-nowrap">{{ m.fecha_hora|date:"d/m/Y H:i" }}</td>
+          <td>
+            #{{ m.pk }} {{ m.get_tipo_display }}
+            {% if m.corrige_a_id %}<span class="badge text-bg-warning">Corrige #{{ m.corrige_a_id }}</span>{% endif %}
+            {% if m.tiene_correccion %}<span class="badge text-bg-secondary">Corregido</span>{% endif %}
+          </td>
+          <td>
+            {{ m.medicamento }} <span class="text-body-secondary">{{ m.medicamento.presentacion }}</span>
+          </td>
+          <td class="text-end text-nowrap">
+            {% if m.entidad_destino_id == entidad.pk %}
+              +{{ m.cantidad|dosis }}
+            {% else %}
+              −{{ m.cantidad|dosis }}
+            {% endif %}
+            dosis
+          </td>
+          <td class="text-break">{% include "inventario/_detalle_movimiento.html" %}</td>
+          <td>{{ m.usuario.get_full_name|default:m.usuario.username }}</td>
+          <td>
+            {% if perms.inventario.add_movimiento and not m.corrige_a_id and not m.tiene_correccion %}
+              <a class="btn btn-sm btn-outline-danger"
+                 href="{% url 'inventario:correccion' m.pk %}?volver={{ request.get_full_path|urlencode }}">Corregir</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# Celular (menos de 768 px): una tarjeta por movimiento, sin desplazamiento horizontal #}
+  <ul class="list-group d-md-none mb-3">
+    {% for m in movimientos %}
+      <li class="list-group-item"
+          data-test="movimiento"
+          data-movimiento="{{ m.pk }}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="text-break">
+            <span class="fw-semibold">#{{ m.pk }} {{ m.get_tipo_display }}</span>
+            {% if m.corrige_a_id %}<span class="badge text-bg-warning">Corrige #{{ m.corrige_a_id }}</span>{% endif %}
+            {% if m.tiene_correccion %}<span class="badge text-bg-secondary">Corregido</span>{% endif %}
+            <div>{{ m.medicamento }} {{ m.medicamento.presentacion }}</div>
+          </div>
+          <span class="text-nowrap">
+            {% if m.entidad_destino_id == entidad.pk %}
+              +{{ m.cantidad|dosis }}
+            {% else %}
+              −{{ m.cantidad|dosis }}
+            {% endif %}
+            dosis
+          </span>
+        </div>
+        <div class="small text-break">{% include "inventario/_detalle_movimiento.html" %}</div>
+        <div class="small text-body-secondary">
+          {{ m.fecha_hora|date:"d/m/Y H:i" }} · {{ m.usuario.get_full_name|default:m.usuario.username }}
+        </div>
+        {% if perms.inventario.add_movimiento and not m.corrige_a_id and not m.tiene_correccion %}
+          <div class="acciones-movimiento mt-2">
+            <a class="btn btn-sm btn-outline-danger"
+               href="{% url 'inventario:correccion' m.pk %}?volver={{ request.get_full_path|urlencode }}">Corregir</a>
+          </div>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  {% if is_paginated %}
+    {# Al cambiar de página, la vista vuelve al inicio de los resultados, como en Existencias #}
+    <nav aria-label="Páginas del historial">
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'inventario:historial' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-get="{% url 'inventario:historial' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-target="#resultados-historial"
+               hx-swap="innerHTML show:#resultados-historial:top"
+               hx-push-url="true">Anterior</a>
+          </li>
+        {% endif %}
+        <li class="page-item disabled">
+          <span class="page-link">{{ page_obj.number }} de {{ paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'inventario:historial' %}{% querystring page=page_obj.next_page_number %}"
+               hx-get="{% url 'inventario:historial' %}{% querystring page=page_obj.next_page_number %}"
+               hx-target="#resultados-historial"
+               hx-swap="innerHTML show:#resultados-historial:top"
+               hx-push-url="true">Siguiente</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% endif %}

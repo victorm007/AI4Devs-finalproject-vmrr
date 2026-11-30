@@ -1,12 +1,62 @@
-"""Formularios del inventario (TK-03): los filtros de la consulta de Existencias, por GET."""
+"""Formularios del inventario.
+
+- TK-03: los filtros de la consulta de Existencias, por GET.
+- TK-04: Entrada, Transferencia, Baja y Corrección, y los filtros del historial.
+
+Validan solo el formato (obligatoriedad, opciones válidas y CantidadField). Las reglas de
+negocio (saldo suficiente, destino activo, origen distinto del destino) las aplica services.py
+(ADR-0011, ADR-0005): la vista solo traduce sus excepciones a un mensaje en el campo.
+"""
+
+import re
+from decimal import Decimal
 
 from django import forms
+from django.db.models import Q
 
 from apps.catalogo.models import Medicamento, PrincipioActivo
 from apps.entidades.models import Entidad
 from apps.expresiones import sin_acentos
+from apps.inventario.models import MotivoBaja, Movimiento
+from apps.inventario.services import CLAVE_CORRECCION, LARGO_ENTREGADO_POR
 
 MENSAJE_CORTO = "Escribe al menos 3 caracteres."
+MENSAJE_CANTIDAD = "La cantidad debe ser mayor a 0 y tener máximo 2 decimales."
+# Solo dígitos ASCII: \d también aceptaría dígitos de otros alfabetos (pendiente de TK-02). Con
+# 8 enteros y 2 decimales cabe en numeric(10,2)
+FORMATO_CANTIDAD = re.compile(r"[0-9]{1,8}(\.[0-9]{1,2})?")
+# El maxLength del esquema Nota de docs/api/openapi.yaml: la pantalla no acepta una nota que la
+# API V2 rechazaría (ajustes de la revisión manual de TK-04, decisión 1)
+LARGO_NOTA = 1000
+
+
+def entidades_ordenadas():
+    """El Hogar primero y después los residentes por apellidos y nombres, sin acentos.
+
+    "HOGAR" < "RESIDENTE" pone primero al Hogar; los segundos apellido y nombre y el id
+    desempatan a los homónimos, como buscar_existencias (revisión de TK-03, M1). select_related
+    evita una consulta por opción en __str__ y activa.
+    """
+    return Entidad.objects.select_related("residente").order_by(
+        "tipo",
+        sin_acentos("residente__primer_apellido"),
+        sin_acentos("residente__primer_nombre"),
+        sin_acentos("residente__segundo_apellido"),
+        sin_acentos("residente__segundo_nombre"),
+        "id",
+    )
+
+
+def entidades_activas():
+    """Las que pueden recibir medicamento: el Hogar y los residentes activos (HU-01)."""
+    return entidades_ordenadas().filter(Q(tipo=Entidad.Tipo.HOGAR) | Q(residente__estado="ACTIVO"))
+
+
+def medicamentos_ordenados():
+    """Por nombre comercial sin acentos; con su presentación, que muestra cada opción."""
+    return Medicamento.objects.select_related("presentacion").order_by(
+        sin_acentos("nombre_comercial"), "concentracion", "id"
+    )
 
 
 class EntidadChoiceField(forms.ModelChoiceField):
@@ -17,6 +67,172 @@ class EntidadChoiceField(forms.ModelChoiceField):
         if entidad.activa:
             return str(entidad)
         return f"{entidad} ({entidad.residente.get_estado_display().lower()})"
+
+
+class MedicamentoChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, medicamento) -> str:
+        texto = f"{medicamento} · {medicamento.presentacion}"  # "Losartán 50 mg · tableta"
+        return texto if medicamento.activo else f"{texto} (dado de baja)"
+
+
+class MotivoChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, motivo) -> str:
+        return motivo.descripcion
+
+
+class CantidadField(forms.CharField):
+    """Cantidad en dosis: dígitos ASCII y, si acaso, un punto con 1 o 2 decimales.
+
+    Ejemplo: "0.5" -> Decimal("0.5"). Rechaza "1_0", "١٠", "-3", "0", "1.234" y "abc", que
+    Decimal (y el DecimalField de Django) aceptan o convierten sin avisar. El largo máximo va en
+    el widget (maxlength) y no en max_length: su validador correría sobre el Decimal.
+    """
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("label", "Cantidad (dosis)")
+        kwargs.setdefault(
+            "widget",
+            forms.TextInput(attrs={"inputmode": "decimal", "autocomplete": "off", "maxlength": 11}),
+        )
+        super().__init__(**kwargs)
+
+    def to_python(self, value):
+        texto = super().to_python(value)  # CharField recorta los espacios
+        if texto in self.empty_values:
+            return None
+        if not FORMATO_CANTIDAD.fullmatch(texto) or Decimal(texto) <= 0:
+            raise forms.ValidationError(MENSAJE_CANTIDAD, code="cantidad")
+        return Decimal(texto)
+
+
+class FormularioBootstrap(forms.Form):
+    """Clases de Bootstrap en cada control, y aria-invalid e is-invalid en los campos con error."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            clase = "form-select" if isinstance(campo.widget, forms.Select) else "form-control"
+            campo.widget.attrs.setdefault("class", clase)
+
+    def add_error(self, field, error):
+        # Lo llama la validación de Django y también la vista con el error del servicio: así el
+        # campo queda marcado en los 2 casos (design, decisión 4)
+        super().add_error(field, error)
+        for nombre in self.errors:
+            if nombre in self.fields:
+                attrs = self.fields[nombre].widget.attrs
+                attrs["aria-invalid"] = "true"
+                if "is-invalid" not in attrs["class"].split():
+                    attrs["class"] += " is-invalid"
+
+
+def campo_nota(etiqueta: str = "Nota") -> forms.CharField:
+    # Con max_length, Django agrega maxlength al <textarea> y rechaza una nota más larga en "nota"
+    return forms.CharField(
+        label=etiqueta,
+        required=False,
+        max_length=LARGO_NOTA,
+        widget=forms.Textarea(attrs={"rows": 2}),
+    )
+
+
+class EntradaForm(FormularioBootstrap):
+    """Entrada (HU-01). Los campos son los argumentos de services.registrar_entrada."""
+
+    destino = EntidadChoiceField(label="Para (residente u Hogar)", queryset=Entidad.objects.none())
+    medicamento = MedicamentoChoiceField(label="Medicamento", queryset=Medicamento.objects.none())
+    cantidad = CantidadField()
+    origen_entrada = forms.ChoiceField(
+        label="Quién lo entregó", choices=Movimiento.OrigenEntrada.choices
+    )
+    entregado_por = forms.CharField(
+        label="Nombre de quien lo entregó", max_length=LARGO_ENTREGADO_POR
+    )
+    nota = campo_nota()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Un residente egresado o fallecido no recibe medicamento (HU-01): si llega igual en el
+        # POST, Django responde "Escoja una opción válida" y el servicio lo rechazaría
+        self.fields["destino"].queryset = entidades_activas()
+        self.fields["medicamento"].queryset = medicamentos_ordenados().filter(activo=True)
+
+
+class TransferenciaForm(FormularioBootstrap):
+    """Transferencia (HU-01). Los campos son los argumentos de services.transferir.
+
+    Que origen y destino sean distintos es una regla de negocio: la aplica el servicio
+    (MismaEntidad) y la vista pone su mensaje en "Para".
+    """
+
+    origen = EntidadChoiceField(label="De", queryset=Entidad.objects.none())
+    destino = EntidadChoiceField(label="Para", queryset=Entidad.objects.none())
+    medicamento = MedicamentoChoiceField(label="Medicamento", queryset=Medicamento.objects.none())
+    cantidad = CantidadField()
+    nota = campo_nota()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # El origen puede ser un residente egresado, que cede sus sobrantes (HU-01)
+        self.fields["origen"].queryset = entidades_ordenadas()
+        self.fields["destino"].queryset = entidades_activas()
+        self.fields["medicamento"].queryset = medicamentos_ordenados().filter(activo=True)
+
+
+class BajaForm(FormularioBootstrap):
+    """Baja (HU-01). Los campos son los argumentos de services.dar_de_baja, salvo motivo_baja
+    (el campo de DatoInvalido), que la vista pasa como motivo."""
+
+    origen = EntidadChoiceField(label="De (residente u Hogar)", queryset=Entidad.objects.none())
+    medicamento = MedicamentoChoiceField(label="Medicamento", queryset=Medicamento.objects.none())
+    cantidad = CantidadField()
+    motivo_baja = MotivoChoiceField(label="Motivo", queryset=MotivoBaja.objects.none())
+    nota = campo_nota()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["origen"].queryset = entidades_ordenadas()
+        # También un medicamento dado de baja del catálogo: sus sobrantes se pueden retirar
+        self.fields["medicamento"].queryset = medicamentos_ordenados()
+        # CORRECCION es solo de las correcciones (MotivoReservado, TK-02)
+        self.fields["motivo_baja"].queryset = (
+            MotivoBaja.objects.filter(activo=True)
+            .exclude(clave=CLAVE_CORRECCION)
+            .order_by("descripcion")
+        )
+
+
+class CorreccionForm(FormularioBootstrap):
+    """Confirmación de la corrección: solo la nota, opcional (services.corregir pone una)."""
+
+    nota = campo_nota("Nota (opcional)")
+
+
+class FiltroHistorialForm(forms.Form):
+    """Filtros del historial, por GET. Sin entidad, la pantalla pide elegir una.
+
+    Los nombres de los campos son los argumentos de historial_movimientos (selectors.py).
+    """
+
+    entidad = EntidadChoiceField(
+        label="Residente u Hogar",
+        required=False,
+        empty_label="Elige…",
+        queryset=Entidad.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    medicamento = MedicamentoChoiceField(
+        label="Medicamento",
+        required=False,
+        empty_label="Todos",
+        queryset=Medicamento.objects.none(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["entidad"].queryset = entidades_ordenadas()
+        self.fields["medicamento"].queryset = medicamentos_ordenados()
 
 
 class FiltroExistenciasForm(forms.Form):
@@ -76,15 +292,6 @@ class FiltroExistenciasForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # El Hogar primero ("HOGAR" < "RESIDENTE") y después los residentes por apellido y
-        # nombre, sin acentos (design, decisión 3), con el mismo desempate por segundo apellido
-        # y segundo nombre que buscar_existencias (revisión de TK-03, M1); select_related evita
-        # una consulta por opción en __str__ y activa
-        self.fields["entidad"].queryset = Entidad.objects.select_related("residente").order_by(
-            "tipo",
-            sin_acentos("residente__primer_apellido"),
-            sin_acentos("residente__primer_nombre"),
-            sin_acentos("residente__segundo_apellido"),
-            sin_acentos("residente__segundo_nombre"),
-            "id",
-        )
+        # El Hogar primero y después los residentes por apellido y nombre, sin acentos (design
+        # de TK-03, decisión 3); la misma lista que los formularios de Movimientos (TK-04)
+        self.fields["entidad"].queryset = entidades_ordenadas()

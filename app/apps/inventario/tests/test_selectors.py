@@ -25,6 +25,11 @@ test_residentes_homonimos_no_se_mezclan registra "Ana Ruiz Mora" antes que "Ana 
 (así, sin desempate por segundo apellido, el orden por id pondría a Mora primero), cada una con
 Paracetamol y Omeprazol. Rojo esperado: los renglones intercalados (Omeprazol de las 2 y después
 Paracetamol de las 2), porque el orden solo tiene primer apellido y primer nombre.
+
+TK-04 (historial_movimientos, al final del archivo): orden, filtro por Medicamento, origen y
+destino, desempate por id, marcas de corrección, N+1 y el EXPLAIN lento de la consulta c. Rojo
+esperado: AttributeError en cada test nuevo, porque selectors no tiene historial_movimientos; los
+de TK-03 siguen en verde (se llama por el módulo, sin importar el nombre).
 """
 
 from datetime import date
@@ -32,12 +37,14 @@ from decimal import Decimal
 
 import pytest
 from django.conf import settings
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from apps.catalogo.models import PrincipioActivo
 from apps.entidades.models import Residente
 from apps.entidades.services import registrar_residente
-from apps.inventario import services
-from apps.inventario.models import Existencia
+from apps.inventario import selectors, services
+from apps.inventario.models import Existencia, Movimiento
 from apps.inventario.selectors import buscar_existencias, normalizar
 from pruebas import ejecutar_sql
 
@@ -332,3 +339,142 @@ def test_del_medicamento_a_sus_existencias_con_su_indice(demo):
     assert len(list(consulta)) == 2
     plan = consulta.explain()
     assert "ix_existencia_med_entidad" in plan, plan
+
+
+# ---------------------------------------------------------------------------------------------
+# Historial de Movimientos (TK-04, punto de integración 17)
+#
+# historial_movimientos(*, entidad, medicamento=None) devuelve los Movimientos en los que la
+# Entidad es origen o destino, del más reciente al más antiguo (-fecha_hora, -id), con la
+# anotación tiene_correccion. Movimientos del mock (sección 3.4): María (101) tiene #5 y #22 a
+# #24 de Metformina, #6 y #16 de Atorvastatina y #15 (consumo de Metformina); #22 es la entrada
+# errónea, #23 su corrección y #24 la captura correcta. Carmen (103) es destino de la
+# transferencia #12 del Hogar y origen de la baja #21 de Paracetamol. José Luis (102) solo
+# tiene un Movimiento de Losartán: la transferencia #25 del Hogar.
+#
+# Rojo esperado: AttributeError (module 'apps.inventario.selectors' has no attribute
+# 'historial_movimientos'). Se llama por el módulo, no se importa el nombre, para que los tests
+# de TK-03 de este archivo sigan en verde durante el rojo.
+# ---------------------------------------------------------------------------------------------
+
+
+def ids_del_historial(**filtros) -> list[int]:
+    return list(selectors.historial_movimientos(**filtros).values_list("id", flat=True))
+
+
+def test_historial_del_mas_reciente_al_mas_antiguo(como_app_user):
+    # Scenario: Historial de María (TK-04, descripción técnica 4)
+    demo = como_app_user
+    resultado = selectors.historial_movimientos(entidad=demo.maria)
+    assert resultado.model is Movimiento
+    assert ids_del_historial(entidad=demo.maria) == [24, 23, 22, 16, 15, 6, 5]
+
+
+def test_historial_filtrado_por_medicamento(como_app_user):
+    # Scenario: Historial filtrado por Medicamento (TK-04, punto de integración 17)
+    demo = como_app_user
+    assert ids_del_historial(entidad=demo.maria, medicamento=demo.med["Metformina"]) == [
+        24,
+        23,
+        22,
+        15,
+        5,
+    ]
+    # Control: con medicamento=None no se filtra
+    assert len(ids_del_historial(entidad=demo.maria, medicamento=None)) == 7
+
+
+def test_historial_incluye_origen_y_destino(como_app_user):
+    # Scenario: Origen y destino en el historial (TK-04, punto de integración 17)
+    demo = como_app_user
+    carmen = ids_del_historial(entidad=demo.carmen)
+    # #12: Carmen es el destino de la transferencia del Hogar; #21: el origen de su consumo
+    assert 12 in carmen and 21 in carmen
+    assert carmen == [27, 21, 20, 19, 12, 10, 9]
+    # El Hogar es el origen de las transferencias #12 y #25, que también aparecen en el suyo
+    assert ids_del_historial(entidad=demo.hogar) == [28, 25, 14, 13, 12, 11, 4, 3, 2, 1]
+
+
+def test_historial_desempata_por_id(como_app_user):
+    # Requirement: Historial de Movimientos por Entidad (del más reciente al más antiguo;
+    # design, decisión 8: -fecha_hora, -id para una paginación estable). Las 2 Entradas del test
+    # llevan la hora de la operación: si la base les da la misma (la de la transacción), las
+    # ordena el id; si no, la hora. En los 2 casos, la última registrada va primero
+    demo = como_app_user
+    registradas = [
+        services.registrar_entrada(
+            usuario=demo.operador,
+            destino=demo.maria,
+            medicamento=demo.med["Metformina"],
+            cantidad=Decimal("1"),
+            origen_entrada="FAMILIAR",
+            entregado_por="Familiar de prueba",
+        ).pk
+        for _ in range(2)
+    ]
+    assert ids_del_historial(entidad=demo.maria)[:3] == [registradas[1], registradas[0], 24]
+
+
+def test_historial_marca_lo_corregido(como_app_user):
+    # Requirement: Marcas de corrección y botón Corregir (la anotación tiene_correccion)
+    por_id = {m.pk: m for m in selectors.historial_movimientos(entidad=como_app_user.maria)}
+    # Control: el historial trae los 7 Movimientos de María
+    assert set(por_id) == {24, 23, 22, 16, 15, 6, 5}
+    assert por_id[22].tiene_correccion is True and por_id[22].corrige_a_id is None
+    assert por_id[23].corrige_a_id == 22 and por_id[23].tiene_correccion is False
+    assert por_id[24].tiene_correccion is False and por_id[24].corrige_a_id is None
+
+
+def leer_como_el_historial(movimientos) -> int:
+    """Lee de cada Movimiento los campos que pinta el historial; devuelve cuántos leyó."""
+    leidos = 0
+    for movimiento in movimientos:
+        str(movimiento.medicamento)
+        _ = movimiento.medicamento.presentacion.nombre
+        for entidad in (movimiento.entidad_origen, movimiento.entidad_destino):
+            if entidad is not None:
+                str(entidad)
+        if movimiento.motivo_baja is not None:
+            _ = movimiento.motivo_baja.descripcion
+        _ = movimiento.usuario.username
+        movimiento.usuario.get_full_name()
+        _ = (movimiento.tiene_correccion, movimiento.corrige_a_id)
+        leidos += 1
+    return leidos
+
+
+def test_historial_sin_n_mas_1(como_app_user, django_assert_num_queries):
+    # Scenario: Historial sin N+1 (TK-04, criterio 14)
+    demo = como_app_user
+    # Una lectura previa, para que ninguna caché de la primera cuente en una sola
+    leer_como_el_historial(selectors.historial_movimientos(entidad=demo.hogar))
+    with CaptureQueriesContext(connection) as uno:
+        leidos = leer_como_el_historial(
+            selectors.historial_movimientos(entidad=demo.jose, medicamento=demo.med["Losartán"])
+        )
+    # Control: 1 Movimiento (la transferencia #25), y la captura sí contó las consultas
+    assert leidos == 1
+    assert len(uno) > 0
+    with django_assert_num_queries(len(uno)):
+        leidos = leer_como_el_historial(selectors.historial_movimientos(entidad=demo.maria))
+    # Control: los 7 de María, con entradas, bajas, el motivo y la corrección
+    assert leidos == 7
+
+
+@pytest.mark.lento
+def test_historial_usa_los_indices_de_movimiento(demo):
+    # Scenario: El historial usa los índices de Movimiento (TK-04, pruebas; consulta c)
+    # Como _preparar_plan (como app_owner, que es el dueño de las tablas y puede hacer
+    # ANALYZE), con las estadísticas de movimiento al día y sin lectura secuencial. Además, sin
+    # Index Scan, como test_el_texto_libre_usa_los_indices_trigram: así el plan no depende de
+    # que, con 28 filas, el planificador prefiera recorrer la clave primaria entera; el OR de
+    # origen y destino solo se resuelve con los 2 índices (BitmapOr)
+    ejecutar_sql("ANALYZE movimiento")
+    ejecutar_sql("SET LOCAL enable_seqscan = off")
+    ejecutar_sql("SET LOCAL enable_indexscan = off")
+    consulta = selectors.historial_movimientos(entidad=demo.maria)
+    # Control: la consulta sí encuentra los 7 Movimientos de María
+    assert len(list(consulta)) == 7
+    plan = consulta.explain()
+    assert "ix_movimiento_origen_med_fecha" in plan, plan
+    assert "ix_movimiento_dest_med_fecha" in plan, plan

@@ -1,0 +1,35 @@
+<form id="formulario-movimiento"
+      class="formulario-movimiento"
+      method="post"
+      action="{{ request.get_full_path }}"
+      hx-post="{{ request.get_full_path }}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-sync="this:drop"
+      hx-disabled-elt="find button[type='submit']"
+      novalidate>
+  {# El formulario completo, que también es el fragmento que responde la vista a HTMX con #}
+  {# errores. hx-sync="this:drop" descarta un segundo envío mientras viaja el primero, y #}
+  {# hx-disabled-elt desactiva "Guardar" mientras tanto (ADR-0002). novalidate: los errores #}
+  {# los da el servidor. Sin HTMX, method y action hacen el mismo envío #}
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert" data-test="error-formulario">
+      {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  {% for campo in form %}
+    <div class="mb-3">
+      <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+      {{ campo }}
+      {% for error in campo.errors %}
+        <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  <div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    {# url_cancelar: el volver del renglón de Existencias, ya validado en la vista #}
+    <a class="btn btn-outline-secondary" href="{{ url_cancelar }}">Cancelar</a>
+  </div>
+</form>
