@@ -43,7 +43,7 @@ Sin pendientes. Los 12 que tenía quedaron atendidos (cambio de OpenSpec `tk-06-
 - **Los 6 de tickets anteriores:** `conteos/services.py` no llama a `inventario.services` (`test_el_conteo_no_escribe_en_el_inventario`); el `EXPLAIN` de la consulta 2b (`test_la_consulta_2b_usa_ix_detalle_con_diferencia`, `lento`); los permisos de los grupos en `conteos/0006_permisos_grupos` (10 y 25, con los tests de `accounts` y su spec); `uq_conteo_en_proceso` en `conteos/0007_conteo_en_proceso`, probado en el servicio y en la base; y los 2 riesgos de bloqueo entre captura y cierre, que desaparecen con un solo bloqueo (la fila del conteo) y los fijan 2 pruebas deterministas de espera.
 - **Los 6 ajustes de la guía:** el `git grep` del paso 3, el `EXPLAIN` de la búsqueda del conteo abierto (sin `ORDER BY`), `enable_nestloop = off` en el de la 2b, la hora de cierre de la base en `test_cerrar_el_conteo`, `services.py` escrito de una vez e `integracion.md`, que ya documentaba el escenario 8.
 
-## TK-07 · Pantallas del conteo (sin guía todavía; consume la [guía de TK-06](TK-06-servicio-conteos.md))
+## TK-07 · Pantallas del conteo ([guía](TK-07-pantallas-conteo.md); los 12 entran en su tabla 0.4, con las decisiones 1 y 2 confirmadas por el dueño del producto)
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
