@@ -1213,7 +1213,7 @@ Completa con:
 - **`test_los_renglones_usan_uq_detalle_conteo`** (`@pytest.mark.lento`, consulta 2a): captura con `CaptureQueriesContext` las consultas de `renglones_del_conteo` sobre el conteo 2, toma la de los capturados (la única cuyo primer `FROM` es `"detalle_conteo"`) y, con `SET LOCAL enable_seqscan = off`, su `EXPLAIN` contiene `uq_detalle_conteo`. Explica la consulta real del selector, no una copia (revisión de `410c1cb`, menor 2).
 - **`test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes`:** una instancia del conteo 2 leída antes de que otro usuario lo cierre (con Losartán y Tempra sin capturar) da solo los 3 capturados: el estado lo decide la base (revisión de `410c1cb`, menor 3).
 
-Los 2 usan la técnica de `inventario/tests/test_selectors.py` (TK-03), con su misma limitación: prueban que el índice sirve, no que el planificador lo elija con estas pocas filas.
+Los 2 de `EXPLAIN` (`test_listar_por_entidad_usa_su_indice` y `test_los_renglones_usan_uq_detalle_conteo`) usan la técnica de `inventario/tests/test_selectors.py` (TK-03), con su misma limitación: prueban que el índice sirve, no que el planificador lo elija con estas pocas filas.
 
 ### 3.3 `apps/conteos/tests/test_concurrencia.py` (nuevo)
 

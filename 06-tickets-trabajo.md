@@ -2277,6 +2277,24 @@ Agregué la regla de no implementar un ticket hasta que el anterior cierre sus r
 
 ---
 
+## Prompt 79 — Usuario
+
+(Tras el push de `231fdb1` y su revisión acotada: aprobable, 1 menor y 3 *nits*, uno de ellos un falso positivo comprobado:) Corrige las 3 cosas y cerremos el TK-06.
+
+---
+
+## Respuesta 79 — Claude
+
+**Las 3 correcciones de redacción:**
+- **El menor:** el pendiente de TK-07 sobre las 2 consultas del selector describe el efecto real. Una captura confirmada entre las 2 hace que el Medicamento aparezca solo como pendiente, sin su renglón: no se duplica ni muestra lo registrado.
+- **Los 2 *nits*:** "estaban previstos" en el paso 4 del orden de ejecución, y "los 2 de `EXPLAIN`" en la sección 3.2 de la guía de TK-06.
+
+**TK-06 queda cerrado**, con 3 rondas de revisión adversarial: la completa de `410c1cb` y las acotadas de `24c6695` y `231fdb1`.
+- **El avance al 30 de noviembre:** 14 tickets terminados con 46 puntos, y 7 pendientes con 20 (18 sin HU-05).
+- **El orden de ejecución,** en las secciones 5 y 6, ya no tiene el paso de cerrar TK-06. Lo siguiente es HB-10, parte A, y después TK-07, que cierra la cadena más larga.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2373,16 +2391,15 @@ flowchart LR
 1. **TK-01 después de HB-07 y HB-08, y sin paralelo entre los TK.** Crea las tablas, los permisos de los grupos y los *fixtures* de prueba que usan los otros 2. Se integra a `main` antes de empezar TK-02 o TK-03.
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
-4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstas primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va después de TK-06 (paso 5).
-5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 está cerrado y TK-06 implementado, en revisión):
-   1. **TK-06: cerrar su revisión adversarial.** Ya está implementado. Sigue en la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03), y TK-07 lo necesita cerrado.
-   2. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Va ahora, antes de TK-07: si se queda para el final, la parte B no puede empezar.
-   3. **TK-07 (HU-03).** Cierra la cadena más larga. Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   4. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. Su guía se puede escribir antes, porque no depende del código de TK-04 ni de TK-06.
-   5. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   6. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
-   7. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
-   8. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va después de TK-06 (paso 5).
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
+   1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Va ahora, antes de TK-07: si se queda para el final, la parte B no puede empezar.
+   2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
+   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. Su guía se puede escribir antes, porque no depende del código de TK-04 ni de TK-06.
+   4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
+   6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
+   7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
 
    Un ticket se implementa solo cuando el anterior cerró sus revisiones, para que el diff que revisa el subagente adversarial no mezcle 2 tickets en el PR. Su ficha y su guía sí se pueden escribir antes, en un commit aparte de solo documentación.
 

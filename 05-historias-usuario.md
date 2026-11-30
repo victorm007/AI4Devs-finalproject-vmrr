@@ -699,22 +699,21 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) se adelanta en cuanto TK-01 esté en `main`, y la parte B necesita una noche de cron para su último criterio.
 
 **Avance al 30 de noviembre de 2026:**
-- **Terminado:** 13 tickets (HB-01 a HB-09 y TK-01 a TK-04), con 41 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 8 tickets con 25 puntos (23 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día (unos 4.5 puntos), lo pendiente cabe justo hasta el 5 de diciembre: son de 22 a 27 puntos en 5 o 6 días, contra 25 pendientes. Si no alcanza, HU-05 es lo primero que sale.
+- **Terminado:** 14 tickets (HB-01 a HB-09, TK-01 a TK-04 y TK-06), con 46 puntos, unos 3 puntos por ticket.
+- **Pendiente:** 7 tickets con 20 puntos (18 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
+- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día (unos 4.5 puntos), lo pendiente cabe justo hasta el 5 de diciembre: son de 22 a 27 puntos en 5 o 6 días, contra 20 pendientes. Si no alcanza, HU-05 es lo primero que sale.
 - **Margen:** es poco, por 3 motivos:
   - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
-  - TK-06, TK-07 y HB-10 valen 5 puntos cada uno.
+  - TK-07 y HB-10 valen 5 puntos cada uno.
   - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
-  1. TK-06: cerrar su revisión adversarial.
-  2. HB-10, parte A.
-  3. TK-07 (cierra HU-03).
-  4. TK-05 → TK-10 (completan HU-02), en cualquier hueco.
-  5. HB-10, parte B, en el servidor del hogar.
-  6. TK-08 → TK-09 (HU-04).
-  7. TK-11 (HU-05), si alcanza.
-  8. HB-10, parte C: la demo.
+  1. HB-10, parte A.
+  2. TK-07 (cierra HU-03).
+  3. TK-05 → TK-10 (completan HU-02), en cualquier hueco.
+  4. HB-10, parte B, en el servidor del hogar.
+  5. TK-08 → TK-09 (HU-04).
+  6. TK-11 (HU-05), si alcanza.
+  7. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
 
