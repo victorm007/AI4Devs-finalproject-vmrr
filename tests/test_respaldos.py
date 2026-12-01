@@ -15,6 +15,14 @@ Ajustes de la revisión de 2b43a6e (design, decisiones 12 y 13):
 - test_sin_disco_no_vale_con_el_cron_del_hogar (m5): RESPALDO_CRON apunta a un archivo temporal
   que hace de /etc/cron.d/hogar. Rojo esperado: hoy RESPALDO_SIN_DISCO=1 respalda igual. Su
   control (el mismo entorno, sin el archivo del cron, sí respalda) va en el mismo test.
+
+Revisión acotada de e2f89f1 (design, decisión 18; menor 2):
+- test_respaldo_dias_con_ceros_a_la_izquierda_no_respalda: RESPALDO_DIAS="07". Rojo esperado:
+  hoy se rechaza, pero el mensaje no nombra los ceros a la izquierda.
+- test_respaldo_dias_vacia_usa_14_dias: RESPALDO_DIAS="" respalda con la retención por omisión
+  (borra el de 15 días y conserva el de 13). Nace en verde (regresión): ${RESPALDO_DIAS:-14} ya
+  convierte el valor vacío en 14, y por eso la rama '' del case sobra; fija que quitarla no
+  cambia nada. Se valida haciendo que el valor vacío se rechace (o que no se borre el viejo).
 """
 
 import os
@@ -289,6 +297,35 @@ def test_con_respaldo_dias_invalida_no_respalda(entorno, valor):
     assert r.returncode != 0
     assert "RESPALDO_DIAS" in r.stderr, r.stderr
     assert todo_en(entorno) == []  # sale antes de respaldar: ni respaldo ni .ultimo-ok
+
+
+def test_respaldo_dias_con_ceros_a_la_izquierda_no_respalda(entorno):
+    # Scenario: RESPALDO_DIAS inválida no respalda, con 07 (revisión acotada de e2f89f1, menor 2)
+    r = correr(BACKUP, env={**entorno, "RESPALDO_DIAS": "07"})
+    assert r.returncode != 0
+    assert "RESPALDO_DIAS" in r.stderr, r.stderr
+    assert "ceros a la izquierda" in r.stderr, r.stderr
+    assert todo_en(entorno) == []  # sale antes de respaldar: ni respaldo ni .ultimo-ok
+
+
+def test_respaldo_dias_vacia_usa_14_dias(entorno):
+    # Scenario: RESPALDO_DIAS inválida no respalda, AND con RESPALDO_DIAS vacía usa 14 días y
+    # respalda (revisión acotada de e2f89f1, menor 2). Regresión: nace en verde
+    carpeta = carpeta_de(entorno)
+    carpeta.mkdir()
+    viejo, reciente = carpeta / "hogar-20260101-000000.dump.gpg", carpeta / "hogar-20260102-000000.dump.gpg"
+    for archivo, dias in ((viejo, 15), (reciente, 13)):
+        archivo.write_bytes(b"respaldo anterior")
+        antes = time.time() - dias * DIA
+        os.utime(archivo, (antes, antes))
+    r = correr(BACKUP, env={**entorno, "RESPALDO_DIAS": ""})
+    assert r.returncode == 0, r.stderr
+    nuevos = [archivo for archivo in respaldos(entorno) if archivo not in (viejo, reciente)]
+    assert len(nuevos) == 1, respaldos(entorno)  # un respaldo nuevo
+    assert (carpeta / ".ultimo-ok").exists()
+    # La retención es la de por omisión, 14 días: el de 15 se borra y el de 13 se queda
+    assert not viejo.exists()
+    assert reciente.exists()
 
 
 def test_sin_disco_no_vale_con_el_cron_del_hogar(entorno, tmp_path):

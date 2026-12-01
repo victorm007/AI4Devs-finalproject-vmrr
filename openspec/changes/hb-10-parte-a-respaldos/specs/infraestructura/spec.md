@@ -90,6 +90,12 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 - **THEN** los 3 usan el valor de la última línea: `docker compose` y `migrate.sh` reciben el mismo `HOGAR_NOMBRE`, y `migrate.sh` la última contraseña
 - **AND** con el Hogar de la demo arriba y otro nombre abajo, `make candado` se niega
 
+#### Scenario: El entorno manda aunque la clave se repita en .env (revisión acotada de e2f89f1, menor 3)
+
+- **GIVEN** `DB_OWNER_PASSWORD` y `HOGAR_NOMBRE` en el entorno, y las 2 claves repetidas en `.env` con otros valores
+- **WHEN** se ejecuta `scripts/migrate.sh` con un `docker` falso, con bash y, donde exista, con `sh` (dash en Ubuntu)
+- **THEN** `docker` recibe los valores del entorno, nunca los de `.env`
+
 #### Scenario: migrate.sh respeta el entorno (revisión acotada de TK-01, menor 1)
 
 - **GIVEN** un `.env` con un `DB_OWNER_PASSWORD` y otro valor en el entorno
@@ -134,9 +140,10 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 
 #### Scenario: RESPALDO_DIAS inválida no respalda (revisión de 2b43a6e, m6)
 
-- **GIVEN** `RESPALDO_DIAS` igual a `0` o a un texto que no es un número entero
+- **GIVEN** `RESPALDO_DIAS` igual a `0`, a un texto que no es un número entero o a un número con ceros a la izquierda (`07`)
 - **WHEN** se ejecuta `backup_db.sh`
-- **THEN** sale con error antes de respaldar, su mensaje nombra `RESPALDO_DIAS` y la carpeta de respaldos queda vacía
+- **THEN** sale con error antes de respaldar, su mensaje nombra `RESPALDO_DIAS` (y, con `07`, los ceros a la izquierda) y la carpeta de respaldos queda vacía
+- **AND** con `RESPALDO_DIAS` vacía usa el valor por omisión, 14 días, y respalda (revisión acotada de `e2f89f1`, menor 2)
 
 #### Scenario: Sin disco no vale en el servidor del hogar (revisión de 2b43a6e, m5)
 

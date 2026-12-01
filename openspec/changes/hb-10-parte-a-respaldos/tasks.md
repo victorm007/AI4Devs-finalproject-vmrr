@@ -48,6 +48,12 @@
 - [x] 7.2 `leer_env.sh`, `Makefile` (`tail -n 1`, `.env` ilegible), `migrate.sh` y `backup_db.sh`. Verifica: `python -m pytest tests -q` en verde
 - [x] 7.3 Documentación: `.env.example`, la guía de HB-10, `CLAUDE.md` y el readme (m8), `pendientes.md` (m9 y los *nits*). Verifica: `make migrate` real, `make test-ci` y el escaneo de secretos
 
+## 8. Ajustes de la revisión acotada de `e2f89f1`
+
+- [x] 8.1 Tests: `test_respaldos.py` (`07` rechazado con su mensaje; `RESPALDO_DIAS` vacía respalda) y `test_makefile.py` (el entorno manda con claves repetidas, con bash y `sh`). Verifica: el de `07` en rojo por el mensaje; los demás en verde, validados con una mutación; huella nueva
+- [x] 8.2 `backup_db.sh` sin la rama `''` y con el mensaje de los ceros a la izquierda. Verifica: `python -m pytest tests -q` en verde
+- [x] 8.3 Documentación: el candado y las señales en la guía, el readme (ficha de HB-10 y 2.4) y ADR-0026; los *nits* en `pendientes.md`; el transcript 88. Verifica: el escaneo de secretos y `openspec validate --strict`
+
 ## Workflow follow-up
 
 - `/commit` y `/push pr` cuando el usuario los pida; el *job* `respaldos` se comprueba en el PR.

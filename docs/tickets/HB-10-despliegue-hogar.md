@@ -263,10 +263,11 @@ dias=${RESPALDO_DIAS:-14}
 
 # Antes de respaldar nada: una configuración que no vale no deja ni respaldo ni marca de éxito.
 # Con case y no con aritmética: con set -u, $((abc - 1)) falla con "unbound variable". Sin ceros
-# a la izquierda: $((08 - 1)) lo leería en octal y fallaría.
+# a la izquierda: $((08 - 1)) lo leería en octal y fallaría. No hace falta la rama '': vacía,
+# ${RESPALDO_DIAS:-14} ya la convierte en 14.
 case $dias in
-    '' | *[!0-9]* | 0*)
-        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0 (los días que se conservan)" >&2
+    *[!0-9]* | 0*)
+        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0, sin ceros a la izquierda (los días que se conservan)" >&2
         exit 1
         ;;
 esac
@@ -487,9 +488,12 @@ endif
 
 # Candado (HB-10, ADR-0026): reset y mock solo en desarrollo y en la demo, nunca en el servidor del
 # hogar. Mira las señales en las 2 fuentes, el valor que usa make y el que trae .env, y se niega si
-# cualquiera muestra una: así el entorno no tapa una señal de .env.
+# cualquiera muestra una: así el entorno no tapa una señal de .env. Un .env que existe y no se
+# puede leer también es una señal: sus valores no se ven, y en el servidor del hogar .env es solo
+# del usuario hogar (chmod 600). Sin comentarios al final de estas líneas: make guardaría los
+# espacios previos en el valor, ENV_ILEGIBLE nunca quedaría vacía y el candado se negaría siempre.
 DEMO_HOGAR := Hogar Gerontológico Demo
-ENV_ILEGIBLE := $(shell [ -e .env ] && [ ! -r .env ] && echo si)   # un .env que no se puede leer también se niega
+ENV_ILEGIBLE := $(shell [ -e .env ] && [ ! -r .env ] && echo si)
 define solo_demo
 @if [ -n "$(RESPALDO_DESTINATARIO)" ] || [ -n "$(ENV_RESPALDO_DESTINATARIO)" ] || [ -e /etc/cron.d/hogar ] \
 	    || [ -n "$(ENV_ILEGIBLE)" ] \
@@ -528,7 +532,8 @@ mock: ## Carga el dataset mock (solo desarrollo y demo, en una base recién migr
 El candado se niega si ve cualquier señal del servidor del hogar, venga del `.env`, de la línea de comandos o del entorno de la sesión: mira el valor que usa `make` y, aparte, el que trae `.env`, así que una variable de la sesión no tapa una señal de `.env`. No se fía solo del nombre, porque `.env.example` trae el de la demo y alguien puede olvidar cambiarlo:
 - **`RESPALDO_DESTINATARIO` definida:** solo el servidor tiene respaldos. El paso 8 la define desde el principio, con `pendiente` hasta el paso 12;
 - **`/etc/cron.d/hogar`:** el cron de los respaldos (paso 12.5);
-- **un `HOGAR_NOMBRE` distinto del de la demo**, o vacío con `config.settings.prod`, porque así está mal configurado un servidor.
+- **un `HOGAR_NOMBRE` distinto del de la demo**, o vacío con `config.settings.prod`, porque así está mal configurado un servidor;
+- **un `.env` que existe y no se puede leer:** sus valores no se ven, y en el servidor del hogar `.env` es solo del usuario `hogar` (`chmod 600`, paso 8).
 
 Sin ninguna señal, deja pasar el nombre de la demo con cualquier configuración, y ningún nombre solo en desarrollo.
 
@@ -1645,10 +1650,11 @@ Los tests que se sumaron a los de las secciones 3.1 y 3.2, todos en `tests/`:
 - **M1, una clave repetida en `.env`:** gana la **última** línea, como en `docker compose` (comprobado con `docker compose config`). Antes, `leer_env` y el `Makefile` tomaban la primera, y un `.env` con el nombre de la demo arriba y el real abajo hacía que `migrate.sh` creara el Hogar con el de la demo. `leer_env` recuerda qué claves traía el entorno antes de leer y deja que cada línea pise a la anterior; el `Makefile` usa `tail -n 1`.
 - **m1, `migrate.sh`:** la contraseña de `app_owner` va en el entorno de `docker` (`DB_PASSWORD="$DB_OWNER_PASSWORD" docker compose run … -e DB_PASSWORD`), no en sus argumentos.
 - **m5:** `backup_db.sh` se niega con `RESPALDO_SIN_DISCO=1` si existe el cron del hogar (`RESPALDO_CRON`, por omisión `/etc/cron.d/hogar`; los tests la cambian): en el servidor, sin disco, el aviso de SSH nunca saltaría.
-- **m6:** `RESPALDO_DIAS` debe ser un entero mayor que 0, sin ceros a la izquierda; si no, el script se niega antes de respaldar.
+- **m6:** `RESPALDO_DIAS` debe ser un entero mayor que 0, sin ceros a la izquierda; si no, el script se niega antes de respaldar. Vacía vale 14 (revisión acotada de `e2f89f1`, menor 2).
 - **m7:** un `.env` que existe y no se puede leer es una señal más del candado.
 - **m4:** `tests/test_cron.py` prueba `scripts/hogar.cron`: las 3 tareas, el usuario `hogar`, LF y salto de línea final.
 - **El *nit* de `RESPALDOS_EXIGIR`:** también hace fallar la recolección de `tests/test_candado.py` si falta `make`.
+- **Revisión acotada de `e2f89f1`:** el comentario de `ENV_ILEGIBLE` va en su propia línea (al final de la línea, GNU Make guardaría los espacios en el valor y el candado se negaría siempre), la 4.ª señal está en las viñetas del paso 4, y un test de `test_makefile.py` corre `migrate.sh` con bash y con `sh` (dash en Ubuntu) con las claves en el entorno y repetidas en `.env`: manda el entorno.
 - **Tests:** `test_makefile.py` (`clave-duplicada` espera la última; `migrate.sh` con la contraseña en el entorno y con claves repetidas), `test_candado.py` (nombre repetido y `.env` ilegible), `test_respaldos.py` (`RESPALDO_DIAS` y `RESPALDO_SIN_DISCO`), `test_compose.py` (`docker compose` toma la última) y `test_cron.py`.
 
 ---
@@ -1762,7 +1768,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `make reset` o `make mock` se niegan en tu equipo de desarrollo o en la demo | Tu `.env` tiene un `HOGAR_NOMBRE` distinto del de la demo, o en Windows lo pasaste por la línea de comandos | Coméntalo o pon el de la demo en `.env` (nota del paso 4) |
 | `make reset` se niega durante el ensayo del paso 6 | Exportaste `RESPALDO_DESTINATARIO` en la sesión: el candado la toma como señal del servidor | `unset RESPALDO_DESTINATARIO`, o haz `make reset && make mock` antes del `export` (paso 6). Nunca desactives el candado |
 | `backup_db: RESPALDO_SIN_DISCO=1 no vale en el servidor del hogar` | `RESPALDO_SIN_DISCO=1` en el `.env` del servidor, o en una máquina con `/etc/cron.d/hogar` | Quítala: en el servidor el respaldo siempre va al disco externo |
-| `backup_db: RESPALDO_DIAS='…' no vale` | `RESPALDO_DIAS` vacía, `0`, con ceros a la izquierda o no numérica | Un entero mayor que 0, por ejemplo `14` |
+| `backup_db: RESPALDO_DIAS='…' no vale` | `RESPALDO_DIAS` igual a `0`, con ceros a la izquierda (`07`) o no numérica. Vacía no es un error: vale 14 | Un entero mayor que 0, por ejemplo `14` |
 | `backup_db: el disco externo no está montado en /mnt/respaldos` en tu equipo de desarrollo | Sin `RESPALDO_SIN_DISCO=1`, el respaldo exige el disco | `RESPALDO_SIN_DISCO=1`, como en el paso 6. Nunca en el servidor |
 | El panel o el login se ven sin estilos | Faltan los estáticos, por ejemplo tras un `down -v` | `make static` |
 

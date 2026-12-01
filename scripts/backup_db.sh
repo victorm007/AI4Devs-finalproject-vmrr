@@ -25,10 +25,11 @@ dias=${RESPALDO_DIAS:-14}
 
 # Antes de respaldar nada: una configuración que no vale no deja ni respaldo ni marca de éxito.
 # Con case y no con aritmética: con set -u, $((abc - 1)) falla con "unbound variable". Sin ceros
-# a la izquierda: $((08 - 1)) lo leería en octal y fallaría.
+# a la izquierda: $((08 - 1)) lo leería en octal y fallaría. No hace falta la rama '': vacía,
+# ${RESPALDO_DIAS:-14} ya la convierte en 14.
 case $dias in
-    '' | *[!0-9]* | 0*)
-        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0 (los días que se conservan)" >&2
+    *[!0-9]* | 0*)
+        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0, sin ceros a la izquierda (los días que se conservan)" >&2
         exit 1
         ;;
 esac

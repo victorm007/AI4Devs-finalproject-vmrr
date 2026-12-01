@@ -58,3 +58,11 @@ Aprobados por el usuario: se corrigen el mayor M1, los menores m1, m4, m5, m6 y 
 15. **m4:** `tests/test_cron.py` prueba `scripts/hogar.cron` (nace en verde; se valida rompiéndolo).
 16. ***Nit*:** `test_candado.py` falla en la recolección con `RESPALDOS_EXIGIR=1` si no hay `make` o `Makefile`.
 17. **m8:** `CLAUDE.md` y la sección 1.4 del readme advierten que el atajo que exporta `.env` hace que una edición posterior de `.env` no llegue a `make` ni a los scripts.
+
+## Ajustes de la revisión acotada de `e2f89f1`
+
+Aprobable sin bloqueantes ni mayores. El usuario aprobó corregir los menores 1, 2 y 4 y agregar el test del menor 3; los *nits* van a `pendientes.md` (la parte de la skill `implementar-ticket`, en un commit aparte de herramientas).
+
+18. **Menor 2:** en `backup_db.sh`, `${RESPALDO_DIAS:-14}` ya convierte el valor vacío en 14, así que se quita la rama `''` del `case`, que nunca se ejecutaba. El mensaje nombra los ceros a la izquierda.
+19. **Menor 3:** un test de `migrate.sh` con las claves en el entorno y repetidas en `.env`, con bash y con `sh` (dash en el CI). Nace en verde: se valida con una mutación de `leer_env` que deja a la segunda línea pisar el entorno.
+20. **Menores 1 y 4 (documentación):** el bloque del candado de la guía lleva el comentario de `ENV_ILEGIBLE` en su propia línea, como el `Makefile`. La 4.ª señal (un `.env` ilegible) se agrega a las viñetas del paso 4 de la guía, a la ficha de HB-10 y al punto 5 de la sección 2.4 del readme, y a ADR-0026 con una línea de **Actualización** (no cambia la decisión).

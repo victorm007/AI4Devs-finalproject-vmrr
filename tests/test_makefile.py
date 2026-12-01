@@ -58,6 +58,14 @@ Ajustes de la revisión de 2b43a6e (HB-10, parte A; design, decisiones 10 y 11):
 - test_migrate_sh_con_clave_repetida_usa_la_ultima (M1): un .env con HOGAR_NOMBRE y
   DB_OWNER_PASSWORD repetidos. Rojo esperado: hoy migrate.sh toma la primera línea de cada una
   (y la contraseña no llega al entorno de docker).
+
+Revisión acotada de e2f89f1 (HB-10, parte A; design, decisión 19; menor 3):
+- test_migrate_sh_el_entorno_manda_con_claves_repetidas, con bash y con sh (en Ubuntu, dash, el
+  del shebang de migrate.sh; en Windows, el sh de Git Bash). HOGAR_NOMBRE y DB_OWNER_PASSWORD
+  en el entorno y repetidos en .env con otros valores: docker recibe los del entorno. Nace en
+  verde (regresión); se valida con una mutación de leer_env que deja a la segunda línea de una
+  clave repetida pisar el entorno. correr_migrate recibe ahora el intérprete (por omisión, bash,
+  como hasta ahora).
 """
 
 import os
@@ -334,6 +342,9 @@ def _de_git_bash(programa):
 
 
 BASH = _de_git_bash("bash")
+# El sh del shebang de migrate.sh: dash en Ubuntu (el CI); en Windows, el de Git Bash
+SH = _de_git_bash("sh")
+INTERPRETES = {"bash": BASH, "sh": SH}
 
 
 def posix(ruta):
@@ -361,15 +372,17 @@ printf '%s\\n' "$@" >> "$(dirname "$0")/args.txt"
 SIN_HEREDAR_MIGRATE = SIN_HEREDAR + ("HOGAR_NOMBRE",)
 
 
-def correr_migrate(tmp_path, contenido_env, del_entorno=None):
+def correr_migrate(tmp_path, contenido_env, del_entorno=None, shell="bash"):
     """Corre scripts/migrate.sh con cwd=tmp_path (su .env) y un docker falso delante en el PATH.
 
+    shell elige el intérprete ("bash", por omisión, o "sh"); sin él en el equipo, se omite.
     Devuelve el resultado, los argumentos que recibió docker (un renglón por argumento, sin
     normalizar los fines de línea), el HOGAR_NOMBRE de su entorno y el DB_PASSWORD del entorno de
     la llamada que migra (None si ninguna llamada llevaba el argumento migrate).
     """
-    if BASH is None:
-        pytest.skip("sin el bash de Git Bash (o de Linux)")
+    interprete = INTERPRETES[shell]
+    if interprete is None:
+        pytest.skip(f"sin el {shell} de Git Bash (o de Linux)")
     binarios = tmp_path / "bin"
     binarios.mkdir()
     docker = binarios / "docker"
@@ -383,7 +396,7 @@ def correr_migrate(tmp_path, contenido_env, del_entorno=None):
     entorno["PATH"] = str(binarios) + os.pathsep + entorno.get("PATH", "")
 
     resultado = subprocess.run(
-        [BASH, posix(RAIZ / "scripts" / "migrate.sh")],
+        [interprete, posix(RAIZ / "scripts" / "migrate.sh")],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -467,6 +480,37 @@ def test_migrate_sh_con_clave_repetida_usa_la_ultima(tmp_path):
     comprobar_clave_fuera_de_los_argumentos(lineas, clave, "demo-primera", "demo-segunda")
     assert hogar == "Hogar San José", repr(hogar)
     assert clave == "demo-segunda", repr(clave)
+
+
+@pytest.mark.parametrize("shell", ["bash", "sh"])
+def test_migrate_sh_el_entorno_manda_con_claves_repetidas(tmp_path, shell):
+    """Scenario: El entorno manda aunque la clave se repita en .env (revisión acotada de e2f89f1,
+    menor 3).
+
+    Con bash y con sh: en Ubuntu, sh es dash, el intérprete del shebang de migrate.sh
+    (#!/bin/sh), así que el caso "sh" es el de ./scripts/migrate.sh en el CI y en el servidor
+    del hogar; en Windows, el sh de Git Bash. Regresión: nace en verde; se valida con una
+    mutación de leer_env que deja a la segunda línea de una clave repetida pisar el entorno.
+    """
+    del_entorno = {"HOGAR_NOMBRE": "Hogar del Entorno Demo", "DB_OWNER_PASSWORD": "demo-del-entorno"}
+    resultado, lineas, hogar, clave = correr_migrate(
+        tmp_path,
+        f"HOGAR_NOMBRE={DEMO_HOGAR}\n"
+        "HOGAR_NOMBRE=Hogar San José\n"
+        "DB_OWNER_PASSWORD=demo-archivo-1\n"
+        "DB_OWNER_PASSWORD=demo-archivo-2\n",
+        del_entorno,
+        shell=shell,
+    )
+    salida = resultado.stdout + resultado.stderr
+    assert resultado.returncode == 0, salida
+    # Ningún valor de .env llega a los argumentos de docker (ni los del entorno)
+    comprobar_clave_fuera_de_los_argumentos(
+        lineas, clave, "demo-del-entorno", "demo-archivo-1", "demo-archivo-2", DEMO_HOGAR, "Hogar San José"
+    )
+    # docker recibe en su entorno los valores del entorno, ni la primera ni la última línea de .env
+    assert hogar == "Hogar del Entorno Demo", repr(hogar)
+    assert clave == "demo-del-entorno", repr(clave)
 
 
 def _servicio_corriendo(servicio):

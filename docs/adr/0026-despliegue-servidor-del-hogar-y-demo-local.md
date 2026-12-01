@@ -2,6 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-26
+- **Actualización:** 2026-11-30, HB-10 parte A y sus revisiones: el candado de `make reset` y `make mock` tiene una 4.ª señal, un `.env` que existe y no se puede leer, y busca las señales en `.env` y en el entorno. No cambia la decisión.
 - **Supersede a:** [ADR-0025](0025-despliegue-docker-compose-nginx-version-fija.md), y en parte a:
   - [ADR-0022](0022-autenticacion-sesion-argon2-axes.md): quién hace la redirección a HTTPS y HSTS;
   - [ADR-0004](0004-configuracion-por-entorno-variables-db.md) y [ADR-0006](0006-dos-usuarios-de-base-de-datos.md): qué usuarios de PostgreSQL usa la operación del servidor.
@@ -48,7 +49,7 @@ Los contextos de ADR-0001, ADR-0003, ADR-0004 y ADR-0010 siguen mencionando el V
   - `web` sigue usando solo `app_user`.
 - **Cifrado en reposo:** el disco del servidor del hogar se cifra con LUKS al instalar Ubuntu (LVM cifrado), con una frase que se escribe en cada arranque. Protege los datos personales y de salud de los Residentes (LFPDPPP) si roban el equipo o se desecha el disco. La frase la guarda el Administrador, aparte del servidor y de la memoria USB, y las memorias guardan una copia de la cabecera de LUKS. Los respaldos ya van cifrados con GPG, así que los discos externos no necesitan LUKS.
 - **La demo usa la configuración de producción** (`config.settings.prod`, imagen sin herramientas de desarrollo) con el nombre de Hogar de la demo y el mock.
-- **`make` no borra la base ni carga el mock en el servidor del hogar:** `make reset` y `make mock` se niegan si ven una señal del servidor: un `HOGAR_NOMBRE` distinto del de la demo (o vacío con `config.settings.prod`), `RESPALDO_DESTINATARIO` definida o `/etc/cron.d/hogar` (HB-10). No se fían solo del nombre, porque `.env.example` trae el de la demo y alguien puede olvidar cambiarlo. El candado es de `make`: `docker compose down -v` o cargar `cargar_mock.sql` a mano siguen siendo posibles, y la guía de HB-10 lo advierte. `cargar_mock.sql` se niega además si la base ya tiene datos de negocio.
+- **`make` no borra la base ni carga el mock en el servidor del hogar:** `make reset` y `make mock` se niegan si ven una señal del servidor: un `HOGAR_NOMBRE` distinto del de la demo (o vacío con `config.settings.prod`), `RESPALDO_DESTINATARIO` definida, `/etc/cron.d/hogar` o un `.env` que existe y no se puede leer (HB-10). No se fían solo del nombre, porque `.env.example` trae el de la demo y alguien puede olvidar cambiarlo. El candado es de `make`: `docker compose down -v` o cargar `cargar_mock.sql` a mano siguen siendo posibles, y la guía de HB-10 lo advierte. `cargar_mock.sql` se niega además si la base ya tiene datos de negocio.
 - **Despliegue manual por SSH**, en el servidor del hogar: un respaldo manual, `git pull`, `make actualizar` (imagen, `migrate.sh` y `collectstatic`, TK-01) y una prueba de humo.
 - **Respaldos:**
   - Un cron diario guarda un `pg_dump` cifrado con la llave pública GPG del Administrador, con retención de 14 días y copia a un disco externo conectado. La llave privada está solo en la PC del Administrador y, exportada con su frase y con su certificado de revocación, en 2 memorias USB de resguardo: una en el hogar y otra fuera. La frase se guarda aparte.

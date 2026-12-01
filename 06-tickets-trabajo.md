@@ -2606,6 +2606,28 @@ La guía (sección 3.5), el readme, `CLAUDE.md` y `pendientes.md` quedaron al d�
 
 ---
 
+## Prompt 88 — Usuario
+
+(Tras `/commit` y `/push` de `e2f89f1` al PR #3 y su revisión acotada, aprobable, con 4 menores y 7 *nits*:) Resumen de hallazgos. (Tras la propuesta:) Hazlo así. (Tras el plan:) Aprobado.
+
+---
+
+## Respuesta 88 — Claude
+
+**La revisión acotada de `e2f89f1` era aprobable:** las 8 correcciones de la ronda anterior resolvían sus hallazgos.
+
+**Lo atendido:**
+- **Menor 1:** el código de referencia de la guía ponía el comentario de `ENV_ILEGIBLE` al final de su línea. GNU Make guarda los espacios previos en el valor, así que el candado se habría negado siempre. Ahora va en su propia línea, como en el `Makefile`, que no tenía el error.
+- **Menor 2:** `backup_db.sh` ya no tiene la rama `''` del `case`, que nunca se ejecutaba porque `${RESPALDO_DIAS:-14}` convierte el vacío en 14. El mensaje nombra los ceros a la izquierda. La guía ya no dice que una variable vacía falla.
+- **Menor 3:** un test corre `migrate.sh` con bash y con `sh` (dash en Ubuntu), con las claves en el entorno y repetidas en `.env`: manda el entorno. Nació en verde, y lo validé con una mutación de `leer_env` que lo hace fallar.
+- **Menor 4:** la 4.ª señal del candado, un `.env` que no se puede leer, está ahora en la guía, en la ficha de HB-10 y en la sección 2.4 del readme, y en ADR-0026, con una línea de **Actualización** que no cambia la decisión.
+
+**Resultados:** `tests/` da 160 passed y 1 skipped (el del `.env` ilegible, en Windows), y la huella de los tests congelados está intacta.
+
+**Los 7 *nits*, a `pendientes.md`:** el aviso del atajo en la skill `implementar-ticket` va en el commit aparte de herramientas, con m2 y m3.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4006,7 +4028,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
   - `scripts/backup_db.sh` hace un `pg_dump -Fc` como `app_owner`, sin los datos de `axes` ni de sesiones (ADR-0022), cifrado con la llave pública GPG del Administrador, con retención de 14 días y copia a un disco externo montado. Sin llave o sin disco falla con un mensaje, y nunca deja un respaldo sin cifrar.
   - `scripts/restore_db.sh` restaura solo en una base vacía, desde un archivo o desde la entrada estándar, y repone los permisos de base que `pg_dump` no respalda. Con `--ensayo`, restaura en una base aparte, compara las tablas de negocio con la base en uso y la borra.
   - `scripts/hogar.cron` programa el respaldo y `clearsessions` cada día, y la limpieza de `axes` cada semana (registros de más de 30 días e intentos fallidos).
-  - El `Makefile` suma los *targets* `backup`, `restore`, `restore-ensayo` y `candado` (que evalúa el candado sin hacer nada más), y `make reset` y `make mock` se niegan si ven una señal del servidor del hogar: un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida o `/etc/cron.d/hogar`.
+  - El `Makefile` suma los *targets* `backup`, `restore`, `restore-ensayo` y `candado` (que evalúa el candado sin hacer nada más), y `make reset` y `make mock` se niegan si ven una señal del servidor del hogar: un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida, `/etc/cron.d/hogar` o un `.env` que no se puede leer.
   - `scripts/migrate.sh`, el `Makefile` y los scripts de respaldo leen `.env` con una sola regla (el entorno manda; `scripts/leer_env.sh`), y `docker-compose.yml` publica los puertos de nginx solo en `NGINX_IP` cuando está definida (la demo, con `127.0.0.1`).
   - Los tests de los scripts van en `tests/test_respaldos.py`, los del candado en `tests/test_candado.py` y los de `NGINX_IP` en `tests/test_compose.py`; `scripts/verificar.py --herramientas` corre ShellCheck, y se quitan las menciones del VPS de `prod.py`, `.env.example` y `docker-compose.yml`.
   - El *job* `respaldos` del CI, no obligatorio, corre esos tests con los contenedores levantados.
