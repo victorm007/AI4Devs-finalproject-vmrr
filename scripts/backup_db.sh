@@ -6,7 +6,10 @@
 #   RESPALDO_DIR           carpeta local de respaldos (por defecto /var/backups/hogar)
 #   RESPALDO_DISCO         punto de montaje del disco externo (por defecto, y si está vacía, /mnt/respaldos)
 #   RESPALDO_SIN_DISCO     1 = sin copia al disco: solo en desarrollo y en los tests, nunca en el servidor
-#   RESPALDO_DIAS          días que se conservan (por defecto 14)
+#                          (si existe el cron del hogar, $RESPALDO_CRON, el script se niega)
+#   RESPALDO_DIAS          días que se conservan: un entero mayor que 0 (por defecto 14)
+#   RESPALDO_CRON          ruta del cron del hogar, la señal del servidor (por defecto
+#                          /etc/cron.d/hogar; los tests la cambian, porque crearla exige root)
 # Al terminar bien, deja la hora en $RESPALDO_DIR/.ultimo-ok: el aviso de SSH la revisa (paso 12).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,8 +20,25 @@ leer_env
 : "${RESPALDO_DESTINATARIO:?Falta RESPALDO_DESTINATARIO: la llave pública GPG del Administrador}"
 dir=${RESPALDO_DIR:-/var/backups/hogar}
 disco=${RESPALDO_DISCO:-/mnt/respaldos}   # vacía no salta la copia: un .env mal editado no la apaga
-if [ "${RESPALDO_SIN_DISCO:-}" = "1" ]; then disco=""; fi
+cron=${RESPALDO_CRON:-/etc/cron.d/hogar}
 dias=${RESPALDO_DIAS:-14}
+
+# Antes de respaldar nada: una configuración que no vale no deja ni respaldo ni marca de éxito.
+# Con case y no con aritmética: con set -u, $((abc - 1)) falla con "unbound variable". Sin ceros
+# a la izquierda: $((08 - 1)) lo leería en octal y fallaría.
+case $dias in
+    '' | *[!0-9]* | 0*)
+        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0 (los días que se conservan)" >&2
+        exit 1
+        ;;
+esac
+if [ "${RESPALDO_SIN_DISCO:-}" = "1" ]; then
+    if [ -e "$cron" ]; then
+        echo "backup_db: RESPALDO_SIN_DISCO=1 no vale en el servidor del hogar ($cron existe): el respaldo necesita el disco externo" >&2
+        exit 1
+    fi
+    disco=""
+fi
 
 # Nunca un respaldo sin cifrar: sin la llave pública, no se respalda
 if ! gpg --batch --list-keys "$RESPALDO_DESTINATARIO" >/dev/null 2>&1; then

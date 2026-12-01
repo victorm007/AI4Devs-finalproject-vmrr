@@ -142,9 +142,10 @@ AI4Devs-finalproject-vmrr/
 │   ├── restore_db.sh                # NUEVO: restauración en base vacía y ensayo en base aparte
 │   └── hogar.cron                   # NUEVO: respaldo y clearsessions diarios, axes_reset_logs semanal
 ├── tests/
-│   ├── test_respaldos.py            # NUEVO: los 13 tests de los 2 scripts (sección 3.1)
+│   ├── test_respaldos.py            # NUEVO: los 13 tests de la sección 3.1 y los 3 de la revisión (sección 3.5)
 │   ├── test_candado.py              # NUEVO: el candado de make, sin ejecutar reset ni mock (sección 3.2)
-│   ├── test_compose.py              # NUEVO: los puertos de nginx con NGINX_IP y sin ella (sección 3.5)
+│   ├── test_compose.py              # NUEVO: los puertos de nginx con NGINX_IP y sin ella, y la clave repetida (sección 3.5)
+│   ├── test_cron.py                 # NUEVO: las tareas de scripts/hogar.cron (sección 3.5)
 │   ├── test_makefile.py             # MODIFICAR: los pendientes del Makefile y de migrate.sh (sección 3.5)
 │   └── test_verificar.py            # MODIFICAR: los casos de ShellCheck (paso 4)
 ├── app/config/settings/prod.py      # MODIFICAR: docstring sin VPS
@@ -185,7 +186,7 @@ Así avanza el rojo con cada paso:
 |---|---|---|
 | Paso 2 (respaldo) | `python -m pytest tests/test_respaldos.py -v -k "not ensayo and not restaura"` | Pasan los 8 del respaldo |
 | Paso 3 (restauración) | `python -m pytest tests/test_respaldos.py -v` | 13 passed |
-| Paso 4 (candado) | `python -m pytest tests/test_candado.py -v` | 10 passed (los 6 de la sección 3.2, 2 de la parte A y los 2 de `make -n`) |
+| Paso 4 (candado) | `python -m pytest tests/test_candado.py -v` | 12 passed en Linux: los 6 de la sección 3.2, 3 de la parte A y su revisión, el del `.env` ilegible y los 2 de `make -n`. En Windows, el del `.env` ilegible se omite |
 
 #### Paso 2. El respaldo: `leer_env.sh` y `backup_db.sh` (≈ 1 h)
 
@@ -193,22 +194,39 @@ Así avanza el rojo con cada paso:
 
 ```sh
 # Exporta las variables de .env que el entorno no trae ya (HB-10). Una sola regla para el Makefile,
-# migrate.sh y los scripts: el entorno manda; lo que no trae sale de la primera línea de .env que lo
-# define, completa (los valores pueden llevar espacios y no llevan comillas) y sin el \r de un CRLF.
+# migrate.sh y los scripts: el entorno manda; lo que no trae sale de la última línea de .env que lo
+# define, como en docker compose, completa (los valores pueden llevar espacios y no llevan
+# comillas) y sin el \r de un CRLF.
 # Lectura línea por línea, sin pasar por el shell: con ". ./.env", un valor con espacios
 # (HOGAR_NOMBRE=Hogar Gerontológico Demo) se leería como una asignación seguida de un comando.
 # Lee el .env del directorio actual. Uso: . scripts/leer_env.sh && leer_env
 # shellcheck shell=sh
 leer_env() {
     cr=$(printf '\r')
+    _leer_env_vistas=' '        # claves de .env ya vistas, entre espacios
+    _leer_env_del_entorno=' '   # las que el entorno traía antes de leer .env: esas no se pisan
     while IFS= read -r linea || [ -n "$linea" ]; do
         linea=${linea%"$cr"}                                  # un .env en CRLF
         case $linea in '' | '#'*) continue ;; esac
         clave=${linea%%=*}
         case $clave in '' | *[!A-Za-z0-9_]*) continue ;; esac
-        # ${linea?}: se exporta la asignación CLAVE=valor que contiene la variable (ShellCheck SC2163).
-        # Como lo ya exportado cuenta como entorno, gana la primera línea de .env que la define.
-        printenv "$clave" >/dev/null || export "${linea?}"   # el entorno manda
+        # La primera vez que aparece una clave se mira si el entorno ya la trae. Después ya no:
+        # lo que exporta esta función cuenta como entorno, y la primera línea taparía a la última.
+        case $_leer_env_vistas in
+            *" $clave "*) ;;
+            *)
+                _leer_env_vistas="$_leer_env_vistas$clave "
+                if printenv "$clave" >/dev/null; then
+                    _leer_env_del_entorno="$_leer_env_del_entorno$clave "
+                fi
+                ;;
+        esac
+        # ${linea?}: se exporta la asignación CLAVE=valor que contiene la variable (ShellCheck
+        # SC2163). Cada línea pisa la anterior, así que gana la última, como en docker compose.
+        case $_leer_env_del_entorno in
+            *" $clave "*) ;;                                  # el entorno manda
+            *) export "${linea?}" ;;
+        esac
     done < .env
 }
 ```
@@ -226,7 +244,10 @@ leer_env() {
 #   RESPALDO_DIR           carpeta local de respaldos (por defecto /var/backups/hogar)
 #   RESPALDO_DISCO         punto de montaje del disco externo (por defecto, y si está vacía, /mnt/respaldos)
 #   RESPALDO_SIN_DISCO     1 = sin copia al disco: solo en desarrollo y en los tests, nunca en el servidor
-#   RESPALDO_DIAS          días que se conservan (por defecto 14)
+#                          (si existe el cron del hogar, $RESPALDO_CRON, el script se niega)
+#   RESPALDO_DIAS          días que se conservan: un entero mayor que 0 (por defecto 14)
+#   RESPALDO_CRON          ruta del cron del hogar, la señal del servidor (por defecto
+#                          /etc/cron.d/hogar; los tests la cambian, porque crearla exige root)
 # Al terminar bien, deja la hora en $RESPALDO_DIR/.ultimo-ok: el aviso de SSH la revisa (paso 12).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -237,8 +258,25 @@ leer_env
 : "${RESPALDO_DESTINATARIO:?Falta RESPALDO_DESTINATARIO: la llave pública GPG del Administrador}"
 dir=${RESPALDO_DIR:-/var/backups/hogar}
 disco=${RESPALDO_DISCO:-/mnt/respaldos}   # vacía no salta la copia: un .env mal editado no la apaga
-if [ "${RESPALDO_SIN_DISCO:-}" = "1" ]; then disco=""; fi
+cron=${RESPALDO_CRON:-/etc/cron.d/hogar}
 dias=${RESPALDO_DIAS:-14}
+
+# Antes de respaldar nada: una configuración que no vale no deja ni respaldo ni marca de éxito.
+# Con case y no con aritmética: con set -u, $((abc - 1)) falla con "unbound variable". Sin ceros
+# a la izquierda: $((08 - 1)) lo leería en octal y fallaría.
+case $dias in
+    '' | *[!0-9]* | 0*)
+        echo "backup_db: RESPALDO_DIAS='$dias' no vale: debe ser un entero mayor que 0 (los días que se conservan)" >&2
+        exit 1
+        ;;
+esac
+if [ "${RESPALDO_SIN_DISCO:-}" = "1" ]; then
+    if [ -e "$cron" ]; then
+        echo "backup_db: RESPALDO_SIN_DISCO=1 no vale en el servidor del hogar ($cron existe): el respaldo necesita el disco externo" >&2
+        exit 1
+    fi
+    disco=""
+fi
 
 # Nunca un respaldo sin cifrar: sin la llave pública, no se respalda
 if ! gpg --batch --list-keys "$RESPALDO_DESTINATARIO" >/dev/null 2>&1; then
@@ -435,9 +473,9 @@ El archivo debe terminar en un salto de línea: cron ignora la última línea si
 
 ```make
 # Una sola regla para .env (paso 2): el entorno y la línea de comandos de make mandan; lo que no
-# traen sale de la primera línea de .env, sin el \r de un CRLF. Sin -include .env: solo las 4
+# traen sale de la última línea de .env que lo define (como docker compose), sin el \r de un CRLF. Sin -include .env: solo las 4
 # variables que usa el Makefile, así que make -p no imprime las contraseñas de .env.
-leer_env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | head -n 1 | tr -d '\r')
+leer_env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 | tr -d '\r')
 ENV_HOGAR_NOMBRE := $(call leer_env,HOGAR_NOMBRE)
 ENV_DJANGO_SETTINGS_MODULE := $(call leer_env,DJANGO_SETTINGS_MODULE)
 ENV_RESPALDO_DESTINATARIO := $(call leer_env,RESPALDO_DESTINATARIO)
@@ -451,8 +489,10 @@ endif
 # hogar. Mira las señales en las 2 fuentes, el valor que usa make y el que trae .env, y se niega si
 # cualquiera muestra una: así el entorno no tapa una señal de .env.
 DEMO_HOGAR := Hogar Gerontológico Demo
+ENV_ILEGIBLE := $(shell [ -e .env ] && [ ! -r .env ] && echo si)   # un .env que no se puede leer también se niega
 define solo_demo
 @if [ -n "$(RESPALDO_DESTINATARIO)" ] || [ -n "$(ENV_RESPALDO_DESTINATARIO)" ] || [ -e /etc/cron.d/hogar ] \
+	    || [ -n "$(ENV_ILEGIBLE)" ] \
 	    || { [ "$(HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(HOGAR_NOMBRE)" ] || [ "$(DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; } \
 	    || { [ "$(ENV_HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(ENV_HOGAR_NOMBRE)" ] || [ "$(ENV_DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; }; then \
 	    echo "make $@: esto parece el servidor del hogar (HOGAR_NOMBRE '$(HOGAR_NOMBRE)', respaldos configurados o /etc/cron.d/hogar). En el servidor del hogar, make $@ no se ejecuta."; \
@@ -568,9 +608,9 @@ Y el *job*, después de `herramientas`:
 
 **Por qué el `.env` copia el entorno del CI:** el `env:` de todo el *workflow* define las contraseñas de PostgreSQL (`owner-ci`, ...). `docker compose` las toma del entorno antes que del `.env`, así que `db` crea `app_owner` con `owner-ci`. Antes de HB-10, `migrate.sh` pisaba el entorno con el `.env`, y con `cambia-esto-owner` la migración fallaba con `password authentication failed`. Desde la parte A manda el entorno en todos (paso 2), así que la copia ya no es imprescindible: se deja para que el `.env` del *job* diga lo mismo que su entorno.
 
-El *runner* `ubuntu-latest` trae Docker, `gpg` y `bash`. `.env.example` trae el Hogar de la demo desde TK-01, así que la guarda de los tests (sección 3.1) deja correrlos. Con `RESPALDOS_EXIGIR=1`, si falta el contenedor `db`, `gpg` o `bash`, la recolección falla en vez de omitir los 13. `tests/test_candado.py` prueba el candado con el GNU Make 4.3 del *runner*, el mismo del servidor. Cuesta unos 3 a 5 minutos por PR, como el *job* `imagen`.
+El *runner* `ubuntu-latest` trae Docker, `gpg` y `bash`. `.env.example` trae el Hogar de la demo desde TK-01, así que la guarda de los tests (sección 3.1) deja correrlos. Con `RESPALDOS_EXIGIR=1`, si falta el contenedor `db`, `gpg` o `bash`, la recolección falla en vez de omitir los 16 de los respaldos, y sin `make` tampoco omite los del candado. `tests/test_candado.py` prueba el candado con el GNU Make 4.3 del *runner*, el mismo del servidor. Cuesta unos 3 a 5 minutos por PR, como el *job* `imagen`.
 
-Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 13 tests de los respaldos y los 10 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
+Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 16 tests de los respaldos y los 12 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
 
 #### Paso 5. Quita las menciones del VPS y anota los usos de ADR-0026 (≈ 20 min)
 
@@ -1583,11 +1623,11 @@ Se copió el código de referencia de esta guía a archivos temporales del repos
 
 ### 3.5 Lo que cambió al ejecutar la parte A (2026-11-30)
 
-Los scripts `backup_db.sh`, `restore_db.sh` y `hogar.cron` quedaron idénticos a la referencia. Lo demás cambió así, por las decisiones del plan (cambio de OpenSpec `hb-10-parte-a-respaldos`, `design.md`):
+Los scripts `restore_db.sh` y `hogar.cron` quedaron idénticos a la referencia, y `backup_db.sh` también, salvo las 2 guardas de la revisión de `2b43a6e` (abajo). Lo demás cambió así, por las decisiones del plan (cambio de OpenSpec `hb-10-parte-a-respaldos`, `design.md`):
 
 | Qué | Cambio | Por qué |
 |---|---|---|
-| Lectura de `.env` | Una sola regla, **el entorno manda**, en `leer_env.sh`, `migrate.sh` y el `Makefile`; gana la primera línea de `.env` y se quita el `\r` de un CRLF | El cron y los tests cambian valores por el entorno, como `docker compose`; antes `migrate.sh` y el `-include .env` del `Makefile` pisaban el entorno (pendientes de TK-01) |
+| Lectura de `.env` | Una sola regla, **el entorno manda**, en `leer_env.sh`, `migrate.sh` y el `Makefile`; si una clave se repite, gana la última línea de `.env`, como en `docker compose` (revisión de `2b43a6e`, M1), y se quita el `\r` de un CRLF | El cron y los tests cambian valores por el entorno, como `docker compose`; antes `migrate.sh` y el `-include .env` del `Makefile` pisaban el entorno (pendientes de TK-01) |
 | `Makefile` | Sin `-include .env`: lee con `sed` solo `HOGAR_NOMBRE`, `DJANGO_SETTINGS_MODULE`, `RESPALDO_DESTINATARIO` y `POSTGRES_DB` | `make -p` ya no imprime las contraseñas de `.env` |
 | Candado | Mira las señales en el valor que usa `make` y, aparte, en el de `.env` | Con el entorno mandando, una variable de la sesión no debe tapar una señal de `.env` del servidor |
 | `make help` | `"$(firstword $(MAKEFILE_LIST))"` entre comillas; 22 comandos | Con `make -f C:\ruta\Makefile`, bash se comía las barras invertidas y no listaba nada |
@@ -1601,7 +1641,15 @@ Los tests que se sumaron a los de las secciones 3.1 y 3.2, todos en `tests/`:
 - **`test_verificar.py`:** ShellCheck con un aviso, con un script limpio, sin ShellCheck (solo avisa) y qué scripts revisa.
 - **`test_compose.py`:** los puertos de nginx con `NGINX_IP=127.0.0.1` y sin ella.
 
-El escenario del cron ("El cron del hogar") no tiene test de pytest: se comprueba leyendo `scripts/hogar.cron` (las 3 líneas, en LF y con salto de línea final).
+**Ajustes de la revisión adversarial de `2b43a6e`** (en el mismo cambio de OpenSpec, decisiones 10 a 17):
+- **M1, una clave repetida en `.env`:** gana la **última** línea, como en `docker compose` (comprobado con `docker compose config`). Antes, `leer_env` y el `Makefile` tomaban la primera, y un `.env` con el nombre de la demo arriba y el real abajo hacía que `migrate.sh` creara el Hogar con el de la demo. `leer_env` recuerda qué claves traía el entorno antes de leer y deja que cada línea pise a la anterior; el `Makefile` usa `tail -n 1`.
+- **m1, `migrate.sh`:** la contraseña de `app_owner` va en el entorno de `docker` (`DB_PASSWORD="$DB_OWNER_PASSWORD" docker compose run … -e DB_PASSWORD`), no en sus argumentos.
+- **m5:** `backup_db.sh` se niega con `RESPALDO_SIN_DISCO=1` si existe el cron del hogar (`RESPALDO_CRON`, por omisión `/etc/cron.d/hogar`; los tests la cambian): en el servidor, sin disco, el aviso de SSH nunca saltaría.
+- **m6:** `RESPALDO_DIAS` debe ser un entero mayor que 0, sin ceros a la izquierda; si no, el script se niega antes de respaldar.
+- **m7:** un `.env` que existe y no se puede leer es una señal más del candado.
+- **m4:** `tests/test_cron.py` prueba `scripts/hogar.cron`: las 3 tareas, el usuario `hogar`, LF y salto de línea final.
+- **El *nit* de `RESPALDOS_EXIGIR`:** también hace fallar la recolección de `tests/test_candado.py` si falta `make`.
+- **Tests:** `test_makefile.py` (`clave-duplicada` espera la última; `migrate.sh` con la contraseña en el entorno y con claves repetidas), `test_candado.py` (nombre repetido y `.env` ilegible), `test_respaldos.py` (`RESPALDO_DIAS` y `RESPALDO_SIN_DISCO`), `test_compose.py` (`docker compose` toma la última) y `test_cron.py`.
 
 ---
 
@@ -1634,7 +1682,7 @@ El escenario del cron ("El cron del hogar") no tiene test de pytest: se comprueb
 ```bash
 # --- Parte A, en tu equipo ---
 # 1. Tests de los scripts y de las herramientas
-python -m pytest tests -q -p no:cacheprovider            # todos pasan (145 al cerrar la parte A), sin omitidos: los 13 de test_respaldos.py y los 10 de test_candado.py
+python -m pytest tests -q -p no:cacheprovider            # todos pasan (157 tras la revisión de 2b43a6e; en Windows se omite 1, el del .env ilegible): los 16 de test_respaldos.py y los 12 de test_candado.py
 python scripts/verificar.py --herramientas               # sin errores, ShellCheck incluido
 # 2. El candado (paso 4) y el ensayo completo con la vuelta atrás (paso 6), con su resultado esperado
 
@@ -1678,7 +1726,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] Las decisiones abiertas de la sección 0.4 (4 y 5) quedaron anotadas con su respuesta.
 - [ ] Cada fila de la sección 0.5 está cerrada con su evidencia en el PR, o anotada como pendiente con su motivo (las de LUKS y del servidor real, si el PR se abre antes de la parte B).
-- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 13 tests de los respaldos y los 10 casos del candado, y queda en verde.
+- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 16 tests de los respaldos y los 12 casos del candado, y queda en verde.
 - [ ] La descripción del PR incluye la salida de `docker compose ps`, de `check --deploy` y del ensayo de restauración del servidor, sin IPs públicas ni datos de residentes.
 - [ ] Capturas: el login en un celular del hogar con el candado válido, y la demo local con los datos del mock.
 - [ ] Si el código de los scripts cambió respecto de la referencia (pasos 2 a 4), esta guía está actualizada.
@@ -1713,6 +1761,8 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `backup_db: no está la llave pública` con `make backup` en Git Bash, aunque `gpg --list-keys` la muestra | El `make` de GnuWin32 convierte `GNUPGHOME` a `C:/...`, y el `gpg` de Git Bash no la entiende | `export MSYS2_ENV_CONV_EXCL=GNUPGHOME`, o `./scripts/backup_db.sh` directo (nota del paso 6) |
 | `make reset` o `make mock` se niegan en tu equipo de desarrollo o en la demo | Tu `.env` tiene un `HOGAR_NOMBRE` distinto del de la demo, o en Windows lo pasaste por la línea de comandos | Coméntalo o pon el de la demo en `.env` (nota del paso 4) |
 | `make reset` se niega durante el ensayo del paso 6 | Exportaste `RESPALDO_DESTINATARIO` en la sesión: el candado la toma como señal del servidor | `unset RESPALDO_DESTINATARIO`, o haz `make reset && make mock` antes del `export` (paso 6). Nunca desactives el candado |
+| `backup_db: RESPALDO_SIN_DISCO=1 no vale en el servidor del hogar` | `RESPALDO_SIN_DISCO=1` en el `.env` del servidor, o en una máquina con `/etc/cron.d/hogar` | Quítala: en el servidor el respaldo siempre va al disco externo |
+| `backup_db: RESPALDO_DIAS='…' no vale` | `RESPALDO_DIAS` vacía, `0`, con ceros a la izquierda o no numérica | Un entero mayor que 0, por ejemplo `14` |
 | `backup_db: el disco externo no está montado en /mnt/respaldos` en tu equipo de desarrollo | Sin `RESPALDO_SIN_DISCO=1`, el respaldo exige el disco | `RESPALDO_SIN_DISCO=1`, como en el paso 6. Nunca en el servidor |
 | El panel o el login se ven sin estilos | Faltan los estáticos, por ejemplo tras un `down -v` | `make static` |
 

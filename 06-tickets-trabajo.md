@@ -2570,6 +2570,42 @@ La guía (sección 3.5), el readme, `CLAUDE.md` y `pendientes.md` quedaron al d�
 
 ---
 
+## Prompt 87 — Usuario
+
+(Tras preparar los archivos de HB-10 parte A, con `readme.md`, `pendientes.md` y `06-tickets-trabajo.md` compartidos con la sesión que escribió la guía de TK-05:) De los archivos compartidos, ¿reconciliaste los cambios de aquella sesión con los de esta? (Tras la respuesta:) No toques la guía de TK-05 para que no choque; solo haz el `git add` de lo que tocamos aquí.
+
+(Tras `/commit` y `/push` de `2b43a6e` al PR #3 y su revisión adversarial, sin bloqueantes, con 1 mayor, 9 menores y 7 *nits*:) Muéstrame los hallazgos. (Tras la propuesta de reparto:) Hazlo así. (Tras el plan:) Apruebo.
+
+---
+
+## Respuesta 87 — Claude
+
+**La reconciliación con la sesión de TK-05.** Sus cambios se conservaron, porque edité sobre su contenido. Al revisar sus líneas encontré una sola frase que ya no era cierta: la fila de `docker-compose.yml` en "Archivos que tocan varios tickets" decía que HB-10 solo cambiaba comentarios. Ahora dice que cambia los puertos de `nginx`, y que el montaje de TK-05 va en `web`. La guía de TK-05 la reconcilia esa sesión.
+
+**La revisión de `2b43a6e`** era aprobable con reservas. Su mayor, M1, quedó confirmado: con una clave repetida en `.env`, `leer_env` y el `Makefile` tomaban la primera línea, y `docker compose` toma la última. En el servidor, el Hogar habría quedado con el nombre de la demo.
+
+**Lo corregido, con `implementar-ticket`** (en el mismo cambio de OpenSpec, decisiones 10 a 17):
+- **M1:** gana la última línea de `.env`, como en `docker compose`, y el entorno sigue mandando. Cambió el caso `clave-duplicada` de TK-01 y su Scenario.
+- **m1:** `migrate.sh` pasa la contraseña de `app_owner` en el entorno de `docker`, no en sus argumentos.
+- **m5:** `backup_db.sh` se niega con `RESPALDO_SIN_DISCO=1` si existe el cron del hogar (`RESPALDO_CRON`).
+- **m6:** `backup_db.sh` se niega también con un `RESPALDO_DIAS` inválido.
+- **m7:** un `.env` que no se puede leer cierra el candado.
+- **m4:** `tests/test_cron.py` prueba el cron.
+- **El *nit* de `RESPALDOS_EXIGIR`:** ahora también cubre `test_candado.py`.
+- **m8:** `CLAUDE.md` y la sección 1.4 del readme avisan que el atajo que exporta `.env` hace que una edición posterior no llegue a `make`.
+
+**Resultados:**
+- `tests/`: 156 passed. Se omite 1, el del `.env` ilegible, que en Windows no se puede provocar; correrá en el CI.
+- `make migrate` real: "No migrations to apply". `make test-ci` (con la contraseña leída con `tail`): 798 passed y 1 skipped, el que ya había, con 99,08 % de cobertura.
+- El verificador, con ShellCheck, no dio avisos, y el escaneo de secretos dio 0 hallazgos.
+
+**Lo que queda en `pendientes.md`:**
+- **Para commits aparte de herramientas:** m2 (el hook de commit no ve los `.sh`) y m3 (ShellCheck obligatorio y con versión fija en el CI).
+- **Lo resuelve el commit de la guía de TK-05:** m9, sus enlaces.
+- **Al tocar los scripts:** los *nits* restantes.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

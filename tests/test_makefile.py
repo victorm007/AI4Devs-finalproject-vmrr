@@ -24,8 +24,9 @@ Ajuste de la revisión de TK-03 (tk-03-ajustes-revision, m6): el pytest de la re
 se valida quitando a propósito -m "not e2e" de la receta.
 
 HB-10, parte A (cambio hb-10-parte-a-respaldos; decisión 2: el entorno, y la línea de comandos
-de make, mandan sobre .env, que se lee en su primera línea, completa y sin el \\r de CRLF; el
-Makefile ya no hace -include .env):
+de make, mandan sobre .env, que se lee completa y sin el \\r de CRLF; el Makefile ya no hace
+-include .env. La decisión 2 leía la primera línea de una clave repetida; desde la revisión de
+2b43a6e, la última):
 - test_make_help_lista_22_comandos: los 18 de TK-01 más backup, restore, restore-ensayo y
   candado. Rojo esperado: hoy son 18.
 - test_env_example_trae_el_hogar_de_la_demo: nace en verde (regresión de TK-01, criterio 4); se
@@ -45,6 +46,18 @@ Makefile ya no hace -include .env):
   migrate.sh pisa el entorno con el valor de .env.
 - test_docker_exec_reenvia_db_password (revisión acotada de TK-01, menor 3): nace en verde
   (regresión), con el servicio web corriendo; se valida quitando -e DB_PASSWORD del comando.
+
+Ajustes de la revisión de 2b43a6e (HB-10, parte A; design, decisiones 10 y 11):
+- Caso clave-duplicada de test_docker_compose_recibe_la_contrasena_completa (M1): gana la última
+  línea de .env, como en docker compose, así que el esperado pasa de "demo-primera" a
+  "demo-segunda". Rojo esperado: hoy el Makefile toma la primera (head -n 1).
+- test_migrate_sh_lee_espacios_y_crlf y test_migrate_sh_respeta_el_entorno (m1): el docker falso
+  anota también el DB_PASSWORD de su entorno en la llamada de migrate. La contraseña debe llegar
+  ahí, y en los argumentos solo la línea DB_PASSWORD, sin "=" ni el valor. Rojo esperado: hoy
+  migrate.sh pasa DB_PASSWORD=<valor> en los argumentos y docker no la recibe en su entorno.
+- test_migrate_sh_con_clave_repetida_usa_la_ultima (M1): un .env con HOGAR_NOMBRE y
+  DB_OWNER_PASSWORD repetidos. Rojo esperado: hoy migrate.sh toma la primera línea de cada una
+  (y la contraseña no llega al entorno de docker).
 """
 
 import os
@@ -141,10 +154,11 @@ CASOS_DE_CLAVE = [
         ("demo clave con espacios",),
         id="espacios-crlf",
     ),
+    # Revisión de 2b43a6e (M1): una clave repetida vale su última línea, como en docker compose
     pytest.param(
         "DB_OWNER_PASSWORD=demo-primera\nDB_OWNER_PASSWORD=demo-segunda\n",
         None,
-        "demo-primera",
+        "demo-segunda",
         ("demo-primera", "demo-segunda"),
         id="clave-duplicada",
     ),
@@ -331,9 +345,15 @@ def posix(ruta):
 
 
 # docker falso para migrate.sh: agrega sus argumentos (uno por línea) en cada llamada y anota el
-# HOGAR_NOMBRE de su entorno, sin salto de línea
+# HOGAR_NOMBRE de su entorno, sin salto de línea. En la llamada que migra (un argumento
+# "migrate"), anota también el DB_PASSWORD de su entorno (revisión de 2b43a6e, m1)
 DOCKER_FALSO_MIGRATE = """#!/bin/sh
 printf '%s' "$HOGAR_NOMBRE" > "$(dirname "$0")/hogar.txt"
+for argumento in "$@"; do
+    if [ "$argumento" = migrate ]; then
+        printf '%s' "$DB_PASSWORD" > "$(dirname "$0")/clave.txt"
+    fi
+done
 printf '%s\\n' "$@" >> "$(dirname "$0")/args.txt"
 """
 
@@ -345,7 +365,8 @@ def correr_migrate(tmp_path, contenido_env, del_entorno=None):
     """Corre scripts/migrate.sh con cwd=tmp_path (su .env) y un docker falso delante en el PATH.
 
     Devuelve el resultado, los argumentos que recibió docker (un renglón por argumento, sin
-    normalizar los fines de línea) y el HOGAR_NOMBRE de su entorno.
+    normalizar los fines de línea), el HOGAR_NOMBRE de su entorno y el DB_PASSWORD del entorno de
+    la llamada que migra (None si ninguna llamada llevaba el argumento migrate).
     """
     if BASH is None:
         pytest.skip("sin el bash de Git Bash (o de Linux)")
@@ -378,38 +399,74 @@ def correr_migrate(tmp_path, contenido_env, del_entorno=None):
     # En bytes: leer en modo texto convertiría un \r suelto en salto de línea y lo escondería
     lineas = argumentos.read_bytes().decode("utf-8").split("\n")
     hogar = (binarios / "hogar.txt").read_bytes().decode("utf-8")
-    return resultado, lineas, hogar
+    ruta_clave = binarios / "clave.txt"
+    clave = ruta_clave.read_bytes().decode("utf-8") if ruta_clave.exists() else None
+    return resultado, lineas, hogar, clave
+
+
+def comprobar_clave_fuera_de_los_argumentos(lineas, clave, *valores):
+    """La contraseña llega en el entorno de docker, no en sus argumentos (revisión de 2b43a6e, m1).
+
+    -e DB_PASSWORD, sin "=", hace que docker la copie de su entorno al contenedor; ningún
+    argumento lleva DB_PASSWORD=<valor> ni ninguno de los valores de ejemplo.
+    """
+    assert "DB_PASSWORD" in lineas, lineas
+    assert not [linea for linea in lineas if linea.startswith("DB_PASSWORD=")], lineas
+    argumentos = "\n".join(lineas)
+    for valor in valores:
+        assert valor not in argumentos, lineas
+    # Control: es la migración como app_owner
+    assert "DB_USER=app_owner" in lineas, lineas
+    assert "migrate" in lineas, lineas
+    # El docker falso anota la clave solo en la llamada que migra: None, si no la hubo
+    assert clave is not None, "docker no recibió la llamada de migrate"
 
 
 def test_migrate_sh_lee_espacios_y_crlf(tmp_path):
-    # Scenario: migrate.sh con espacios y CRLF (revisión de TK-01, hallazgo 5 y nit)
-    resultado, lineas, hogar = correr_migrate(
+    # Scenario: migrate.sh con espacios y CRLF (revisión de TK-01, hallazgo 5 y nit; revisión de
+    # 2b43a6e, m1: la contraseña en el entorno de docker, no en sus argumentos)
+    resultado, lineas, hogar, clave = correr_migrate(
         tmp_path,
         f"HOGAR_NOMBRE={DEMO_HOGAR}\r\nDB_OWNER_PASSWORD=demo clave owner\r\n",
     )
     salida = resultado.stdout + resultado.stderr
     assert resultado.returncode == 0, salida
     assert "command not found" not in salida, salida
+    comprobar_clave_fuera_de_los_argumentos(lineas, clave, "demo clave owner")
     # Completos y sin el \r del CRLF
     assert hogar == DEMO_HOGAR, repr(hogar)
-    assert "DB_PASSWORD=demo clave owner" in lineas, lineas
-    # Control: es la migración como app_owner
-    assert "DB_USER=app_owner" in lineas, lineas
-    assert "migrate" in lineas, lineas
+    assert clave == "demo clave owner", repr(clave)
 
 
 def test_migrate_sh_respeta_el_entorno(tmp_path):
-    # Scenario: migrate.sh respeta el entorno (revisión acotada de TK-01, menor 1)
-    resultado, lineas, _ = correr_migrate(
+    # Scenario: migrate.sh respeta el entorno (revisión acotada de TK-01, menor 1; revisión de
+    # 2b43a6e, m1)
+    resultado, lineas, _, clave = correr_migrate(
         tmp_path,
         "DB_OWNER_PASSWORD=demo-del-archivo\n",
         {"DB_OWNER_PASSWORD": "demo-del-entorno"},
     )
     salida = resultado.stdout + resultado.stderr
     assert resultado.returncode == 0, salida
-    assert "DB_PASSWORD=demo-del-entorno" in lineas, lineas
-    assert "DB_PASSWORD=demo-del-archivo" not in lineas, lineas
-    assert "DB_USER=app_owner" in lineas, lineas  # control
+    comprobar_clave_fuera_de_los_argumentos(lineas, clave, "demo-del-entorno", "demo-del-archivo")
+    assert clave == "demo-del-entorno", repr(clave)
+
+
+def test_migrate_sh_con_clave_repetida_usa_la_ultima(tmp_path):
+    # Scenario: Una clave repetida vale lo mismo que en docker compose (revisión de 2b43a6e, M1).
+    # Sin HOGAR_NOMBRE ni DB_OWNER_PASSWORD en el entorno (SIN_HEREDAR_MIGRATE): manda .env
+    resultado, lineas, hogar, clave = correr_migrate(
+        tmp_path,
+        f"HOGAR_NOMBRE={DEMO_HOGAR}\n"
+        "HOGAR_NOMBRE=Hogar San José\n"
+        "DB_OWNER_PASSWORD=demo-primera\n"
+        "DB_OWNER_PASSWORD=demo-segunda\n",
+    )
+    salida = resultado.stdout + resultado.stderr
+    assert resultado.returncode == 0, salida
+    comprobar_clave_fuera_de_los_argumentos(lineas, clave, "demo-primera", "demo-segunda")
+    assert hogar == "Hogar San José", repr(hogar)
+    assert clave == "demo-segunda", repr(clave)
 
 
 def _servicio_corriendo(servicio):

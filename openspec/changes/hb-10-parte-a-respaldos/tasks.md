@@ -42,6 +42,12 @@
 - [x] 6.6 La suite de la aplicación: `make test-ci` (no cambia `app/` salvo el *docstring* de `prod.py`)
 - [x] 6.7 Documentación: guía de HB-10 (decisiones 4 y 5, sección 0.5, código de referencia si cambió, paso 15 con `NGINX_IP`), readme (22 comandos, `NGINX_IP`), `CLAUDE.md` (estado y 22 comandos), `pendientes.md`, y `python .claude/hooks/bloquear_secretos.py --escanear-repo`
 
+## 7. Ajustes de la revisión adversarial de `2b43a6e`
+
+- [x] 7.1 Tests en rojo: `test_makefile.py` (`clave-duplicada` → la última, `migrate.sh` con la contraseña en su entorno y una clave repetida), `test_candado.py` (nombre repetido, `.env` ilegible, `RESPALDOS_EXIGIR`), `test_respaldos.py` (`RESPALDO_DIAS` inválida, `RESPALDO_SIN_DISCO` con el cron), `test_compose.py` (la última línea gana en `docker compose`) y `test_cron.py` nuevo. Verifica: cada archivo por separado; huella nueva
+- [x] 7.2 `leer_env.sh`, `Makefile` (`tail -n 1`, `.env` ilegible), `migrate.sh` y `backup_db.sh`. Verifica: `python -m pytest tests -q` en verde
+- [x] 7.3 Documentación: `.env.example`, la guía de HB-10, `CLAUDE.md` y el readme (m8), `pendientes.md` (m9 y los *nits*). Verifica: `make migrate` real, `make test-ci` y el escaneo de secretos
+
 ## Workflow follow-up
 
 - `/commit` y `/push pr` cuando el usuario los pida; el *job* `respaldos` se comprueba en el PR.

@@ -135,7 +135,8 @@ make e2e             # pruebas de extremo a extremo con Playwright (Chromium, en
 make lint            # ruff (Python) y djLint (plantillas), sin modificar archivos
 make format          # formatea Python y plantillas
 
-# Sin make, equivale a:
+# Sin make, equivale a (la primera línea exporta .env a la sesión, y el entorno manda sobre .env:
+# si después editas .env, abre otra terminal antes de usar make o los scripts):
 while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
 docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest -q -m "not e2e"
 docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \

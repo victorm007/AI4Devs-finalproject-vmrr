@@ -14,6 +14,17 @@ y el candado mira las 2 fuentes), sumados a los 6 de la guía:
 Rojo esperado: el target candado no existe (make sale con "No rule to make target"), así que los
 casos que pasan fallan por el código de salida y los que se niegan, por el mensaje; en make -n
 reset y make -n mock, el candado no aparece en la receta.
+
+Ajustes de la revisión de 2b43a6e (design, decisiones 10, 14 y 16):
+- nombre-repetido-gana-el-ultimo (M1): el Hogar de la demo arriba y otro nombre abajo; vale la
+  última línea, como en docker compose, así que se niega. Rojo esperado: hoy lee la primera (la
+  demo) y deja pasar.
+- test_un_env_ilegible_no_abre_el_candado (m7): un .env que existe y no se puede leer es una
+  señal. Se omite donde chmod no quita la lectura (Windows, root). Rojo esperado: hoy lee vacío
+  y deja pasar.
+- Con RESPALDOS_EXIGIR=1 (el job respaldos), sin make o sin Makefile la recolección falla en vez
+  de omitir, como en tests/test_respaldos.py (nit). Rojo esperado: hoy se omite. Se comprueba con
+  RESPALDOS_EXIGIR=1 y un PATH sin make: python -m pytest tests/test_candado.py.
 """
 
 import os
@@ -32,14 +43,29 @@ DE_OTRO_MAKE = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")
 MENSAJE = "esto parece el servidor del hogar"
 LF, CRLF = "\n", "\r\n"
 
-pytestmark = pytest.mark.skipif(
-    not (MAKE and (RAIZ / "Makefile").exists()), reason="sin make o sin el Makefile de TK-01"
-)
+SIN_MAKE = not (MAKE and (RAIZ / "Makefile").exists())
+RAZON = "sin make o sin el Makefile de TK-01"
+# El job respaldos del CI (revisión de 2b43a6e, nit): ahí no se omite, falla la recolección
+if os.environ.get("RESPALDOS_EXIGIR") == "1" and SIN_MAKE:
+    raise RuntimeError(f"RESPALDOS_EXIGIR=1, pero no pueden correr: {RAZON}")
+pytestmark = pytest.mark.skipif(SIN_MAKE, reason=RAZON)
 
 
 def escribir_env(carpeta, valores, fin=LF):
+    """El .env de la carpeta: un dict, o una lista de pares para repetir una clave."""
+    pares = valores.items() if isinstance(valores, dict) else valores
     # newline="" deja el fin de línea tal cual (sin él, Python cambiaría los \n en Windows)
-    (carpeta / ".env").write_text("".join(f"{k}={v}{fin}" for k, v in valores.items()), encoding="utf-8", newline="")
+    (carpeta / ".env").write_text("".join(f"{k}={v}{fin}" for k, v in pares), encoding="utf-8", newline="")
+
+
+def correr_candado(carpeta, env):
+    return subprocess.run(
+        [MAKE, "-s", "-C", str(carpeta), "-f", str(RAIZ / "Makefile"), "candado"],
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
 
 
 def entorno_limpio():
@@ -93,23 +119,51 @@ def entorno_limpio():
             LF,
             id="sesion-no-tapa-env",
         ),
+        # Revisión de 2b43a6e (M1): una clave repetida vale su última línea, como en docker
+        # compose; la demo arriba no tapa otro nombre abajo
+        pytest.param(
+            [
+                ("HOGAR_NOMBRE", DEMO),
+                ("HOGAR_NOMBRE", "Hogar San José"),
+                ("DJANGO_SETTINGS_MODULE", "config.settings.local"),
+            ],
+            {},
+            False,
+            LF,
+            id="nombre-repetido-gana-el-ultimo",
+        ),
     ],
 )
 def test_el_candado(tmp_path, archivo_env, sesion, pasa, fin):
     # Scenarios: El candado deja pasar desarrollo y demo y se niega en el servidor; El entorno no
-    # tapa una señal de .env
+    # tapa una señal de .env; Una clave repetida vale lo mismo que en docker compose
     escribir_env(tmp_path, archivo_env, fin)
-    r = subprocess.run(
-        [MAKE, "-s", "-C", str(tmp_path), "-f", str(RAIZ / "Makefile"), "candado"],
-        env={**entorno_limpio(), **sesion},
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+    r = correr_candado(tmp_path, {**entorno_limpio(), **sesion})
     salida = r.stdout + r.stderr
     assert (r.returncode == 0) is pasa, salida
     if not pasa:
         assert MENSAJE in salida
+
+
+def test_un_env_ilegible_no_abre_el_candado(tmp_path):
+    # Scenario: Un .env ilegible no abre el candado (revisión de 2b43a6e, m7)
+    escribir_env(tmp_path, {"HOGAR_NOMBRE": DEMO, "DJANGO_SETTINGS_MODULE": "config.settings.local"})
+    env_file = tmp_path / ".env"
+    # Control: legible, este .env deja pasar; lo único que cambia después es el permiso de lectura
+    r = correr_candado(tmp_path, entorno_limpio())
+    assert r.returncode == 0, r.stdout + r.stderr
+    modo = env_file.stat().st_mode
+    env_file.chmod(0)
+    try:
+        if os.access(env_file, os.R_OK):
+            pytest.skip("chmod no quita la lectura aquí (Windows o root)")
+        r = correr_candado(tmp_path, entorno_limpio())
+        salida = r.stdout + r.stderr
+        assert r.returncode != 0, salida
+        assert MENSAJE in salida, salida
+    finally:
+        # tmp_path se tiene que poder limpiar
+        env_file.chmod(modo)
 
 
 @pytest.mark.parametrize(

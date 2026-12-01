@@ -8,6 +8,12 @@ docker en el PATH, se omite.
 Rojo esperado: test_con_nginx_ip_publica_solo_en_esa_ip falla porque los puertos de nginx no
 tienen host_ip. test_sin_nginx_ip_publica_como_hasta_ahora nace en verde (regresión de HB-04):
 se valida poniendo una IP fija en los puertos de nginx.
+
+Revisión de 2b43a6e (M1; design, decisión 10): test_una_clave_repetida_vale_la_ultima_linea
+documenta la regla de docker compose que siguen el Makefile y los scripts: si una clave se repite
+en .env, vale la última línea. Nace en verde (es docker compose, no código del repositorio); se
+valida cambiando su esperado por el valor de la primera línea. Su control (sin la línea
+repetida, el valor de .env.example) asegura que HOGAR_NOMBRE sí sale del .env temporal.
 """
 
 import json
@@ -28,12 +34,14 @@ def _claves_de(texto):
     return {m.group(1) for m in re.finditer(r"^([A-Za-z_][A-Za-z0-9_]*)=", texto, flags=re.MULTILINE)}
 
 
-def compose_config(tmp_path, nginx_ip=None):
-    """Los servicios de docker compose config --format json, con un .env copiado de .env.example."""
+def compose_config(tmp_path, nginx_ip=None, lineas_extra=()):
+    """Los servicios de docker compose config --format json, con un .env copiado de .env.example
+    y, al final, las líneas extra (para repetir una clave)."""
     ejemplo = (RAIZ / ".env.example").read_text(encoding="utf-8")  # en modo texto: queda en LF
     contenido = ejemplo if ejemplo.endswith("\n") else ejemplo + "\n"
     if nginx_ip is not None:
         contenido += f"NGINX_IP={nginx_ip}\n"
+    contenido += "".join(f"{linea}\n" for linea in lineas_extra)
     env_file = tmp_path / ".env"
     env_file.write_text(contenido, encoding="utf-8", newline="\n")
     # Sin NGINX_IP ni las variables de .env.example en el entorno: manda el archivo
@@ -85,3 +93,13 @@ def test_sin_nginx_ip_publica_como_hasta_ahora(tmp_path):
         assert str(puerto.get("published")) == str(puerto["target"]), puerto  # 80:80 y 443:443
     assert not servicios["web"].get("ports"), servicios["web"].get("ports")
     assert not servicios["db"].get("ports"), servicios["db"].get("ports")
+
+
+def test_una_clave_repetida_vale_la_ultima_linea(tmp_path):
+    # Scenario: Una clave repetida vale lo mismo que en docker compose (revisión de 2b43a6e, M1).
+    # Regresión: es la regla de docker compose; compose_config saca HOGAR_NOMBRE del entorno
+    control = compose_config(tmp_path)["web"].get("environment", {})
+    # Control: sin la línea repetida, el valor de .env.example (sí sale del .env temporal)
+    assert control.get("HOGAR_NOMBRE") == "Hogar Gerontológico Demo", control
+    entorno = compose_config(tmp_path, lineas_extra=("HOGAR_NOMBRE=Hogar San José",))["web"].get("environment", {})
+    assert entorno.get("HOGAR_NOMBRE") == "Hogar San José", entorno

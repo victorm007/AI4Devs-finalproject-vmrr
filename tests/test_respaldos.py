@@ -8,6 +8,13 @@ nunca pasen en verde sin haber corrido.
 
 Rojo esperado: los scripts no existen, y bash responde "No such file or directory". Los tests
 que esperan un error comprueban también su mensaje, para no pasar por accidente.
+
+Ajustes de la revisión de 2b43a6e (design, decisiones 12 y 13):
+- test_con_respaldo_dias_invalida_no_respalda (m6), con "0" y "abc". Rojo esperado: hoy respalda
+  antes de mirar RESPALDO_DIAS, así que la carpeta no queda vacía.
+- test_sin_disco_no_vale_con_el_cron_del_hogar (m5): RESPALDO_CRON apunta a un archivo temporal
+  que hace de /etc/cron.d/hogar. Rojo esperado: hoy RESPALDO_SIN_DISCO=1 respalda igual. Su
+  control (el mismo entorno, sin el archivo del cron, sí respalda) va en el mismo test.
 """
 
 import os
@@ -273,6 +280,35 @@ def test_con_una_llave_que_no_esta_no_respalda(entorno):
     assert r.returncode != 0
     assert "llave pública" in r.stderr
     assert todo_en(entorno) == []  # ni un respaldo sin cifrar ni un archivo a medias
+
+
+@pytest.mark.parametrize("valor", ["0", "abc"])
+def test_con_respaldo_dias_invalida_no_respalda(entorno, valor):
+    # Scenario: RESPALDO_DIAS inválida no respalda (revisión de 2b43a6e, m6)
+    r = correr(BACKUP, env={**entorno, "RESPALDO_DIAS": valor})
+    assert r.returncode != 0
+    assert "RESPALDO_DIAS" in r.stderr, r.stderr
+    assert todo_en(entorno) == []  # sale antes de respaldar: ni respaldo ni .ultimo-ok
+
+
+def test_sin_disco_no_vale_con_el_cron_del_hogar(entorno, tmp_path):
+    # Scenario: Sin disco no vale en el servidor del hogar (revisión de 2b43a6e, m5). El archivo
+    # temporal hace de /etc/cron.d/hogar, que no se puede crear sin root; RESPALDO_SIN_DISCO=1 ya
+    # viene en entorno
+    cron = tmp_path / "hogar.cron"
+    cron.write_text("# cron del hogar de prueba\n", encoding="utf-8", newline="\n")
+    env = {**entorno, "RESPALDO_CRON": posix(cron)}
+    r = correr(BACKUP, env=env)
+    assert r.returncode != 0
+    assert "RESPALDO_SIN_DISCO" in r.stderr, r.stderr
+    assert todo_en(entorno) == []  # sale antes de respaldar: ni respaldo ni .ultimo-ok
+    # Control: el mismo entorno, con RESPALDO_CRON apuntando a un archivo que no existe, sí
+    # respalda; lo que lo detuvo fue el cron, no otra cosa
+    cron.unlink()
+    r = correr(BACKUP, env=env)
+    assert r.returncode == 0, r.stderr
+    assert len(respaldos(entorno)) == 1
+    assert (carpeta_de(entorno) / ".ultimo-ok").exists()
 
 
 def test_si_pg_dump_falla_no_queda_ningun_archivo(entorno):

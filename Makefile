@@ -5,14 +5,15 @@ SHELL := /bin/bash
 
 # Una sola regla para .env, la misma de scripts/leer_env.sh, migrate.sh y los respaldos (HB-10):
 # el entorno, y aquí también la línea de comandos de make, mandan; lo que no traen sale de la
-# primera línea de .env que lo define, completa (con espacios) y sin el \r de un .env en CRLF.
+# última línea de .env que lo define, como en docker compose (tail), completa (con espacios) y
+# sin el \r de un .env en CRLF.
 # Sin .env, vacío. El Makefile no hace -include .env: solo lee las 4 variables que usa, así que
 # make -p no imprime las contraseñas de .env. Los valores no deben llevar $, # ni comillas.
 # Sin "export": las recetas usan los valores con $(...) y docker compose lee .env por su
 # cuenta. Exportarlos haría que compose prefiriera la copia de make, que en Windows (GNU Make
 # de GnuWin32) cambia la codificación de los acentos: "Gerontológico" llegaba a web como
 # "GerontolÃ³gico". También evita pasar las contraseñas a cada proceso hijo.
-leer_env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | head -n 1 | tr -d '\r')
+leer_env = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -n 1 | tr -d '\r')
 ENV_HOGAR_NOMBRE := $(call leer_env,HOGAR_NOMBRE)
 ENV_DJANGO_SETTINGS_MODULE := $(call leer_env,DJANGO_SETTINGS_MODULE)
 ENV_RESPALDO_DESTINATARIO := $(call leer_env,RESPALDO_DESTINATARIO)
@@ -33,22 +34,25 @@ endif
 DC    := docker compose
 # La contraseña de app_owner la lee el shell al ejecutar la receta, no make: así ni el eco de
 # la receta, ni make -n, ni --trace, ni make -p la muestran (solo la expresión). Sigue la misma
-# regla: manda DB_OWNER_PASSWORD del entorno si está definida; si no, la primera línea de .env
-# que la define (head), sin el \r de un .env con fin de línea CRLF (tr). Con :=, $$ queda como $
-# y make no la expande. La receta la pone en el entorno de docker compose, entre comillas para
-# un valor con espacios, y -e DB_PASSWORD sin valor la copia de ahí: no va en sus argumentos ni
-# aparece en ps.
-CLAVE_OWNER := $${DB_OWNER_PASSWORD-$$(sed -n 's/^DB_OWNER_PASSWORD=//p' .env | head -n 1 | tr -d '\r')}
+# regla: manda DB_OWNER_PASSWORD del entorno si está definida; si no, la última línea de .env
+# que la define, como en docker compose (tail), sin el \r de un .env con fin de línea CRLF (tr).
+# Con :=, $$ queda como $ y make no la expande. La receta la pone en el entorno de docker
+# compose, entre comillas para un valor con espacios, y -e DB_PASSWORD sin valor la copia de ahí:
+# no va en sus argumentos ni aparece en ps.
+CLAVE_OWNER := $${DB_OWNER_PASSWORD-$$(sed -n 's/^DB_OWNER_PASSWORD=//p' .env | tail -n 1 | tr -d '\r')}
 OWNER := -e DB_USER=app_owner -e DB_PASSWORD
 T ?=
 
 # Candado (HB-10, ADR-0026): reset y mock solo en desarrollo y en la demo, nunca en el servidor del
 # hogar. Mira las señales en las 2 fuentes, el valor que usa make (entorno, línea de comandos o
 # .env) y el que trae .env, y se niega si cualquiera muestra una: así el entorno no tapa una señal
-# de .env.
+# de .env. Un .env que existe y no se puede leer también es una señal: sus valores no se ven, y
+# en el servidor del hogar .env es solo del usuario hogar (chmod 600).
 DEMO_HOGAR := Hogar Gerontológico Demo
+ENV_ILEGIBLE := $(shell [ -e .env ] && [ ! -r .env ] && echo si)
 define solo_demo
 @if [ -n "$(RESPALDO_DESTINATARIO)" ] || [ -n "$(ENV_RESPALDO_DESTINATARIO)" ] || [ -e /etc/cron.d/hogar ] \
+	    || [ -n "$(ENV_ILEGIBLE)" ] \
 	    || { [ "$(HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(HOGAR_NOMBRE)" ] || [ "$(DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; } \
 	    || { [ "$(ENV_HOGAR_NOMBRE)" != "$(DEMO_HOGAR)" ] && { [ -n "$(ENV_HOGAR_NOMBRE)" ] || [ "$(ENV_DJANGO_SETTINGS_MODULE)" = "config.settings.prod" ]; }; }; then \
 	    echo "make $@: esto parece el servidor del hogar (HOGAR_NOMBRE '$(HOGAR_NOMBRE)', respaldos configurados o /etc/cron.d/hogar). En el servidor del hogar, make $@ no se ejecuta."; \

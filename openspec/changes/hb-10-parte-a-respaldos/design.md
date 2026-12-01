@@ -45,3 +45,16 @@ ADR que aplican: ADR-0026 (despliegue, usos de `app_owner` y del superusuario), 
 - **Los tests de respaldos tocan el clúster de desarrollo** como superusuario: crean y borran `hogar_ensayo`, `hogar_prueba_llena` y `hogar_prueba_vacia`, y se omiten con cualquier señal del servidor.
 - **El ensayo completo del paso 6 es destructivo en local:** `make reset` (borra el volumen) y la vuelta atrás (`DROP DATABASE hogar`). Se declara en el plan.
 - **El *job* `respaldos`** no se puede probar sin un *runner*: queda pendiente hasta el PR.
+
+## Ajustes de la revisión adversarial de `2b43a6e`
+
+Aprobados por el usuario: se corrigen el mayor M1, los menores m1, m4, m5, m6 y m7 y el *nit* de `RESPALDOS_EXIGIR` en `test_candado.py`. m8 va solo en la documentación; m2 (el hook de commit) y m3 (ShellCheck obligatorio en el CI) van en commits aparte de herramientas; m9 y los demás *nits* pasan a `pendientes.md`.
+
+10. **M1, gana la última línea de `.env`, como `docker compose`** (comprobado: `docker compose --env-file … config` toma la última). `leer_env` recuerda qué claves traía el entorno antes de leer, solo esas las respeta, y deja que cada línea de `.env` pise a la anterior. El `Makefile` cambia `head -n 1` por `tail -n 1` en `leer_env` y en `CLAVE_OWNER`. Esto cambia el caso `clave-duplicada` de TK-01 (de "demo-primera" a "demo-segunda") y su Scenario.
+11. **m1, `migrate.sh` sin la contraseña en los argumentos:** `DB_PASSWORD="$DB_OWNER_PASSWORD" docker compose run --rm -e DB_USER=app_owner -e DB_PASSWORD web …`. La asignación delante del comando solo la pone en el entorno de `docker`.
+12. **m5, `RESPALDO_SIN_DISCO=1` no vale con el cron del hogar instalado:** `backup_db.sh` sale con error antes de respaldar si existe `${RESPALDO_CRON:-/etc/cron.d/hogar}`. `RESPALDO_CRON` existe para que los tests lo prueben sin `root`, y queda documentada.
+13. **m6, `RESPALDO_DIAS`** debe ser un entero mayor que 0; si no, `backup_db.sh` sale con error antes de respaldar.
+14. **m7, un `.env` que existe y no se puede leer** es una señal más del candado. El test se omite donde `chmod` no quita la lectura (Windows).
+15. **m4:** `tests/test_cron.py` prueba `scripts/hogar.cron` (nace en verde; se valida rompiéndolo).
+16. ***Nit*:** `test_candado.py` falla en la recolección con `RESPALDOS_EXIGIR=1` si no hay `make` o `Makefile`.
+17. **m8:** `CLAUDE.md` y la sección 1.4 del readme advierten que el atajo que exporta `.env` hace que una edición posterior de `.env` no llegue a `make` ni a los scripts.
