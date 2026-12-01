@@ -2822,6 +2822,27 @@ Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como est�
 
 ---
 
+## Prompt 96 — Usuario
+
+(Con la parte A de HB-10 y sus 2 cambios de registro ya cerrados en otra sesión:) Revisa tu memoria qué cambió la otra sesión, con los detalles, para que lo apliques a este TK-05. Luego haz los pasos 1 a 4 como propusiste (revisar los cambios de los archivos compartidos, renumerar si hace falta, reconciliar la guía con la sección 0.5 y preparar el commit solo con lo de TK-05).
+
+---
+
+## Respuesta 96 — Claude
+
+**Revisé lo que cambió la otra sesión y reconcilié la guía de TK-05.** Lo comprobé contra los archivos, no solo contra la memoria que dejó esa sesión.
+
+- **Los documentos compartidos.** `2b43a6e` llevó mis ediciones del readme, `pendientes.md` y el transcript junto con HB-10, y todas siguen en pie: la ficha del Ticket 5, el punto de integración 20, el escenario 10 y el criterio **API**. La otra sesión numeró sus prompts del 86 al 95, después del mío, así que no hubo que renumerar. Solo la guía seguía sin commitear.
+- **El diseño de la API no cambia.** Ni los montajes de `web` ni las dependencias ni el *job* `tests` del CI cambiaron, y ningún test de HB-10 fija los montajes de `web`, así que el de `docs/api` no choca con nada.
+- **Lo que sí se ajustó en la guía:**
+  - El registro del `500`. Desde HB-10, `FormatoConDatos` escribe las excepciones sin su mensaje, así que el registro de la API sale con la referencia, el tipo y la pila, sin datos de la fila. Un test nuevo lo comprueba con el formateador real.
+  - La prueba de humo, que ahora explica cuándo el candado del `Makefile` niega `make mock`.
+  - El aviso de la skill sobre exportar `.env`.
+  - Los registros de acceso de Gunicorn y nginx ya no guardan la *query string*, así que una búsqueda `?q=` con un nombre no queda en ningún registro.
+- **La sección 0.5 queda como registro** de lo revisado, y el aviso del principio, como "Reconciliada". En `pendientes.md` quité la fila de la reconciliación y la del menor 9 de HB-10, que resuelve el commit de la guía. El readme dice que la guía ya está reconciliada.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -2922,7 +2943,7 @@ flowchart LR
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. Solo falta ver en verde el *job* `respaldos` en el PR.
    2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, así que se reconcilia con su cierre antes de implementar TK-05 (guía, sección 0.5).
+   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Puede ir en cualquier hueco, por ejemplo mientras corre una revisión adversarial de TK-07. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5).
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -3580,10 +3601,10 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 | Prioridad | Must (completa HU-02 con TK-10); fuera del camino crítico |
 | Estimación | **2 puntos**. Reutiliza el selector de TK-03, y la documentación interactiva (Swagger UI) queda fuera (guía, decisión 13) |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-05-api-existencias` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
-| Depende de | TK-03 (`buscar_existencias`, punto 9) y TK-01 (*fixtures*, punto 7). Según el orden de ejecución (paso 5), va en un hueco después de TK-07, y antes, la guía se reconcilia con el cierre de HB-10, parte A |
+| Depende de | TK-03 (`buscar_existencias`, punto 9) y TK-01 (*fixtures*, punto 7). Según el orden de ejecución (paso 5), va en un hueco después de TK-07. La guía ya está reconciliada con el cierre de HB-10, parte A (sección 0.5) |
 | Bloquea a | TK-10 (`GET /medicamentos`) y TK-08 (`GET /reportes/mensual`), que reutilizan su base y su *helper* (punto 20) |
 
-**Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, que toca `docker-compose.yml`, el `Makefile` y la configuración. Por eso su sección 0.5 lista lo que hay que revisar al cerrar HB-10 antes de implementar este ticket.
+**Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
@@ -3669,7 +3690,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] La guía reconciliada con el cierre de HB-10, parte A (sección 0.5), antes de implementar.
+- [x] La guía reconciliada con el cierre de HB-10, parte A (sección 0.5), antes de implementar.
 - [ ] Cobertura ≥ 95 % de `apps/api`, con ramas.
 - [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [ ] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
