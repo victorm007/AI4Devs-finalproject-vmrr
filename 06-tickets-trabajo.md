@@ -2993,6 +2993,30 @@ La tarea 9.4 del cambio archivado de la parte 1 decía que el readme actualizaba
 
 ---
 
+## Prompt 103 — Usuario
+
+(Tras `/commit` y `/push` de `0606cc1` y su revisión acotada, aprobable, con 2 menores y 3 *nits*:) ¿Algún pendiente antes de empezar la parte 2? (Tras la recomendación:) Sí, hazlo.
+
+---
+
+## Respuesta 103 — Claude
+
+**Cerré la revisión acotada de `0606cc1`** con un commit de solo documentación, sin otra revisión:
+- **M1.** El código de referencia de la guía de TK-07 ya incluye los ajustes, así que la parte 2 no los pierde al copiarlo:
+  - `cerrado` en el contexto del detalle.
+  - En los Movimientos del período, el corte en tope + 1, con `hay_mas` y `tope`, y su aviso.
+  - En la sección 6.2, las 3 columnas de encabezado, que solo se dibujan con renglones.
+  - Los `data-test` de la lista y de "Dado de baja".
+- **N3.** La nota del menú (los 44 px del desplegable y los nombres largos) entra en la tabla de pasos de la guía, en el paso 8 de la parte 2.
+- **M2 y *nit* 1, al plan de la parte 2.** Esa parte vuelve a congelar `test_views_conteo.py`, y ahí se corregirán 2 tests:
+  - El de N+1 del detalle conserva su pendiente y agrega además un capturado.
+  - El de los Movimientos compara "−1 dosis" y "#28 Baja".
+
+  Están en `pendientes.md` y en la guía.
+- ***Nit* 2.** El transcript 102 decía que la cabecera de `pendientes.md` ya no depende de los números de la guía. En realidad los conserva junto a los temas. No se reescribe: las respuestas son historia.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

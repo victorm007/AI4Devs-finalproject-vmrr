@@ -159,7 +159,7 @@ El ticket es uno (5 puntos, una ficha), pero se implementa en **2 cambios de Ope
 | Paso 5 | `Fila`; `ConteoMixin` con `conteo`, `url_detalle` y un `fila()` que solo envuelve el renglón (`Fila(renglon=renglon)`); `ListaConteosView`, `DetalleConteoView` (sin `puede_capturar` ni `form_agregar` en el contexto) y `MovimientosDelPeriodoView`; las 3 rutas y el `include` | `PERMISOS_CAPTURA`; en `ConteoMixin`, `resueltos`, `puede_capturar`, `conteo_cerrado` y el `fila()` completo; en `DetalleConteoView`, `puede_capturar` y `form_agregar`; `IniciarConteoView`, `CapturaBaseView`, `CapturarRenglonView`, `AgregarMedicamentoView` y `CierreConteoView`, y sus 4 rutas |
 | Paso 6 | 6.1 `_renglon.html` completo (sin `fila.form`, dibuja la rama de solo lectura: paso 5) y `_resultado.html` (sin `fila.url_resolver` ni `fila.resuelto_con`, que valen `""` y `[]`); 6.2 sin la ayuda, "Agregar" ni "Cerrar conteo"; 6.5 sin "Iniciar conteo"; 6.7 | 6.1 `_captura_form.html` y `_captura_corregida.html` (`_renglon.html` no cambia); lo que falta de 6.2 y 6.5; 6.3, 6.4 y 6.6 |
 | Paso 7 | El aviso general en las 3 plantillas de TK-04 | El aviso general en `_iniciar_form.html`, `_agregar_form.html` y `_cierre.html`, y los mensajes de error en rojo de `base.html` (se movieron de la parte 1: ahí ninguna vista emitía `messages.error`, y su test, `test_capturar_en_un_conteo_que_otro_cerro`, es de esta parte) |
-| Paso 8 | El menú y los estilos | `#aviso-conexion` y `static/js/avisos.js` (solo escucha la captura) |
+| Paso 8 | El menú y los estilos | `#aviso-conexion` y `static/js/avisos.js` (solo escucha la captura); medir a 390 px el desplegable "Registrar" y sus entradas, y el menú en una línea con un nombre de usuario largo (revisión de `db36a5b`, *nits* 3 y 4) |
 | Paso 9 | — | Todo (el escenario 9) |
 | Tests | 3.1; de 3.2, los 3 de los filtros de presentación (`test_periodo_en_palabras`, `test_fecha_hora_larga_en_la_hora_del_hogar` y `test_diferencia_con_signo_palabra_y_clase`) y `test_solo_errores_generales`; de 3.3, los 4 de la lista y `test_permisos_de_la_lista`; de 3.4, los marcados con **(1)**; 3.5; de 3.6, la lista, el detalle y los movimientos; de 3.9, `test_movimientos_del_periodo_sin_recargar`, `test_el_foco_va_al_error_general_de_la_correccion` y `test_menu_en_una_linea_o_colapsado` | El resto de 3.2, 3.3 y 3.4; de 3.6, iniciar, agregar y cierre; 3.7 (los 8 `POST`); 3.8; el resto de 3.9 |
 | Pendientes de la tabla 0.4 | 1 (las 3 pantallas de lectura), 3 (las plantillas de TK-04), 5, 6, 7 (lectura) y 12 | 1 (las 4 que escriben), 2, 3 (las plantillas del conteo), 4, 7 (iniciar, captura y cierre), 8, 9, 10 y 11 |
@@ -176,7 +176,7 @@ La parte 1 no se despliega sola en el servidor del hogar (HB-10, parte B): sin l
 - El detalle dice "Período: del 1 al 15 de octubre de 2026", sin `capfirst` (sección 6.2): los tests buscan el período en minúscula, igual que en la lista.
 - La fila de encabezados del detalle tiene 3 columnas y no 4 (sección 6.2): Medicamento, Contadas y "Registradas y diferencia". `_resultado.html` junta lo registrado y la diferencia en una sola columna (`col-md-5`), así que una cuarta no tendría con qué alinearse (revisión de `db36a5b`, m6). Además, la fila solo se dibuja si hay renglones.
 
-Los ajustes de la revisión de `db36a5b` agregaron:
+Los ajustes de la revisión de `db36a5b` agregaron lo siguiente, ya incluido en el código de los pasos 5 y 6:
 - Atributos `data-test`: `capturados` y `con-diferencia` en la lista, `dado-de-baja` en el renglón y `encabezados` en el detalle.
 - La variable `cerrado` en el contexto del detalle.
 - En los Movimientos del período, el aviso `tope-movimientos` cuando hay más de `MOVIMIENTOS_DEL_RENGLON` (50), con `hay_mas` y `tope` en el contexto.
@@ -186,6 +186,10 @@ La parte 2 los conserva.
 **Para la parte 2, del menú** (revisión de `db36a5b`, *nits* 3 y 4; también en `pendientes.md`, sección TK-07):
 - Medir a 390 px el desplegable "Registrar" y sus entradas (hoy unos 32 y 40 px), junto con `test_conteo_en_el_celular`.
 - Medir el menú en una línea con un nombre de usuario largo.
+
+**Para el plan de la parte 2, de los tests** (revisión acotada de `0606cc1`, menor 2 y *nit* 1; también en `pendientes.md`). La parte 2 vuelve a congelar `test_views_conteo.py`:
+- `test_detalle_sin_n_mas_1` conserva su renglón pendiente y agrega además un capturado.
+- `test_movimientos_con_fecha_tipo_y_cantidad` compara "−1 dosis" y "#28 Baja", no los textos sueltos.
 
 ---
 
@@ -956,6 +960,7 @@ class DetalleConteoView(
         filas = [self.fila(r) for r in renglones_del_conteo(conteo=self.conteo)]
         return super().get_context_data(
             conteo=self.conteo,
+            cerrado=self.conteo.estado == ConteoFisico.Estado.CERRADO,  # presentación
             filas=filas,
             url_detalle=self.url_detalle(),
             puede_capturar=self.puede_capturar(),
@@ -1154,17 +1159,24 @@ class MovimientosDelPeriodoView(
             Medicamento.objects.select_related("presentacion"), pk=self.kwargs["medicamento_id"]
         )
         entidad = self.conteo.entidad
-        movimientos = historial_movimientos(
-            entidad=entidad,
-            medicamento=medicamento,
-            desde=self.conteo.periodo_inicio,
-            hasta=self.conteo.periodo_fin,
+        # El global del módulo, leído en cada petición. Se pide uno de más para saber si hay más
+        # sin un count() aparte: sigue siendo una sola consulta (revisión de db36a5b, m5)
+        tope = MOVIMIENTOS_DEL_RENGLON
+        movimientos = list(
+            historial_movimientos(
+                entidad=entidad,
+                medicamento=medicamento,
+                desde=self.conteo.periodo_inicio,
+                hasta=self.conteo.periodo_fin,
+            )[: tope + 1]
         )
         return super().get_context_data(
             conteo=self.conteo,
             entidad=entidad,  # _detalle_movimiento.html lo usa para "De" o "Para"
             medicamento=medicamento,
-            movimientos=movimientos[:MOVIMIENTOS_DEL_RENGLON],
+            movimientos=movimientos[:tope],
+            hay_mas=len(movimientos) > tope,
+            tope=tope,
             url_historial=f"{reverse('inventario:historial')}?"
             f"{urlencode({'entidad': entidad.pk, 'medicamento': medicamento.pk})}",
             url_detalle=self.url_detalle(),
@@ -1221,7 +1233,7 @@ class ConteoMixin:
         return Fila(renglon=renglon)  # parte 2: el campo, url_resolver y resuelto_con
 ```
 
-`ListaConteosView` y `MovimientosDelPeriodoView` son las de arriba, sin cambios. `DetalleConteoView` pasa al contexto solo `conteo`, `filas` y `url_detalle`. `_renglon.html` se escribe completo desde la parte 1, con la rama `{% if fila.form %}`: `fila.form` no existe, la plantilla lo toma como vacío y dibuja la rama de solo lectura. Un pendiente deja vacía la columna del campo, que en el celular suma el espacio de `g-2`; se acepta, porque la parte 2 la llena (revisión de `d63a608`, *nit*). La parte 2 agrega sus imports (los del bloque completo de arriba), `form: CapturaForm | None = None` a `Fila` (antes de `url_resolver`), y reemplaza `fila()` y el contexto del detalle por los de arriba.
+`ListaConteosView` y `MovimientosDelPeriodoView` son las de arriba, sin cambios. `DetalleConteoView` pasa al contexto solo `conteo`, `cerrado`, `filas` y `url_detalle`. `_renglon.html` se escribe completo desde la parte 1, con la rama `{% if fila.form %}`: `fila.form` no existe, la plantilla lo toma como vacío y dibuja la rama de solo lectura. Un pendiente deja vacía la columna del campo, que en el celular suma el espacio de `g-2`; se acepta, porque la parte 2 la llena (revisión de `d63a608`, *nit*). La parte 2 agrega sus imports (los del bloque completo de arriba), `form: CapturaForm | None = None` a `Fila` (antes de `url_resolver`), y reemplaza `fila()` y el contexto del detalle por los de arriba.
 
 `apps/conteos/urls.py` (nuevo):
 
@@ -1298,7 +1310,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
     <div class="row g-2 align-items-center">
       <div class="col-12 col-md-4 text-break">
         <span class="fw-semibold">{{ m }}</span> <span class="text-body-secondary">{{ m.presentacion }}</span>
-        {% if not m.activo %}<span class="badge text-bg-secondary">Dado de baja</span>{% endif %}
+        {% if not m.activo %}<span class="badge text-bg-secondary" data-test="dado-de-baja">Dado de baja</span>{% endif %}
       </div>
       <div class="col-12 col-md-3">
         {% if fila.form %}
@@ -1397,7 +1409,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
 **6.2 El detalle, `conteos/detalle.html`:**
 - Título "Conteo #2 · {{ conteo.entidad }}"; debajo, "Período: {{ conteo|periodo }}" (sin `capfirst`: así quedó en la parte 1), el estado como *badge* ("En proceso" o "Cerrado"), quién contó y, si está cerrado, "cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}". La nota, si la hay (`data-test="nota"`, `text-break`).
 - Con `puede_capturar`, una línea de ayuda: "Escribe cuántas dosis hay en el anaquel. Cada renglón se guarda al salir del campo, y lo registrado aparece después de capturarlo."
-- La fila de encabezados, solo desde 768 px y oculta al lector de pantalla (`d-none d-md-flex`, `aria-hidden="true"`): Medicamento, Contadas, Registradas, Diferencia.
+- La fila de encabezados (`data-test="encabezados"`), solo si hay renglones, solo desde 768 px y oculta al lector de pantalla (`d-none d-md-flex`, `aria-hidden="true"`): Medicamento, Contadas y "Registradas y diferencia" (3 columnas, porque `_resultado.html` es una sola `col-md-5`). El estado se elige con `cerrado`, del contexto, no comparando `conteo.estado` con una cadena.
 - `<ul class="list-group mb-3" id="renglones">` con `{% include "conteos/_renglon.html" %}` por cada `fila`. Sin renglones (una Entidad sin ningún saldo): "No hay medicamentos registrados de esta entidad. Agrega los que encuentres en el anaquel."
 - Con `form_agregar`: `{% include "conteos/_agregar_form.html" with form=form_agregar %}`, bajo el título "¿Encontraste un medicamento que no está en la lista?".
 - Los botones, dentro de `<div class="acciones-conteo d-flex flex-wrap gap-2">` (44 px, paso 8): "Cerrar conteo" (a `conteos:cierre`, solo si está `EN_PROCESO` y con `perms.conteos.change_conteofisico`) y "Volver a la lista". Lo mismo vale para todos los botones y enlaces con forma de botón de las pantallas del conteo que no estén en un formulario: "Iniciar conteo" en la lista, "Volver al conteo" en `formulario.html`, el cierre y los movimientos del período, y "Ver el historial completo".
@@ -1410,7 +1422,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
 **6.5 La lista, `conteos/lista.html` y `_lista_resultados.html`**, como `historial.html` y `_historial_resultados.html` de TK-04:
 - Filtros en vivo (`id="filtro-conteos"`, `hx-get`, `hx-target="#resultados-conteos"`, `hx-push-url="true"`, `hx-sync="this:replace"`, `hx-trigger="change, submit"`, y el botón "Ver" en `<noscript>`).
 - Con `perms.conteos.add_conteofisico`, el botón "Iniciar conteo", que lleva la Entidad del filtro si hay una (`?entidad=101`).
-- Escritorio: tabla con Conteo (`#2`, enlace al detalle), Residente u Hogar, Período (`{{ c|periodo }}`), Estado, Capturados (`c.renglones`), Con diferencia (`c.con_diferencia`) y Contó. Celular: una tarjeta `list-group-item` por conteo, con lo mismo. Cada renglón con `data-test="conteo"` y `data-conteo="{{ c.pk }}"`.
+- Escritorio: tabla con Conteo (`#2`, enlace al detalle), Residente u Hogar, Período (`{{ c|periodo }}`), Estado, Capturados (`c.renglones`, `data-test="capturados"`), Con diferencia (`c.con_diferencia`, `data-test="con-diferencia"`) y Contó. Celular: una tarjeta `list-group-item` por conteo, con lo mismo. Cada renglón con `data-test="conteo"` y `data-conteo="{{ c.pk }}"`.
 - Sin resultados: "No hay conteos con estos filtros."; paginación de 20, igual que el historial.
 
 **6.6 El cierre, `conteos/cierre.html` y `_cierre.html`** (`<div id="cierre">`), como la corrección de TK-04:
@@ -1418,7 +1430,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
 - `CERRADO` (también después de un `ConteoCerrado`): "El conteo #2 ya está cerrado." en `role="alert"` con `tabindex="-1"` y `autofocus`, y "Volver al conteo", sin formulario.
 - El error general (`ConteoSinRenglones`) arriba del formulario, con el foco (paso 7).
 
-**6.7 Los movimientos del período, `conteos/movimientos.html` y `_movimientos.html`**: el título "Movimientos de {{ medicamento }} de {{ entidad }}, {{ conteo|periodo }}"; por cada Movimiento, la fecha, `#id` y el tipo, la cantidad con signo (+ entra a la Entidad, − sale, como el historial) y `{% include "inventario/_detalle_movimiento.html" %}`. Sin Movimientos: "No hubo movimientos de este medicamento en el período." Al final, el enlace "Ver el historial completo" (`url_historial`). La página completa agrega "Volver al conteo".
+**6.7 Los movimientos del período, `conteos/movimientos.html` y `_movimientos.html`**: el título "Movimientos de {{ medicamento }} de {{ entidad }}, {{ conteo|periodo }}"; por cada Movimiento, la fecha, `#id` y el tipo, la cantidad con signo (+ entra a la Entidad, − sale, como el historial) y `{% include "inventario/_detalle_movimiento.html" %}`. Sin Movimientos: "No hubo movimientos de este medicamento en el período." Con `hay_mas`, el aviso `data-test="tope-movimientos"`: "Se muestran los {{ tope }} movimientos más recientes del período; los demás están en el historial completo." Al final, el enlace "Ver el historial completo" (`url_historial`). La página completa agrega "Volver al conteo".
 
 ```bash
 python scripts/verificar.py --corregir           # djLint formatea las plantillas
