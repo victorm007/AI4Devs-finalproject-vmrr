@@ -34,7 +34,13 @@
 ### 0.2 Requisitos previos
 
 - **HB-10, parte A, cerrada** (`86174c3`), con esta guía ya reconciliada con su cierre (sección 0.5).
-- **El ticket anterior, cerrado.** Un ticket se implementa solo cuando el anterior cerró sus revisiones (readme, sección 6, "Orden de ejecución", paso 5). Según ese orden, TK-05 va "en cualquier hueco" después de TK-07, por ejemplo mientras corre una revisión adversarial de TK-07. Si lo empiezas mientras TK-07 sigue en revisión, coordínalo: el diff que revisa el subagente adversarial no debe mezclar los 2 tickets.
+- **TK-07 cerrado, sus 2 partes con sus revisiones.** Un ticket se implementa solo cuando el anterior cerró sus revisiones (readme, sección 6, "Orden de ejecución", paso 5), y TK-05 va después de TK-07, **nunca en paralelo**. Comparten archivos (guía de TK-07, secciones 1.1 y 1.2): `config/urls.py`, `integracion.md`, `test_selectors.py` de `inventario` y `test_integracion.py`, donde el escenario 9 de TK-07 va antes que el 10 de esta guía. Con los 2 abiertos fallan 4 cosas:
+  - **La huella de `implementar-ticket`:** el `sha256sum -c` de uno falla cuando el otro agrega su escenario a un archivo que tiene congelado.
+  - **El rojo esperado:** el del paso 2 supone que los escenarios 1 a 9 existen y están en verde.
+  - **El entorno Docker:** el paso 1 reconstruye la imagen de `web` y cambia sus montajes, y la base de pruebas es la misma para las 2 sesiones.
+  - **La revisión adversarial:** su diff mezclaría los 2 tickets.
+
+  Mientras corre una revisión de TK-07, esta guía solo se repasa; no se implementa.
 - TK-03 integrado: `buscar_existencias` (punto 9) y la pantalla de Existencias, con la que se compara la API.
 - TK-01: los *fixtures* `datos_demo`, `demo` y `como_app_user` (punto 7) y `v_conciliacion_existencia` (punto 8).
 - El mock cargado en tu base de desarrollo (`make mock`), para la prueba de humo con curl.

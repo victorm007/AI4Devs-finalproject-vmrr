@@ -240,11 +240,26 @@ No se tocan `app/conftest.py`, `pruebas.py`, las migraciones, `conteos/services.
 | `app/apps/inventario/tests/test_esquema.py` | TK-01, TK-06 y sus ajustes (M1, m5) | No lo toca | Sin choque |
 | `openspec/specs/conteos/spec.md`, `inventario/spec.md` | TK-06 y sus ajustes | *Deltas* nuevos al archivar TK-07 | Sin choque: se escriben sobre las specs vivas ya sincronizadas (sección 0.5, fila 2) |
 | `app/apps/vistas.py`, `inventario/views.py` | TK-04 (punto 16) | Mueve `FormularioHtmxMixin` y `url_segura` (*refactor* en verde) | Sin choque |
-| `app/apps/inventario/selectors.py` | TK-03, TK-04 | `desde` y `hasta` en `historial_movimientos` | Sin choque |
-| `app/apps/inventario/forms.py` y las 3 plantillas de los formularios | TK-04 | El foco del error general | Sin choque |
+| `app/config/urls.py` | HB-02, HB-08, HB-09, TK-03; después TK-05 | `include("apps.conteos.urls")` | Sin choque con TK-06. TK-05 agrega después su `include` de `api/v1/` en la misma lista (sección 1.2) |
+| `app/apps/inventario/selectors.py` | TK-03, TK-04; después TK-05 (solo el *docstring* de `buscar_existencias`) | `desde` y `hasta` en `historial_movimientos` | Sin choque con TK-06. TK-05 toca otra función, y va después (sección 1.2) |
+| `app/apps/inventario/forms.py` y las 3 plantillas de los formularios | TK-04; después TK-05 (solo el *docstring* de `FiltroExistenciasForm`) | El foco del error general | Sin choque con TK-06. TK-05 toca otra clase, y va después (sección 1.2) |
 | `app/templates/base.html`, `static/css/app.css`, `static/js/` | HB-08, TK-03, TK-04; después TK-09 | Menú, mensajes, estilos y `avisos.js` | Sin choque. TK-09 agrega después su entrada y su hoja de impresión, y su JS de "Imprimir" va junto a `avisos.js` |
-| `app/apps/inventario/tests/test_views_sin_cache.py`, `test_integracion.py` | TK-03, TK-04, TK-06 (escenario 8) | Agrega casos | Sin choque |
+| `app/apps/inventario/tests/test_views_sin_cache.py` | TK-03, TK-04 | Agrega las pantallas del conteo a `PANTALLAS` | Sin choque |
+| `app/apps/inventario/tests/test_selectors.py` | TK-03, TK-04; después TK-05 (`test_buscar_existencias_acepta_ids`) | Agrega los casos de `desde` y `hasta` | TK-05 agrega su caso al final, después de los de TK-07 (sección 1.2) |
+| `app/apps/inventario/tests/test_integracion.py` | TK-03, TK-04, TK-06 (escenario 8); después TK-05 (escenario 10) | El escenario 9, al final | Choca con TK-05 si van en paralelo: los 2 agregan su escenario al final, y TK-05 además su párrafo en el *docstring*. El 9 va antes que el 10 (sección 1.2) |
+| `docs/tickets/integracion.md` | TK-01, TK-03, TK-04, TK-06; después TK-05 ("Ampliación de TK-05") | El escenario 9, en la tabla y con su resultado esperado | TK-05 agrega después el escenario 10 (sección 1.2) |
 | `readme.md`, `CLAUDE.md`, `docs/tickets/pendientes.md`, `06-tickets-trabajo.md` | Todos los tickets, y HB-10, parte A, que va antes | Al cerrar TK-07 | Documentos comunes: cada ticket los cambia en su propio commit, nunca mezclado con otro |
+
+### 1.2 TK-05 va después, nunca en paralelo
+
+TK-05 (la API de existencias) comparte con TK-07 los archivos de la tabla anterior, y su guía se escribió suponiendo que TK-07 ya cerró. Por eso se implementa cuando cierren las revisiones de las 2 partes de TK-07 (readme, sección 6, "Orden de ejecución", paso 5). Con los 2 abiertos a la vez fallan 4 cosas:
+
+1. **La huella de `implementar-ticket`.** Cada ticket congela sus archivos de tests completos con `sha256sum`. Si uno agrega su escenario a `test_integracion.py` mientras el otro lo tiene congelado, el `sha256sum -c` del otro falla, y el `git status --short -- 'app/**/tests/**'` encuentra tests fuera de su plan. Ninguno de los 2 puede cerrar.
+2. **El rojo esperado.** Esta guía espera "el escenario 9: NoReverseMatch; los 8 anteriores siguen en verde" (paso 2), y la de TK-05 da por hecho que el escenario 9 ya existe. En paralelo, los 2 conteos salen mal, y el escenario 10 quedaría en el archivo antes que el 9.
+3. **El entorno Docker.** TK-05 reconstruye la imagen de `web` (`djangorestframework`, `jsonschema` y `PyYAML`), cambia sus montajes y agrega `apps.api` a `INSTALLED_APPS`. A mitad de TK-07, eso tira sus tests al recolectar o reinicia el contenedor. Además, las 2 sesiones comparten la base de pruebas, que pytest-django crea y destruye en cada corrida.
+4. **La revisión adversarial.** Su diff mezclaría los 2 tickets en el PR, contra la regla del paso 5 del readme.
+
+Mientras corre una revisión de TK-07, solo se escriben fichas y guías, en un commit aparte de solo documentación.
 
 ---
 
