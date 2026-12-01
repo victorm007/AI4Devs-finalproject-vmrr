@@ -2936,6 +2936,42 @@ TK-07 y TK-05 chocan si se implementan en paralelo. (Tras el análisis de los ch
 
 ---
 
+## Prompt 101 — Usuario
+
+Implementar TK-07. (Tras el plan de la parte 1, `tk-07-pantallas-conteo-lectura`, con 3 decisiones abiertas:) Apruebo con tus recomendaciones. (Tras la disputa de un test congelado:) Quitar los rivales.
+
+---
+
+## Respuesta 101 — Claude
+
+**Implementé la parte 1 de TK-07** con la skill `implementar-ticket`: el cambio de OpenSpec `tk-07-pantallas-conteo-lectura`, los tests de `test-writer` congelados por su huella y la implementación de `implementer`. La parte 1 no escribe en los conteos:
+- **Piezas comunes:** `FormularioHtmxMixin` y `url_segura` pasan, sin cambios, de `inventario/views.py` a `apps/vistas.py` (punto 16).
+- **Movimientos de un período:** `historial_movimientos` recibe `desde` y `hasta`, medidos en la hora del hogar. El filtro compara `fecha_hora` con 2 instantes, no con `::date` (punto 17).
+- **Las pantallas:**
+  - La lista de conteos, con filtros en vivo.
+  - El detalle de solo lectura, con una cuadrícula por renglón y las diferencias con signo, color y palabra.
+  - Los Movimientos del período de un renglón.
+  - Los filtros `periodo`, `fecha_hora_larga`, `con_signo`, `resultado` y `clase_diferencia` (punto 19).
+- **Pendientes de TK-04:**
+  - El foco del error general (`solo_errores_generales`, con `role="alert"`, `tabindex="-1"` y `autofocus`) en las 3 plantillas de TK-04.
+  - El menú con el desplegable "Registrar", "Conteos" y `navbar-expand-xl`.
+  - Las 3 pantallas nuevas en `test_views_sin_cache.py`.
+
+**Las 3 decisiones del plan, como las recomendé:**
+1. Los mensajes de error en rojo de `base.html` pasan a la parte 2, porque en la parte 1 ninguna vista emite `messages.error`.
+2. Se corrige la redacción de "Errores del servicio junto a su campo" en la spec de `inventario`.
+3. Siguen esperando 3 pendientes de "Al tocar el archivo": la opción vacía "---------", las notas de prueba repetidas y la plantilla `403.html`.
+
+**La disputa.** `test_el_periodo_usa_los_indices_de_movimiento` exigía los 2 índices compuestos en el `EXPLAIN`, pero con un Medicamento PostgreSQL elige `ix_movimiento_med_fecha`. Eso ya pasaba sin el período. Como decidiste, el test quita los 2 rivales dentro de su transacción, igual que el test de TK-01.
+
+**Documentación:**
+- La guía de TK-07 registra las 3 desviaciones: los mensajes en rojo, el `EXPLAIN` y el período sin `capfirst`.
+- `pendientes.md` quita lo atendido y deja para la parte 2 lo que falta de los pendientes 1, 3 y 7.
+- En el readme, la ficha de TK-07 marca los 4 criterios de la parte 1.
+- `CLAUDE.md` describe las pantallas nuevas.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3937,6 +3973,8 @@ No hay dependencias nuevas.
 
 **Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía). Después atendió la revisión adversarial de `f064942`: la captura sin reemplazar el campo, ADR-0028, el CSRF y el `EXPLAIN` del período, el menú medido y la entrega en 2 partes. Y la revisión acotada de `5e7d800`: agregar con HTMX redirige sin el ancla del renglón, iniciar pasa a la parte de captura (la de lectura no escribe en los conteos), el aviso de conexión se limita a la captura y "Ya registrado" no cuenta los Movimientos corregidos. Y la de `77be9b3`: la marca de pendiente va en el resultado del renglón (igual en las 2 partes), el aviso reconoce la captura aunque la respuesta reemplace el `<form>`, y la parte 1 tiene su propio código de partida.
 
+**Avance:** la parte 1 (`tk-07-pantallas-conteo-lectura`, 1 de diciembre de 2026) está hecha. Incluye la lista, el detalle de solo lectura, los Movimientos del período, `desde` y `hasta` en `historial_movimientos`, el foco del error general en TK-04 y el menú con "Registrar" y "Conteos". Sus 4 criterios de aceptación están marcados. Los que también dependen de la parte 2 (solo lectura, sin sesión, 390 px, `no-store` y CSRF, N+1) se marcan al cerrarla. Los mensajes de error en rojo pasaron a la parte 2 (guía, sección 0.6).
+
 **Contexto.** TK-06 dejó listo el servicio del conteo, pero solo el mock y los tests lo usan. Este ticket le pone pantallas, para que el operador cuente frente al anaquel con el celular en la mano. La regla que más cuida es el conteo a ciegas: un pendiente nunca muestra lo registrado, así el número contado no se acomoda a lo que dice el sistema. Además, cada renglón se guarda al salir del campo, para no perder lo capturado si el operador se interrumpe.
 
 **Descripción técnica**
@@ -4017,15 +4055,15 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Como `operador.demo`, iniciar un conteo de Carmen del 1 al 31 de octubre de 2026 lleva a su detalle `EN_PROCESO`, con Eutirox, Exelon y Paracetamol pendientes y sin lo registrado.
 - [ ] Iniciar otro conteo del Hogar muestra "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro.", con el enlace al conteo 2, y no crea nada.
 - [ ] Del 31 al 1 de octubre, "La fecha de fin no puede ser anterior a la de inicio." en "Hasta", sin conteo nuevo. Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
-- [ ] El conteo 2 muestra Aspirina Protect y Paracetamol "0 · Cuadra", Omeprazol 58 contadas, 59 registradas y "−1 · Faltante" en rojo, y Losartán y Tempra pendientes.
+- [x] El conteo 2 muestra Aspirina Protect y Paracetamol "0 · Cuadra", Omeprazol 58 contadas, 59 registradas y "−1 · Faltante" en rojo, y Losartán y Tempra pendientes.
 - [ ] Capturar 20 Losartán al salir del campo, sin recargar la página, muestra 20 registradas y "0 · Cuadra", y el foco no se pierde; 18 da "−2 · Faltante". Recapturar Omeprazol con 59 da "0 · Cuadra" en el mismo renglón. 2 cambios rápidos guardan el último.
 - [ ] Agregar Ventolin con 2 al conteo de Carmen muestra 0 registradas y "+2 · Sobrante", también con HTMX (la página se recarga con el renglón nuevo y el mensaje).
 - [ ] −1 muestra "La cantidad debe ser 0 o mayor." en el renglón, con el foco en el campo, y no guarda nada; 0.5 y 0 se guardan; "1_0" y "1e2" se rechazan. Si la captura falla por la red o el servidor, aparece el aviso de conexión.
 - [ ] Cerrar el conteo 2 pide confirmación, lo deja "Cerrado" con la fecha y hora de cierre, sin campos ni botones de cambio, y las Existencias del Hogar no cambian. Cerrar un conteo sin renglones muestra "Captura al menos un medicamento antes de cerrar el conteo." con el foco en el aviso.
 - [ ] "Registrar baja" en Omeprazol abre la baja con el Hogar, Omeprazol, 1 y "Diferencia del conteo #2"; "Cancelar" vuelve al conteo. Con motivo `MERMA`, el saldo queda en 58, el renglón conserva 59 registradas y −1 y dice "Ya registrado" con el Movimiento nuevo.
-- [ ] "Movimientos del período" en Omeprazol muestra solo la rotura del 5 de octubre de 2026.
-- [ ] El conteo 1 de María muestra Metformina "0 · Cuadra" y Atorvastatina 0 contadas, 1 registrada y "−1 · Faltante", su nota y "cerrado el 30 de septiembre de 2026 a las 21:30", sin opciones para editarlo.
-- [ ] La lista trae primero el conteo 2 del Hogar ("En proceso", del 1 al 15 de octubre de 2026) y después el conteo 1 de María ("Cerrado", del 1 al 30 de septiembre de 2026), y se filtra en vivo por Entidad y por estado.
+- [x] "Movimientos del período" en Omeprazol muestra solo la rotura del 5 de octubre de 2026.
+- [x] El conteo 1 de María muestra Metformina "0 · Cuadra" y Atorvastatina 0 contadas, 1 registrada y "−1 · Faltante", su nota y "cerrado el 30 de septiembre de 2026 a las 21:30", sin opciones para editarlo.
+- [x] La lista trae primero el conteo 2 del Hogar ("En proceso", del 1 al 15 de octubre de 2026) y después el conteo 1 de María ("Cerrado", del 1 al 30 de septiembre de 2026), y se filtra en vivo por Entidad y por estado.
 - [ ] `consulta.demo` ve la lista y los conteos con sus diferencias, sin campos ni botones de cambio; un `POST` directo a iniciar, capturar, agregar o cerrar responde `403` y no cambia nada.
 - [ ] Sin sesión, cada pantalla lleva al login; si la sesión vence durante una captura con HTMX, la página entera va al login y después vuelve al conteo.
 - [ ] A 390 × 844 no hay desplazamiento horizontal, cada control mide al menos 44 px (también los botones fuera de un formulario), ningún `id` se repite, y el menú queda colapsado por debajo de 1200 px y en una línea desde ahí.

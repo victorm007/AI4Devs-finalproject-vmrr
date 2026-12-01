@@ -17,6 +17,7 @@ from decimal import Decimal
 
 from django import forms
 from django.db.models import Q
+from django.forms.forms import NON_FIELD_ERRORS
 
 from apps.catalogo.models import Medicamento, PrincipioActivo
 from apps.entidades.models import Entidad
@@ -147,6 +148,17 @@ class FormularioBootstrap(forms.Form):
                 primero = False
             else:
                 attrs.pop("autofocus", None)
+
+    @property
+    def solo_errores_generales(self) -> bool:
+        """Hay errores y ninguno es de un campo: el aviso general recibe el foco (TK-07).
+
+        Ejemplo: "Existencia insuficiente: hay 0 dosis disponibles." al corregir una entrada ya
+        consumida no tiene campo; sin esto, el foco quedaba en <body> y el lector de pantalla
+        podía no anunciarlo (revisión acotada de e9fe4eb, m2). Con un error de campo, el foco va
+        a ese campo (add_error) y el aviso general no lo pide.
+        """
+        return bool(self.errors) and set(self.errors) == {NON_FIELD_ERRORS}
 
 
 class NotaField(forms.CharField):

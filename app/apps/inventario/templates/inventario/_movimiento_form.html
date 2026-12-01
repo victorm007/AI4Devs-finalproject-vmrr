@@ -14,7 +14,13 @@
   {# los da el servidor. Sin HTMX, method y action hacen el mismo envío #}
   {% csrf_token %}
   {% if form.non_field_errors %}
-    <div class="alert alert-danger" role="alert" data-test="error-formulario">
+    {# Solo errores generales: el aviso recibe el foco (tabindex="-1", sin entrar al orden del #}
+    {# tabulador). Con un error de campo, el foco va a ese campo (TK-07, pendiente 3 de TK-04) #}
+    <div class="alert alert-danger"
+         role="alert"
+         tabindex="-1"
+         data-test="error-formulario"
+         {% if form.solo_errores_generales %}autofocus{% endif %}>
       {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
     </div>
   {% endif %}

@@ -6,8 +6,10 @@ Nunca bloquean movimiento con select_for_update: app_user no tiene UPDATE (ADR-0
 """
 
 import unicodedata
+from datetime import date, datetime, time, timedelta
 
 from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.utils import timezone
 
 from apps.catalogo.models import Medicamento, MedicamentoPrincipioActivo
 from apps.entidades.models import Entidad
@@ -126,8 +128,22 @@ def movimientos_con_detalle() -> QuerySet[Movimiento]:
     ).annotate(tiene_correccion=Exists(Movimiento.objects.filter(corrige_a=OuterRef("pk"))))
 
 
+def _inicio_del_dia(dia: date) -> datetime:
+    """Las 00:00 del día en la hora del hogar (TIME_ZONE, America/Mexico_City).
+
+    Ejemplo: date(2026, 10, 1) -> 2026-10-01 00:00-06:00 (06:00 en UTC). Así el período se mide
+    en la hora del hogar: una baja de las 20:00 del 30 de septiembre es de septiembre, aunque en
+    UTC ya sea 1 de octubre.
+    """
+    return timezone.make_aware(datetime.combine(dia, time.min), timezone.get_default_timezone())
+
+
 def historial_movimientos(
-    *, entidad: Entidad, medicamento: Medicamento | None = None
+    *,
+    entidad: Entidad,
+    medicamento: Medicamento | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
 ) -> QuerySet[Movimiento]:
     """Movimientos en los que la Entidad es origen o destino, del más reciente al más antiguo.
 
@@ -137,13 +153,26 @@ def historial_movimientos(
     sección 3.3, ADR-0018). El -id desempata 2 Movimientos con la misma hora, para que la
     paginación sea estable.
 
+    desde y hasta (TK-07, los movimientos del período de un renglón del conteo) son fechas de
+    calendario, las 2 incluidas: fecha_hora >= las 00:00 de desde y < las 00:00 del día
+    siguiente a hasta, en la hora del hogar (consulta c de la sección 3.3). Así el filtro
+    compara fecha_hora directamente y sirven ix_movimiento_origen_med_fecha e
+    ix_movimiento_dest_med_fecha; fecha_hora__date daría (fecha_hora AT TIME ZONE ...)::date,
+    que ningún índice cubre (ADR-0018). Sin ellas, devuelve lo mismo que antes.
+
     Ejemplo, con el mock:
         historial_movimientos(entidad=maria)  # 24, 23, 22, 16, 15, 6, 5 (ids)
         historial_movimientos(entidad=maria, medicamento=metformina)  # 24, 23, 22, 15, 5
+        historial_movimientos(entidad=hogar, medicamento=omeprazol,
+                              desde=date(2026, 10, 1), hasta=date(2026, 10, 15))  # 28
     """
     movimientos = movimientos_con_detalle().filter(
         Q(entidad_origen=entidad) | Q(entidad_destino=entidad)
     )
     if medicamento is not None:
         movimientos = movimientos.filter(medicamento=medicamento)
+    if desde is not None:
+        movimientos = movimientos.filter(fecha_hora__gte=_inicio_del_dia(desde))
+    if hasta is not None and hasta < date.max:  # date.max + 1 día no existe: sin tope
+        movimientos = movimientos.filter(fecha_hora__lt=_inicio_del_dia(hasta + timedelta(days=1)))
     return movimientos.order_by("-fecha_hora", "-id")

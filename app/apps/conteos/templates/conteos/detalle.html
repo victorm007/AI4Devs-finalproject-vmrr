@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load conteos_extras %}
+{% block title %}Conteo #{{ conteo.pk }}{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-1">Conteo #{{ conteo.pk }} · {{ conteo.entidad }}</h1>
+  <p class="mb-1">
+    Período: {{ conteo|periodo }}
+    {% if conteo.estado == "CERRADO" %}
+      <span class="badge text-bg-secondary">{{ conteo.get_estado_display }}</span>
+    {% else %}
+      <span class="badge text-bg-primary">{{ conteo.get_estado_display }}</span>
+    {% endif %}
+  </p>
+  <p class="small text-body-secondary mb-2">
+    Contó {{ conteo.usuario.get_full_name|default:conteo.usuario.username }}
+    {% if conteo.cerrado_en %}· cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}{% endif %}
+  </p>
+  {% if conteo.nota %}<p class="text-break" data-test="nota">{{ conteo.nota }}</p>{% endif %}
+  {# Encabezados de la cuadrícula, solo desde 768 px; en el celular cada celda lleva su etiqueta #}
+  <div class="row g-2 px-3 fw-semibold small text-body-secondary d-none d-md-flex"
+       aria-hidden="true">
+    <div class="col-md-4">Medicamento</div>
+    <div class="col-md-3">Contadas</div>
+    <div class="col-md-5">Registradas y diferencia</div>
+  </div>
+  {% if filas %}
+    <ul class="list-group mb-3" id="renglones">
+      {% for fila in filas %}
+        {% include "conteos/_renglon.html" %}
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="text-body-secondary" data-test="sin-renglones">No hay medicamentos registrados de esta entidad.</p>
+  {% endif %}
+  <div class="acciones-conteo d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{% url 'conteos:lista' %}">Volver a la lista</a>
+  </div>
+{% endblock %}

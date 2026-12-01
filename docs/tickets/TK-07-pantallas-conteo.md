@@ -158,7 +158,7 @@ El ticket es uno (5 puntos, una ficha), pero se implementa en **2 cambios de Ope
 | Paso 4 | 4.1 (`solo_errores_generales`); de 4.2, `FiltroConteosForm`; de 4.3, `periodo`, `fecha_hora_larga`, `con_signo`, `resultado` y `clase_diferencia` | De 4.2, `CantidadContadaField`, `IniciarConteoForm`, `CapturaForm`, `AgregarMedicamentoForm` y `CierreForm`; de 4.3, `url_para_resolver` y `nota_de_resolucion`; 4.4 (`movimientos_del_conteo`) |
 | Paso 5 | `Fila`; `ConteoMixin` con `conteo`, `url_detalle` y un `fila()` que solo envuelve el renglón (`Fila(renglon=renglon)`); `ListaConteosView`, `DetalleConteoView` (sin `puede_capturar` ni `form_agregar` en el contexto) y `MovimientosDelPeriodoView`; las 3 rutas y el `include` | `PERMISOS_CAPTURA`; en `ConteoMixin`, `resueltos`, `puede_capturar`, `conteo_cerrado` y el `fila()` completo; en `DetalleConteoView`, `puede_capturar` y `form_agregar`; `IniciarConteoView`, `CapturaBaseView`, `CapturarRenglonView`, `AgregarMedicamentoView` y `CierreConteoView`, y sus 4 rutas |
 | Paso 6 | 6.1 `_renglon.html` completo (sin `fila.form`, dibuja la rama de solo lectura: paso 5) y `_resultado.html` (sin `fila.url_resolver` ni `fila.resuelto_con`, que valen `""` y `[]`); 6.2 sin la ayuda, "Agregar" ni "Cerrar conteo"; 6.5 sin "Iniciar conteo"; 6.7 | 6.1 `_captura_form.html` y `_captura_corregida.html` (`_renglon.html` no cambia); lo que falta de 6.2 y 6.5; 6.3, 6.4 y 6.6 |
-| Paso 7 | El aviso general en las 3 plantillas de TK-04 y los mensajes de error en rojo de `base.html` | El aviso general en `_iniciar_form.html`, `_agregar_form.html` y `_cierre.html` |
+| Paso 7 | El aviso general en las 3 plantillas de TK-04 | El aviso general en `_iniciar_form.html`, `_agregar_form.html` y `_cierre.html`, y los mensajes de error en rojo de `base.html` (se movieron de la parte 1: ahí ninguna vista emitía `messages.error`, y su test, `test_capturar_en_un_conteo_que_otro_cerro`, es de esta parte) |
 | Paso 8 | El menú y los estilos | `#aviso-conexion` y `static/js/avisos.js` (solo escucha la captura) |
 | Paso 9 | — | Todo (el escenario 9) |
 | Tests | 3.1; de 3.2, los 3 de los filtros de presentación (`test_periodo_en_palabras`, `test_fecha_hora_larga_en_la_hora_del_hogar` y `test_diferencia_con_signo_palabra_y_clase`) y `test_solo_errores_generales`; de 3.3, los 4 de la lista y `test_permisos_de_la_lista`; de 3.4, los marcados con **(1)**; 3.5; de 3.6, la lista, el detalle y los movimientos; de 3.9, `test_movimientos_del_periodo_sin_recargar`, `test_el_foco_va_al_error_general_de_la_correccion` y `test_menu_en_una_linea_o_colapsado` | El resto de 3.2, 3.3 y 3.4; de 3.6, iniciar, agregar y cierre; 3.7 (los 8 `POST`); 3.8; el resto de 3.9 |
@@ -169,6 +169,11 @@ El ticket es uno (5 puntos, una ficha), pero se implementa en **2 cambios de Ope
 **Si la parte 2 pasa de ~400 líneas de Python** (con iniciar ahora en ella; revisión de `77be9b3`, *nit*), se parte otra vez, con la misma regla de no dejar un conteo sin salida: 2a, iniciar, la captura y el cierre; 2b, agregar, "Registrar baja/entrada" con "Ya registrado" (4.3 `url_para_resolver` y 4.4) y el escenario 9. Se decide al terminar el plan de la parte 2, contando el código de los pasos 4 a 6 que le tocan.
 
 La parte 1 no se despliega sola en el servidor del hogar (HB-10, parte B): sin la parte 2, no hay forma de crear conteos para consultarlos. Se revisa con los conteos 1 y 2 del mock.
+
+**La parte 1 está hecha** (`tk-07-pantallas-conteo-lectura`, 1 de diciembre de 2026). Se desvió de esta guía en 3 puntos, ya corregidos aquí:
+- Los mensajes de error en rojo de `base.html` pasaron a la parte 2 (paso 7 de la tabla de arriba).
+- `test_el_periodo_usa_los_indices_de_movimiento` quita `ix_movimiento_med_fecha` y `brin_movimiento_fecha` antes del `EXPLAIN` (sección 3.1). Con un Medicamento, PostgreSQL prefiere `ix_movimiento_med_fecha`, como en el test de TK-01.
+- El detalle dice "Período: del 1 al 15 de octubre de 2026", sin `capfirst` (sección 6.2): los tests buscan el período en minúscula, igual que en la lista.
 
 ---
 
@@ -1378,7 +1383,7 @@ Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on..
 > El `<label>` dice "Contadas" a la vista y "Contadas de Omeprazol 20 mg" al lector de pantalla (el resto va en `visually-hidden`): en el celular, el nombre ya está arriba y no se repite. Desde 768 px, la clase `etiqueta` (paso 8) oculta también "Contadas", porque ahí se ve la fila de encabezados. "Ya registrado: #29" sale de `movimientos_del_conteo` (paso 4.4): avisa que la diferencia ya tiene un Movimiento con la nota del conteo y sin corregir, y el botón sigue, porque a veces hace falta otro.
 
 **6.2 El detalle, `conteos/detalle.html`:**
-- Título "Conteo #2 · {{ conteo.entidad }}"; debajo, `{{ conteo|periodo|capfirst }}`, el estado como *badge* ("En proceso" o "Cerrado"), quién contó y, si está cerrado, "cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}". La nota, si la hay (`data-test="nota"`, `text-break`).
+- Título "Conteo #2 · {{ conteo.entidad }}"; debajo, "Período: {{ conteo|periodo }}" (sin `capfirst`: así quedó en la parte 1), el estado como *badge* ("En proceso" o "Cerrado"), quién contó y, si está cerrado, "cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}". La nota, si la hay (`data-test="nota"`, `text-break`).
 - Con `puede_capturar`, una línea de ayuda: "Escribe cuántas dosis hay en el anaquel. Cada renglón se guarda al salir del campo, y lo registrado aparece después de capturarlo."
 - La fila de encabezados, solo desde 768 px y oculta al lector de pantalla (`d-none d-md-flex`, `aria-hidden="true"`): Medicamento, Contadas, Registradas, Diferencia.
 - `<ul class="list-group mb-3" id="renglones">` con `{% include "conteos/_renglon.html" %}` por cada `fila`. Sin renglones (una Entidad sin ningún saldo): "No hay medicamentos registrados de esta entidad. Agrega los que encuentres en el anaquel."
@@ -1657,7 +1662,12 @@ def test_el_periodo_se_mide_en_la_hora_del_hogar(como_app_user):
 
 @pytest.mark.lento
 def test_el_periodo_usa_los_indices_de_movimiento(demo):
-    # Revisión de f064942, M4: el filtro compara fecha_hora, no fecha_hora::date (ADR-0018)
+    # Revisión de f064942, M4: el filtro compara fecha_hora, no fecha_hora::date (ADR-0018).
+    # Con un Medicamento, PostgreSQL prefiere ix_movimiento_med_fecha (también sirve): se quitan
+    # los 2 rivales dentro de la transacción, como test_los_movimientos_de_un_periodo_usan_indice
+    # de test_esquema.py (disputa de la parte 1, aceptada el 1 de diciembre de 2026)
+    ejecutar_sql("DROP INDEX ix_movimiento_med_fecha")
+    ejecutar_sql("DROP INDEX brin_movimiento_fecha")
     ejecutar_sql("ANALYZE movimiento")
     ejecutar_sql("SET LOCAL enable_seqscan = off")
     ejecutar_sql("SET LOCAL enable_indexscan = off")

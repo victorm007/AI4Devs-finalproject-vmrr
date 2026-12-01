@@ -6,12 +6,16 @@
   {# de MovimientoEsCorreccion y MovimientoYaCorregido del servicio, que lo vuelve a validar #}
   {% if movimiento.corrige_a_id %}
     <div class="alert alert-warning"
-         role="status"
+         role="alert"
+         tabindex="-1"
+         autofocus
          data-test="no-se-puede-corregir">Una corrección no se puede corregir.</div>
     <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
   {% elif movimiento.tiene_correccion %}
     <div class="alert alert-warning"
-         role="status"
+         role="alert"
+         tabindex="-1"
+         autofocus
          data-test="no-se-puede-corregir">Este movimiento ya fue corregido.</div>
     <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
   {% else %}

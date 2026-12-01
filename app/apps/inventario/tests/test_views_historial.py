@@ -19,6 +19,12 @@ test_views_movimientos.py.
 
 Rojo esperado: NoReverseMatch ('historial' o 'correccion' is not a valid view function or
 pattern name) en cada test, porque las rutas se resuelven dentro de los tests.
+
+TK-07, parte 1 (al final del archivo): el aviso que impide corregir y el error general de la
+corrección reciben el foco (pendiente 3 de TK-04; Scenarios "El aviso de 'ya corregido' recibe
+el foco" y "El error general recibe el foco"). Rojo esperado: los avisos de _correccion.html
+llevan role="status" y no tienen tabindex ni autofocus, y el aviso general de
+_correccion_form.html no tiene role="alert", tabindex ni autofocus.
 """
 
 from datetime import date
@@ -1016,3 +1022,87 @@ def test_historial_con_medicamento_invalido(consulta, demo, medicamento):
     # Se conserva la Entidad: el título es el de María
     titulos = [texto_de(t) for t in buscar(arbol(respuesta), "h2", data_test="entidad-historial")]
     assert titulos and set(titulos) == {MARIA}, respuesta.content.decode()
+
+
+# ---------------------------------------------------------------------------------------------
+# El foco del aviso y del error general (TK-07, parte 1; pendiente 3 de TK-04)
+#
+# Los 2 avisos de _correccion.html que impiden corregir (data-test="no-se-puede-corregir": "Este
+# movimiento ya fue corregido." y "Una corrección no se puede corregir.") pasan de role="status"
+# a role="alert", con tabindex="-1" y autofocus, para que HTMX les dé el foco tras el
+# intercambio. El aviso general de _correccion_form.html (data-test="error-formulario") lleva
+# role="alert", tabindex="-1" y autofocus solo si el formulario tiene únicamente errores
+# generales (form.solo_errores_generales); entonces ningún campo lleva autofocus. html.parser
+# deja un atributo sin valor (autofocus) con el valor None: se comprueba que la clave esté.
+#
+# Rojo esperado: role es "status" (o falta) y faltan tabindex y autofocus.
+# ---------------------------------------------------------------------------------------------
+
+
+def aviso_con_foco(nodo) -> None:
+    """El nodo es un aviso que se anuncia y recibe el foco."""
+    atributos = nodo["attrs"]
+    assert atributos.get("role") == "alert", atributos
+    assert atributos.get("tabindex") == "-1", atributos
+    assert "autofocus" in atributos, atributos
+
+
+@pytest.mark.parametrize(
+    ("pk", "mensaje"), [(22, YA_CORREGIDO), (23, ES_CORRECCION)], ids=["ya-corregido", "correccion"]
+)
+def test_el_aviso_de_ya_corregido_recibe_el_foco(operador, pk, mensaje):
+    # Scenario: El aviso de "ya corregido" recibe el foco (revisión acotada de e9fe4eb, menor 2);
+    # el mismo trato para "Una corrección no se puede corregir."
+    confirmacion = operador.get(url_correccion(pk))
+    assert confirmacion.status_code == 200
+    avisos = buscar(arbol(confirmacion), data_test="no-se-puede-corregir")
+    assert len(avisos) == 1, confirmacion.content.decode()
+    assert texto_de(avisos[0]) == mensaje, texto_de(avisos[0])
+    aviso_con_foco(avisos[0])
+    # Control: sin botón de confirmar, así que el aviso es lo único que se puede enfocar
+    assert not boton_confirmar(confirmacion)
+    # También en el fragmento que responde HTMX al intentar corregir
+    respuesta = operador.post(url_correccion(pk), headers=HTMX)
+    assert respuesta.status_code == 200
+    contenedor = es_fragmento_de_correccion(respuesta)
+    avisos = buscar(contenedor, data_test="no-se-puede-corregir")
+    assert len(avisos) == 1, respuesta.content.decode()
+    assert texto_de(avisos[0]) == mensaje
+    aviso_con_foco(avisos[0])
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK
+
+
+@pytest.mark.parametrize("cabeceras", [{}, HTMX], ids=["pagina", "htmx"])
+def test_el_error_general_de_la_correccion_recibe_el_foco(operador, demo, cabeceras):
+    # Scenario: El error general recibe el foco (revisión acotada de e9fe4eb, menor 2): corregir
+    # una entrada ya consumida (como test_corregir_una_entrada_ya_consumida)
+    omeprazol = demo.med["Omeprazol"]
+    entrada = entrada_de(demo, demo.carmen, omeprazol, "10")
+    services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.carmen,
+        medicamento=omeprazol,
+        cantidad=Decimal("10"),
+        motivo=demo.motivo["CONSUMO"],
+    )
+    antes = Movimiento.objects.count()
+    respuesta = operador.post(url_correccion(entrada.pk), headers=cabeceras)
+    assert respuesta.status_code == 200
+    # Control: el error es general (sin campo), como en TK-04
+    formulario = respuesta.context["form"]
+    assert any("Existencia insuficiente" in error for error in formulario.non_field_errors())
+    assert not [campo for campo in formulario.errors if campo != "__all__"], formulario.errors
+    raiz = arbol(respuesta)
+    arriba = buscar(raiz, data_test="error-formulario")
+    assert len(arriba) == 1, respuesta.content.decode()
+    assert "Existencia insuficiente" in texto_de(arriba[0]), texto_de(arriba[0])
+    assert {"alert", "alert-danger"} <= set(arriba[0]["attrs"].get("class", "").split())
+    aviso_con_foco(arriba[0])
+    # El campo "Nota" no se lleva el foco: el aviso es el único con autofocus
+    notas = buscar(raiz, name="nota")
+    assert len(notas) == 1, respuesta.content.decode()
+    assert "autofocus" not in notas[0]["attrs"], notas[0]["attrs"]
+    con_autofocus = [n for n in nodos(raiz) if "autofocus" in n["attrs"]]
+    assert con_autofocus == [arriba[0]], [n["attrs"] for n in con_autofocus]
+    assert Movimiento.objects.count() == antes
+    assert saldo(demo.carmen, omeprazol) == Decimal("0")

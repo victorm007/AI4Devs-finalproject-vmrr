@@ -1,0 +1,44 @@
+{% load conteos_extras inventario_extras %}
+{# Lo registrado y la diferencia de un renglón (TK-07): resaltada con color y con palabra, #}
+{# porque en blanco y negro el color no se ve. Un pendiente no muestra ninguna de las 2 #}
+{% with r=fila.renglon m=fila.renglon.medicamento %}
+  <div id="resultado-{{ m.pk }}"
+       class="col-12 col-md-5 d-flex flex-wrap align-items-center gap-2"
+       {% if oob %}hx-swap-oob="true"{% endif %}>
+    {% if r.pendiente %}
+      {# La marca va aquí y no en el <li>: al guardar, este <div> se reemplaza y la marca se va #}
+      <span class="text-body-secondary" data-test="pendiente">Pendiente de contar</span>
+    {% else %}
+      <span><span class="etiqueta">Registradas: </span><span data-test="registradas">{{ r.cantidad_sistema|dosis }}</span></span>
+      <span class="badge {{ r.diferencia|clase_diferencia }}"
+            data-test="diferencia">{{ r.diferencia|con_signo }} · {{ r.diferencia|resultado }}</span>
+    {% endif %}
+    {% if r.diferencia %}
+      <span class="acciones-conteo d-flex flex-wrap gap-2">
+        {% if fila.url_resolver %}
+          <a class="btn btn-sm btn-outline-danger"
+             href="{{ fila.url_resolver }}"
+             data-test="resolver">
+            {% if r.diferencia < 0 %}
+              Registrar baja
+            {% else %}
+              Registrar entrada
+            {% endif %}
+          </a>
+        {% endif %}
+        {% if perms.inventario.view_movimiento %}
+          <a class="btn btn-sm btn-outline-secondary"
+             href="{% url 'conteos:movimientos' conteo.pk m.pk %}"
+             hx-get="{% url 'conteos:movimientos' conteo.pk m.pk %}"
+             hx-target="#movimientos-{{ m.pk }}"
+             data-test="ver-movimientos">Movimientos del período</a>
+        {% endif %}
+      </span>
+      {% if fila.resuelto_con %}
+        <span class="small text-body-secondary" data-test="resuelto-con">
+          Ya registrado: #{{ fila.resuelto_con|join:", #" }}
+        </span>
+      {% endif %}
+    {% endif %}
+  </div>
+{% endwith %}

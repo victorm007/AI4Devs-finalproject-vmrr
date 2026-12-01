@@ -17,7 +17,7 @@
     {% block extra_head %}{% endblock %}
   </head>
   <body class="bg-light">
-    <nav class="navbar navbar-expand-md navbar-dark bg-primary mb-4">
+    <nav class="navbar navbar-expand-xl navbar-dark bg-primary mb-4">
       <div class="container">
         <span class="navbar-brand">Medicamentos del Hogar</span>
         {% if user.is_authenticated %}
@@ -44,15 +44,33 @@
                   <a class="nav-link" href="{% url 'inventario:historial' %}">Historial</a>
                 </li>
               {% endif %}
+              {# Los 3 registros, en el desplegable "Registrar": con 5 entradas la barra cabe en una #}
+              {# línea desde 1200 px (TK-07, decisión 6). Lo abre bootstrap.bundle.min.js, sin #}
+              {# JavaScript en línea #}
               {% if perms.inventario.add_movimiento %}
-                <li class="nav-item">
-                  <a class="nav-link" href="{% url 'inventario:entrada' %}">Registrar entrada</a>
+                <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle"
+                     href="#"
+                     role="button"
+                     data-bs-toggle="dropdown"
+                     aria-expanded="false">Registrar</a>
+                  <ul class="dropdown-menu">
+                    <li>
+                      <a class="dropdown-item" href="{% url 'inventario:entrada' %}">Registrar entrada</a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="{% url 'inventario:transferencia' %}">Transferencia</a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item" href="{% url 'inventario:baja' %}">Baja</a>
+                    </li>
+                  </ul>
                 </li>
+              {% endif %}
+              {# Conteos (TK-07): la lista, para los 2 grupos #}
+              {% if perms.conteos.view_conteofisico %}
                 <li class="nav-item">
-                  <a class="nav-link" href="{% url 'inventario:transferencia' %}">Transferencia</a>
-                </li>
-                <li class="nav-item">
-                  <a class="nav-link" href="{% url 'inventario:baja' %}">Baja</a>
+                  <a class="nav-link" href="{% url 'conteos:lista' %}">Conteos</a>
                 </li>
               {% endif %}
               {% block menu %}{% endblock %}

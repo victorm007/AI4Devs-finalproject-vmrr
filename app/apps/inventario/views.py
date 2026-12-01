@@ -7,14 +7,19 @@ mensaje en el campo que la causó (punto de integración 10).
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.functional import cached_property
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import FormView, ListView
-from django_htmx.http import HttpResponseClientRedirect, push_url, reswap
+from django_htmx.http import push_url, reswap
 
-from apps.vistas import HtmxLoginMixin, PaginaToleranteMixin, SinCacheMixin
+from apps.vistas import (
+    FormularioHtmxMixin,
+    HtmxLoginMixin,
+    PaginaToleranteMixin,
+    SinCacheMixin,
+    url_segura,
+)
 
 from . import services
 from .exceptions import (
@@ -52,22 +57,6 @@ CAMPO_DEL_ERROR = {
 def url_historial(entidad) -> str:
     """El historial de una Entidad: a donde vuelve cada formulario al guardar (PRG)."""
     return f"{reverse('inventario:historial')}?entidad={entidad.pk}"
-
-
-def url_segura(request, url):
-    """La URL si es una ruta del mismo sitio ("/existencias/?q=eutirox"); si no, None.
-
-    Para el parámetro volver, al que lleva "Cancelar" (ajustes de la revisión manual de TK-04,
-    decisión 2). Rechaza otro sitio ("https://...", "//...", "/\\..."), "javascript:..." y lo
-    que no empiece con "/".
-    """
-    if not url or not url.startswith("/") or url.startswith(("//", "/\\")):
-        return None
-    if not url_has_allowed_host_and_scheme(
-        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return None
-    return url
 
 
 class ExistenciasView(
@@ -115,22 +104,6 @@ class ExistenciasView(
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(form=self.form, **kwargs)
-
-
-class FormularioHtmxMixin(HtmxLoginMixin):
-    """Con HTMX, un error responde solo el formulario, y guardar responde HX-Redirect (PRG).
-
-    Sin HTMX, la página completa y un 302: el mismo formulario funciona con un envío normal.
-    """
-
-    fragmento: str
-
-    def get_template_names(self):
-        return [self.fragmento] if self.es_fragmento() else [self.template_name]
-
-    def redirigir(self, url):
-        # Un 302 lo seguiría HTMX por dentro y metería el historial en el formulario
-        return HttpResponseClientRedirect(url) if self.es_fragmento() else redirect(url)
 
 
 class RegistrarMovimientoView(

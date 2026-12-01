@@ -1,17 +1,27 @@
-"""Ninguna pantalla del inventario se guarda en el navegador (TK-04, criterio 13).
+"""Ninguna pantalla del inventario ni del conteo se guarda en el navegador (TK-04 y TK-07).
 
 Capa HTTP: URL + vista + plantilla con el cliente de pruebas de Django, sobre el dataset mock y
-como app_user (como_app_user). Cada pantalla (Existencias, los 3 formularios, el historial y la
-corrección de #24) responde con Cache-Control no-store y Vary con HX-Request y
-HX-History-Restore-Request (SinCacheMixin, punto de integración 16; revisión acotada de TK-03,
-menor 4; ADR-0002 y ADR-0021), también en su redirección al login. Al terminar cada test,
-v_conciliacion_existencia queda vacía.
+como app_user (como_app_user). Cada una de las 9 pantallas responde con Cache-Control no-store y
+Vary con HX-Request y HX-History-Restore-Request (SinCacheMixin, punto de integración 16;
+revisión acotada de TK-03, menor 4; ADR-0002 y ADR-0021), también en su redirección al login:
+- Las 6 de TK-04 (criterio 13): Existencias, los 3 formularios, el historial y la corrección de
+  #24.
+- Las 3 de lectura del conteo de TK-07, parte 1 (pendiente 1; Scenario "Sin caché en las
+  pantallas del conteo"): la lista, el detalle del conteo 2 y los Movimientos del período de
+  Omeprazol (id 5) en el conteo 2.
+Al terminar cada test, v_conciliacion_existencia queda vacía.
 
-Cuando TK-07, TK-09 y TK-11 agreguen pantallas, agregan su URL a PANTALLAS.
+Cuando TK-07 (parte 2), TK-09 y TK-11 agreguen pantallas, agregan su URL a PANTALLAS (y, si
+también las ve consulta.demo, a DE_LOS_2_GRUPOS).
 
-Rojo esperado: NoReverseMatch en los casos de las 5 rutas nuevas (entrada, transferencia,
-baja, historial y correccion). Los 3 casos de inventario:existencias (uno por test) nacen en
-verde: son de regresión, porque TK-03 ya responde así y la tarea 1.1 (los mixins) lo conserva.
+Rojo esperado (TK-04): NoReverseMatch en los casos de las 5 rutas nuevas (entrada,
+transferencia, baja, historial y correccion). Los 3 casos de inventario:existencias (uno por
+test) nacen en verde: son de regresión, porque TK-03 ya responde así y la tarea 1.1 (los mixins)
+lo conserva.
+
+Rojo esperado (TK-07, parte 1): NoReverseMatch ('conteos' is not a registered namespace) en los
+casos del conteo (conteos, conteo y movimientos-del-periodo de cada test). Los casos de las 6
+pantallas de TK-04 siguen en verde: son de regresión.
 """
 
 import pytest
@@ -29,8 +39,33 @@ PANTALLAS = [
     ("inventario:baja", {}),
     ("inventario:historial", {}),
     ("inventario:correccion", {"pk": 24}),
+    # TK-07, parte 1: las 3 pantallas de lectura del conteo (Scenario "Sin caché en las
+    # pantallas del conteo"); los ids son los del mock (conteo 2 del Hogar, Omeprazol 5)
+    ("conteos:lista", {}),
+    ("conteos:detalle", {"pk": 2}),
+    ("conteos:movimientos", {"pk": 2, "medicamento_id": 5}),
 ]
-IDS = ["existencias", "entrada", "transferencia", "baja", "historial", "correccion"]
+IDS = [
+    "existencias",
+    "entrada",
+    "transferencia",
+    "baja",
+    "historial",
+    "correccion",
+    "conteos",
+    "conteo",
+    "movimientos-del-periodo",
+]
+
+# Las que también ve consulta.demo (Solo lectura)
+DE_LOS_2_GRUPOS = [
+    ("inventario:existencias", {}),
+    ("inventario:historial", {}),
+    ("conteos:lista", {}),
+    ("conteos:detalle", {"pk": 2}),
+    ("conteos:movimientos", {"pk": 2, "medicamento_id": 5}),
+]
+IDS_DE_LOS_2_GRUPOS = ["existencias", "historial", "conteos", "conteo", "movimientos-del-periodo"]
 
 
 @pytest.fixture
@@ -76,11 +111,7 @@ def test_tampoco_la_redireccion_al_login(client, datos_demo, nombre, kwargs):
     assert "no-store" in respuesta.get("Cache-Control", ""), respuesta.get("Cache-Control")
 
 
-@pytest.mark.parametrize(
-    ("nombre", "kwargs"),
-    [("inventario:existencias", {}), ("inventario:historial", {})],
-    ids=["existencias", "historial"],
-)
+@pytest.mark.parametrize(("nombre", "kwargs"), DE_LOS_2_GRUPOS, ids=IDS_DE_LOS_2_GRUPOS)
 def test_las_pantallas_de_los_2_grupos_tampoco_para_solo_lectura(consulta, nombre, kwargs):
     # Scenario: Sin caché en las 6 pantallas (TK-04, criterio 13): las que también ve
     # consulta.demo responden igual con su sesión

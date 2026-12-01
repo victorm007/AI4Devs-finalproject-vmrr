@@ -21,6 +21,11 @@ obligatorio con aria-invalid, sin CORRECCION y solo activos, destinos activos, o
 egresados, Medicamentos activos salvo en la Baja y FiltroHistorialForm. Rojo esperado:
 AttributeError en cada test nuevo, porque forms no tiene CantidadField, EntradaForm...; los de
 TK-03 siguen en verde (se usan por el módulo, sin importar los nombres).
+
+TK-07, parte 1 (al final del archivo): test_solo_errores_generales, la propiedad
+FormularioBootstrap.solo_errores_generales que decide si el aviso general lleva el foco
+(Scenario "Errores generales y de campo"). Rojo esperado: AttributeError, porque los formularios
+no tienen solo_errores_generales; los demás tests siguen en verde.
 """
 
 from datetime import date
@@ -682,3 +687,52 @@ def test_errores_con_aria_describedby_y_foco_en_el_primero(como_app_user):
     assert 'aria-describedby="error-cantidad"' in html, html
     assert "autofocus" in html, html
     assert "autofocus" not in str(formulario["motivo_baja"])
+
+
+# ---------------------------------------------------------------------------------------------
+# El foco del error general (TK-07, parte 1; pendiente 3 de TK-04)
+#
+# FormularioBootstrap.solo_errores_generales es una propiedad booleana: True si el formulario
+# tiene errores y todos son generales (NON_FIELD_ERRORS, sin campo). Las plantillas de TK-04
+# (_movimiento_form.html y _correccion_form.html) la usan para poner autofocus en el aviso
+# general solo cuando no hay ningún campo con error, que entonces se lleva el foco (Scenario
+# "Errores generales y de campo" del delta tk-07-pantallas-conteo-lectura/specs/inventario).
+#
+# Rojo esperado: AttributeError ('CorreccionForm' / 'BajaForm' object has no attribute
+# 'solo_errores_generales').
+# ---------------------------------------------------------------------------------------------
+
+
+def test_solo_errores_generales(como_app_user):
+    # Scenario: Errores generales y de campo (TK-07, descripción técnica 6)
+    demo = como_app_user
+    sin_errores = formularios.CorreccionForm({})
+    # Control: los formularios de TK-04 son FormularioBootstrap, y este es válido
+    assert isinstance(sin_errores, formularios.FormularioBootstrap)
+    assert sin_errores.is_valid(), sin_errores.errors
+    assert sin_errores.solo_errores_generales is False
+
+    # Solo un error general (así pone la vista la excepción del servicio sin campo)
+    general = formularios.CorreccionForm({})
+    assert general.is_valid()
+    general.add_error(None, "Existencia insuficiente: hay 0 dosis disponibles.")
+    assert general.non_field_errors()  # control: el error quedó como general
+    assert general.solo_errores_generales is True
+
+    # Solo un error de campo: el foco va al campo, no al aviso
+    de_campo = formularios.BajaForm(
+        data={"origen": demo.hogar.pk, "medicamento": demo.med["Paracetamol"].pk, "cantidad": "1"}
+    )
+    assert isinstance(de_campo, formularios.FormularioBootstrap)
+    assert not de_campo.is_valid()
+    assert set(de_campo.errors) == {"motivo_baja"}  # control
+    assert de_campo.solo_errores_generales is False
+
+    # Un error general y uno de campo a la vez: tampoco
+    los_dos = formularios.BajaForm(
+        data={"origen": demo.hogar.pk, "medicamento": demo.med["Paracetamol"].pk, "cantidad": "1"}
+    )
+    assert not los_dos.is_valid()
+    los_dos.add_error(None, "Existencia insuficiente: hay 0 dosis disponibles.")
+    assert los_dos.non_field_errors() and "motivo_baja" in los_dos.errors  # control
+    assert los_dos.solo_errores_generales is False

@@ -14,6 +14,7 @@ urlpatterns = [
     # La raíz es la consulta de Existencias (TK-03); sin sesión, esa pantalla pide el login
     path("", RedirectView.as_view(pattern_name="inventario:existencias")),
     path("", include("apps.inventario.urls")),
+    path("", include("apps.conteos.urls")),
     path(
         "accounts/login/",
         auth_views.LoginView.as_view(redirect_authenticated_user=True),

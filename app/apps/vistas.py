@@ -1,4 +1,4 @@
-"""Comportamiento común de las pantallas (TK-04; revisión acotada de TK-03, menor 4).
+"""Comportamiento común de las pantallas (TK-04 y TK-07; revisión acotada de TK-03, menor 4).
 
 - SinCacheMixin: ninguna respuesta se guarda en el navegador (Cache-Control: no-store) y todas
   varían según las cabeceras de HTMX (ADR-0002, ADR-0021).
@@ -6,15 +6,22 @@
   primera, en vez de un 404 que HTMX no muestra.
 - HtmxLoginMixin: sin sesión, una petición HTMX recibe HX-Redirect al login, en vez del login
   metido dentro del fragmento.
+- FormularioHtmxMixin: con HTMX, un error responde solo el formulario y guardar responde
+  HX-Redirect; sin HTMX, la página completa y un 302.
+- url_segura: el parámetro volver ("Cancelar") solo se acepta si es una ruta del mismo sitio.
 
-Van antes de LoginRequiredMixin en la lista de clases, para envolver también su redirección.
+Los mixins van antes de LoginRequiredMixin en la lista de clases, para envolver también su
+redirección. FormularioHtmxMixin y url_segura se movieron aquí desde inventario/views.py en TK-07
+(punto de integración 16), para que las pantallas del conteo no importen de las vistas de otra
+app.
 """
 
 from django.conf import settings
 from django.http import QueryDict
-from django.shortcuts import resolve_url
+from django.shortcuts import redirect, resolve_url
 from django.utils.cache import patch_vary_headers
 from django.utils.decorators import method_decorator
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django_htmx.http import HttpResponseClientRedirect
 
@@ -68,3 +75,35 @@ class HtmxLoginMixin:
             login = resolve_url(self.get_login_url() or settings.LOGIN_URL)
             return HttpResponseClientRedirect(f"{login}?{consulta.urlencode(safe='/')}")
         return super().handle_no_permission()
+
+
+def url_segura(request, url):
+    """La URL si es una ruta del mismo sitio ("/existencias/?q=eutirox"); si no, None.
+
+    Para el parámetro volver, al que lleva "Cancelar" (ajustes de la revisión manual de TK-04,
+    decisión 2). Rechaza otro sitio ("https://...", "//...", "/\\..."), "javascript:..." y lo
+    que no empiece con "/".
+    """
+    if not url or not url.startswith("/") or url.startswith(("//", "/\\")):
+        return None
+    if not url_has_allowed_host_and_scheme(
+        url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return None
+    return url
+
+
+class FormularioHtmxMixin(HtmxLoginMixin):
+    """Con HTMX, un error responde solo el formulario, y guardar responde HX-Redirect (PRG).
+
+    Sin HTMX, la página completa y un 302: el mismo formulario funciona con un envío normal.
+    """
+
+    fragmento: str
+
+    def get_template_names(self):
+        return [self.fragmento] if self.es_fragmento() else [self.template_name]
+
+    def redirigir(self, url):
+        # Un 302 lo seguiría HTMX por dentro y metería el historial en el formulario
+        return HttpResponseClientRedirect(url) if self.es_fragmento() else redirect(url)

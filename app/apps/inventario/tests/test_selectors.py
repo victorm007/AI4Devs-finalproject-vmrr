@@ -30,9 +30,17 @@ TK-04 (historial_movimientos, al final del archivo): orden, filtro por Medicamen
 destino, desempate por id, marcas de corrección, N+1 y el EXPLAIN lento de la consulta c. Rojo
 esperado: AttributeError en cada test nuevo, porque selectors no tiene historial_movimientos; los
 de TK-03 siguen en verde (se llama por el módulo, sin importar el nombre).
+
+TK-07, parte 1 (al final del archivo): historial_movimientos con desde y hasta, fechas de
+calendario incluidas en la hora del hogar (punto de integración 17): el período del conteo 2, la
+baja 15 que en UTC ya es de octubre, cada límite solo, date.max, N+1 y el EXPLAIN lento con los 2
+índices de la consulta c y sin convertir la fecha y hora. Rojo esperado: TypeError
+(historial_movimientos() got an unexpected keyword argument 'desde' o 'hasta') en cada test nuevo,
+salvo test_historial_sin_periodo_no_cambia, que nace en verde: es de regresión (sin desde ni
+hasta, el historial de TK-04 no cambia).
 """
 
-from datetime import date
+from datetime import UTC, date
 from decimal import Decimal
 
 import pytest
@@ -478,3 +486,171 @@ def test_historial_usa_los_indices_de_movimiento(demo):
     plan = consulta.explain()
     assert "ix_movimiento_origen_med_fecha" in plan, plan
     assert "ix_movimiento_dest_med_fecha" in plan, plan
+
+
+# ---------------------------------------------------------------------------------------------
+# Movimientos de un período (TK-07, parte 1; punto de integración 17)
+#
+# historial_movimientos(*, entidad, medicamento=None, desde=None, hasta=None): desde y hasta son
+# fechas de calendario incluidas, en la hora del hogar (America/Mexico_City, UTC-06:00 en estas
+# fechas): desde las 00:00 de desde hasta antes de las 00:00 del día siguiente a hasta. El filtro
+# compara fecha_hora con 2 instantes (ADR-0018), para que sirvan los índices de la consulta c.
+#
+# Movimientos del mock: el Hogar tiene, de Omeprazol, la entrada #2 (1 de septiembre, 09:05) y
+# la rotura #28 (5 de octubre, 13:00); su historial completo es 28, 25, 14, 13, 12, 11, 4, 3, 2 y
+# 1. María, de Metformina, tiene #5 (2 de septiembre), #15 (30 de septiembre, 20:00, que en UTC
+# ya es el 1 de octubre a las 02:00) y #22, #23 y #24 (1 de octubre).
+#
+# Rojo esperado: TypeError (unexpected keyword argument 'desde' o 'hasta'), salvo
+# test_historial_sin_periodo_no_cambia (regresión: no pasa los argumentos nuevos).
+# ---------------------------------------------------------------------------------------------
+
+METFORMINA_DE_MARIA = [24, 23, 22, 15, 5]
+HISTORIAL_DEL_HOGAR = [28, 25, 14, 13, 12, 11, 4, 3, 2, 1]
+
+
+def test_historial_sin_periodo_no_cambia(como_app_user):
+    # Scenario: Sin período, el historial no cambia (TK-07, punto de integración 17)
+    # Regresión: nace en verde, porque no pasa desde ni hasta; fija que el punto 17 de TK-04
+    # siga igual (sus controles positivos son los demás tests de esta sección)
+    demo = como_app_user
+    metformina = demo.med["Metformina"]
+    assert ids_del_historial(entidad=demo.maria, medicamento=metformina) == METFORMINA_DE_MARIA
+    assert ids_del_historial(entidad=demo.hogar) == HISTORIAL_DEL_HOGAR
+
+
+def test_movimientos_del_periodo_del_conteo_2(como_app_user):
+    # Scenario: Los Movimientos del período del conteo 2 (HU-03, "Revisar los movimientos del
+    # período")
+    demo = como_app_user
+    omeprazol = demo.med["Omeprazol"]
+    # Control: sin período, el Hogar tiene la rotura #28 y la entrada #2 de Omeprazol
+    assert ids_del_historial(entidad=demo.hogar, medicamento=omeprazol) == [28, 2]
+    periodo = selectors.historial_movimientos(
+        entidad=demo.hogar, medicamento=omeprazol, desde=date(2026, 10, 1), hasta=date(2026, 10, 15)
+    )
+    assert periodo.model is Movimiento
+    # Solo la rotura del 5 de octubre; la entrada del 1 de septiembre queda fuera
+    assert [m.pk for m in periodo] == [28]
+
+
+def test_el_periodo_se_mide_en_la_hora_del_hogar(como_app_user):
+    # Scenario: El período se mide en la hora del hogar (TK-07, descripción técnica 5)
+    # Movimiento 15: 2026-09-30 20:00-06:00 = 2026-10-01 02:00 UTC
+    demo = como_app_user
+    metformina = demo.med["Metformina"]
+    # Control: en UTC, la baja 15 ya es del 1 de octubre
+    assert Movimiento.objects.get(pk=15).fecha_hora.astimezone(UTC).date() == date(2026, 10, 1)
+    septiembre = selectors.historial_movimientos(
+        entidad=demo.maria, medicamento=metformina, desde=date(2026, 9, 1), hasta=date(2026, 9, 30)
+    )
+    assert [m.pk for m in septiembre] == [15, 5]
+    octubre = selectors.historial_movimientos(
+        entidad=demo.maria, medicamento=metformina, desde=date(2026, 10, 1)
+    )
+    assert [m.pk for m in octubre] == [24, 23, 22]
+
+
+def test_solo_desde_o_solo_hasta(como_app_user):
+    # Scenario: Un solo límite o el último día posible (TK-07, pruebas): cada límite funciona
+    # sin el otro, y los 2 incluyen su día completo
+    demo = como_app_user
+    metformina = demo.med["Metformina"]
+    assert ids_del_historial(
+        entidad=demo.maria, medicamento=metformina, desde=date(2026, 10, 1)
+    ) == [24, 23, 22]
+    assert ids_del_historial(
+        entidad=demo.maria, medicamento=metformina, hasta=date(2026, 9, 30)
+    ) == [15, 5]
+    # Sin Medicamento, en el historial completo del Hogar
+    assert ids_del_historial(entidad=demo.hogar, desde=date(2026, 10, 2)) == [28, 25]
+    assert ids_del_historial(entidad=demo.hogar, hasta=date(2026, 9, 5)) == [11, 4, 3, 2, 1]
+    # Un período de un solo día incluye el día entero: la rotura #28 es de las 13:00
+    assert ids_del_historial(
+        entidad=demo.hogar, desde=date(2026, 10, 5), hasta=date(2026, 10, 5)
+    ) == [28]
+    assert ids_del_historial(entidad=demo.hogar, desde=date(2026, 10, 6)) == []
+    # Con los 2 en None, como sin pasarlos
+    assert (
+        ids_del_historial(entidad=demo.maria, medicamento=metformina, desde=None, hasta=None)
+        == METFORMINA_DE_MARIA
+    )
+
+
+def test_periodo_sin_n_mas_1(como_app_user, django_assert_num_queries):
+    # Scenario: El período sin N+1 (TK-07, criterios de calidad)
+    demo = como_app_user
+    omeprazol = demo.med["Omeprazol"]
+
+    def del_periodo(desde):
+        return selectors.historial_movimientos(
+            entidad=demo.hogar, medicamento=omeprazol, desde=desde, hasta=date(2026, 10, 15)
+        )
+
+    # Una lectura previa, para que ninguna caché de la primera cuente en una sola
+    leer_como_el_historial(del_periodo(date(2026, 9, 1)))
+    with CaptureQueriesContext(connection) as uno:
+        leidos = leer_como_el_historial(del_periodo(date(2026, 10, 1)))
+    # Control: 1 Movimiento (la rotura #28), y la captura sí contó las consultas
+    assert leidos == 1
+    assert len(uno) > 0
+    with django_assert_num_queries(len(uno)):
+        leidos = leer_como_el_historial(del_periodo(date(2026, 9, 1)))
+    # Control: la entrada #2 y la rotura #28
+    assert leidos == 2
+
+
+def test_hasta_el_ultimo_dia_posible(como_app_user):
+    # Scenario: Un solo límite o el último día posible (TK-07, pruebas): el día siguiente a
+    # date.max no existe, y no por eso hay error ni tope
+    demo = como_app_user
+    metformina = demo.med["Metformina"]
+    assert (
+        ids_del_historial(entidad=demo.maria, medicamento=metformina, hasta=date.max)
+        == METFORMINA_DE_MARIA
+    )
+    assert ids_del_historial(
+        entidad=demo.maria, medicamento=metformina, desde=date(2026, 10, 1), hasta=date.max
+    ) == [24, 23, 22]
+
+
+@pytest.mark.lento
+def test_el_periodo_usa_los_indices_de_movimiento(demo):
+    # Scenario: El período usa los índices de la consulta c (revisión adversarial de f064942, M4)
+    # Como test_historial_usa_los_indices_de_movimiento: como app_owner (ANALYZE exige ser el
+    # dueño), sin lectura secuencial ni Index Scan. El filtro compara fecha_hora, no
+    # fecha_hora::date ni fecha_hora AT TIME ZONE, que no podrían usar los índices (ADR-0018)
+    # Qué prueba y qué no (disputa de la implementación de TK-07 parte 1; como
+    # test_los_movimientos_de_un_periodo_usan_indice de test_esquema.py, ajuste de TK-06): que los
+    # 2 índices compuestos SIRVEN para la consulta del selector tal como la arma el ORM, sin
+    # ::date. No prueba que el planificador los prefiera frente a ix_movimiento_med_fecha con
+    # pocas filas: con un solo medicamento, ese índice ya basta y gana con o sin el período. Por
+    # eso se quitan los 2 rivales que también sirven para medicamento_id y fecha_hora. Todo dentro
+    # de la transacción del test, como app_owner (el dueño de la tabla): el DROP INDEX se revierte
+    # solo al terminar, porque el DDL de PostgreSQL es transaccional
+    ejecutar_sql("DROP INDEX ix_movimiento_med_fecha")
+    ejecutar_sql("DROP INDEX brin_movimiento_fecha")
+    # Control: los rivales se quitaron de verdad (en esta transacción) y los 2 esperados siguen
+    indices = {
+        fila[0]
+        for fila in ejecutar_sql(
+            "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() "
+            "AND tablename = 'movimiento'"
+        )
+    }
+    assert {"ix_movimiento_origen_med_fecha", "ix_movimiento_dest_med_fecha"} <= indices, indices
+    assert not indices & {"ix_movimiento_med_fecha", "brin_movimiento_fecha"}, indices
+    ejecutar_sql("ANALYZE movimiento")
+    ejecutar_sql("SET LOCAL enable_seqscan = off")
+    ejecutar_sql("SET LOCAL enable_indexscan = off")
+    consulta = selectors.historial_movimientos(
+        entidad=demo.hogar,
+        medicamento=demo.med["Omeprazol"],
+        desde=date(2026, 10, 1),
+        hasta=date(2026, 10, 15),
+    )
+    assert [m.pk for m in consulta] == [28]  # control
+    plan = consulta.explain()
+    assert "ix_movimiento_origen_med_fecha" in plan, plan
+    assert "ix_movimiento_dest_med_fecha" in plan, plan
+    assert "::date" not in plan and "AT TIME ZONE" not in plan.upper(), plan
