@@ -169,11 +169,17 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 #   compose logs web), por el manejador "consola" del logger "apps". FormatoConDatos
 #   (config/registro.py) agrega los extra del registro como clave=valor: los identificadores del
 #   evento, nunca nombres de Residentes.
-# - "apps" sigue propagando: caplog, que cuelga de la raíz, ve sus registros en los tests. La
-#   raíz queda en WARNING y sin manejadores, así que cada registro de apps sale una sola vez, y
-#   los avisos de las bibliotecas sin configuración propia salen por la salida de errores
-#   (logging.lastResort de Python). Antes, "consola" colgaba de la raíz, y por ahí salían en
-#   producción los errores de Django con su traza completa (con DEBUG, 2 veces).
+# - "apps" sigue propagando: caplog, que cuelga de la raíz, ve sus registros en los tests.
+#   FormatoConDatos escribe las excepciones sin su mensaje, como FormatoSinDatos (revisión
+#   acotada de 9dbf793, m1).
+# - La raíz, en WARNING, tiene el manejador "avisos_sin_datos": los avisos de las bibliotecas
+#   sin configuración propia salen en la salida de errores con FormatoSinDatos, sin el mensaje de
+#   sus excepciones ni los datos de extra (revisión acotada de 9dbf793, m4; antes salían por
+#   logging.lastResort de Python, con la traza completa). Su filtro SinAppsNiDjango deja fuera
+#   los registros de apps y de django: apps y django.request ya tienen sus manejadores y
+#   propagan (sin el filtro saldrían 2 veces), y los demás de Django no deben salir en
+#   producción. Antes de HB-10, "consola" colgaba de la raíz, y por ahí salían en producción los
+#   errores de Django con su traza completa (con DEBUG, 2 veces).
 # - En producción, django.request escribe sus errores (los 500) en la salida de errores con
 #   FormatoSinDatos: la ruta, el tipo de cada excepción y su pila, sin el mensaje de las
 #   excepciones (el DETAIL de psycopg trae los valores de la fila) ni el objeto request de extra
@@ -189,6 +195,7 @@ LOGGING = {
     "disable_existing_loggers": False,
     "filters": {
         "sin_debug": {"()": "django.utils.log.RequireDebugFalse"},
+        "sin_apps_ni_django": {"()": "config.registro.SinAppsNiDjango"},
     },
     "formatters": {
         "con_datos": {
@@ -213,8 +220,15 @@ LOGGING = {
             "filters": ["sin_debug"],
             "formatter": "sin_datos",
         },
+        "avisos_sin_datos": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stderr",
+            "level": "WARNING",
+            "filters": ["sin_apps_ni_django"],
+            "formatter": "sin_datos",
+        },
     },
-    "root": {"level": "WARNING"},
+    "root": {"handlers": ["avisos_sin_datos"], "level": "WARNING"},
     "loggers": {
         "apps": {"handlers": ["consola"], "level": "INFO", "propagate": True},
         "django.request": {"handlers": ["errores_sin_datos"]},

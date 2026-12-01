@@ -2779,6 +2779,27 @@ Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como est�
 
 ---
 
+## Prompt 94 — Usuario
+
+(Tras el plan del cambio `hb-10-registro-db-y-errores`:) Apruebo.
+
+---
+
+## Respuesta 94 — Claude
+
+**El cambio `hb-10-registro-db-y-errores`** se hizo con `implementar-ticket` y cierra lo que encontró la revisión acotada de `9dbf793`:
+- **PostgreSQL:** `db` arranca con `log_error_verbosity=terse` y `log_min_error_statement=panic`. Antes, un `INSERT` duplicado dejaba `DETAIL: Key (nombre)=(…)` y la consulta con el valor; ahora solo la línea `ERROR` con el nombre de la restricción.
+- **nginx:** `error_log … crit` en cada `server`. Un `404` de `/static/?q=…` ya no deja la búsqueda ni el `Referer`.
+- **Formateadores:** `FormatoConDatos` y `FormatoSinDatos` comparten una clase base que escribe cada excepción de la cadena con su tipo, `(mensaje omitido)` y su propia pila. Esto deja listo el `logger.error(..., exc_info=...)` que TK-05 prevé en `apps.api`.
+- **La raíz:** tiene `avisos_sin_datos` (salida de errores, `WARNING`) con el filtro `SinAppsNiDjango`. Los avisos de las bibliotecas salen sin datos, y `apps` y `django` no se repiten.
+- **Tests:** los casos borde de los formateadores (ciclo, `raise … from None`, `exc_info` vacío, `stack_info` y `exc_text`), la lista blanca del `log_format` de nginx, el `error_log` en cada `server` y el `command` de `db`.
+- **Riesgos aceptados:**
+  - el registro de errores de Gunicorn, que solo aparece si una excepción escapa de Django;
+  - las rutas con `%0a`;
+  - el usuario en los avisos de `axes`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

@@ -6,6 +6,11 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    # Registro sin los valores de las filas (revisión acotada de 9dbf793, M1): terse quita el
+    # DETAIL (Key (nombre)=(...)), HINT, QUERY y CONTEXT, y panic quita el STATEMENT, que con
+    # psycopg 3 lleva los valores literales. Queda la línea ERROR con el nombre de la restricción.
+    # La aplicación sigue recibiendo el DETAIL en la excepción (FormatoSinDatos no lo imprime).
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en .env}
       POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}

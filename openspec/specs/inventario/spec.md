@@ -649,10 +649,17 @@ Cada Movimiento registrado DEBE (MUST) emitir `logger.info("movimiento_registrad
 #### Scenario: Los loggers de apps propagan a la raíz (revisión de fc747a9, riesgo de propagate)
 
 - **GIVEN** la configuración de desarrollo y la de producción
-- **WHEN** se carga y `apps.inventario.services` emite un `INFO`
-- **THEN** el logger `apps` propaga a la raíz y tiene él mismo el manejador de la salida estándar, y la raíz no tiene manejadores (revisión acotada de `80a0702`, menor 1)
-- **AND** el mensaje aparece una sola vez en la salida estándar
+- **WHEN** se carga y `apps.inventario.services` emite un `INFO` y un `WARNING`
+- **THEN** el logger `apps` propaga a la raíz y tiene él mismo el manejador de la salida estándar, y ningún manejador de la raíz escribe los registros de `apps` (revisión acotada de `9dbf793`, m4)
+- **AND** cada mensaje aparece una sola vez entre la salida estándar y la de errores
 - **AND** en los tests, `caplog` captura el "movimiento_registrado" sin manejadores propios
+
+#### Scenario: Una excepción registrada en apps sale sin su mensaje (revisión acotada de 9dbf793, m1)
+
+- **GIVEN** la configuración de desarrollo y la de producción
+- **WHEN** `apps.api` registra un `ERROR` con `exc_info` de una excepción cuyo mensaje dice `DATO_DE_LA_FILA`, con `extra` `{"movimiento_id": 7}`
+- **THEN** la salida estándar muestra una sola vez el mensaje con `movimiento_id=7`, el tipo de la excepción seguido de `(mensaje omitido)` y su pila
+- **AND** ninguna salida contiene `DATO_DE_LA_FILA`
 
 ### Requirement: Única vía de escritura de Existencias y Movimientos
 

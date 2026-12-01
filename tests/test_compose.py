@@ -14,6 +14,13 @@ documenta la regla de docker compose que siguen el Makefile y los scripts: si un
 en .env, vale la última línea. Nace en verde (es docker compose, no código del repositorio); se
 valida cambiando su esperado por el valor de la primera línea. Su control (sin la línea
 repetida, el valor de .env.example) asegura que HOGAR_NOMBRE sí sale del .env temporal.
+
+Revisión acotada de 9dbf793, cambio hb-10-registro-db-y-errores (M1):
+test_los_parametros_de_db_en_docker_compose exige que db arranque con postgres -c
+log_error_verbosity=terse -c log_min_error_statement=panic, para que el registro de PostgreSQL no
+lleve el DETAIL (los valores de la fila) ni la consulta. Rojo esperado: db no tiene command. Que el
+registro de un error de restricción de verdad no deje el valor se comprueba a mano, con el servicio
+corriendo.
 """
 
 import json
@@ -103,3 +110,17 @@ def test_una_clave_repetida_vale_la_ultima_linea(tmp_path):
     assert control.get("HOGAR_NOMBRE") == "Hogar Gerontológico Demo", control
     entorno = compose_config(tmp_path, lineas_extra=("HOGAR_NOMBRE=Hogar San José",))["web"].get("environment", {})
     assert entorno.get("HOGAR_NOMBRE") == "Hogar San José", entorno
+
+
+def test_los_parametros_de_db_en_docker_compose(tmp_path):
+    # Scenario: Los parámetros de db en docker compose (revisión acotada de 9dbf793, M1)
+    servicios = compose_config(tmp_path)
+    # Control: el servicio db existe, para que la falta de command no se deba a otro nombre
+    assert "db" in servicios, sorted(servicios)
+    comando = servicios["db"].get("command")
+    assert isinstance(comando, list) and comando, comando
+    # El servidor de la imagen, con los 2 parámetros, cada valor justo después de un -c
+    assert comando[0] == "postgres", comando
+    pares = {comando[i + 1] for i in range(len(comando) - 1) if comando[i] == "-c"}
+    for parametro in ("log_error_verbosity=terse", "log_min_error_statement=panic"):
+        assert parametro in pares, (parametro, comando)

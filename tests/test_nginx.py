@@ -19,6 +19,20 @@ expires 7d" no cuente como directiva.
 Rojo esperado: test_los_estaticos_se_revalidan falla por expires 7d (y sin expires -1);
 test_el_formato_de_acceso_de_nginx_no_lleva_la_query_string, porque no hay log_format
 sin_consulta.
+
+Revisión acotada de 9dbf793, cambio hb-10-registro-db-y-errores (openspec/changes/hb-10-registro-
+db-y-errores/; m6 y M1):
+- test_el_formato_de_acceso_de_nginx_no_lleva_la_query_string cambia la lista negra por una lista
+  blanca: el formato sin_consulta solo usa $remote_addr, $remote_user, $time_local,
+  $request_method, $uri, $server_protocol, $status, $body_bytes_sent y $http_user_agent (también
+  como ${...}). Nace en verde (regresión): el formato actual ya cumple; la lista blanca impide que
+  una variable nueva con datos ($http_cookie, $request_body...) pase sin que nadie la mire.
+- test_el_registro_de_errores_de_nginx_en_cada_server: cada server tiene su propio error_log en
+  nivel crit, para que las líneas de nivel error (un 404 de /static/, un 502, un 413) no anoten la
+  petición con su query string y el Referer, y no hay error_log fuera de los server (en este
+  archivo, el contexto http). Rojo esperado: no hay ningún error_log.
+Lo que se comprueba con el servicio corriendo ("Un error de nginx no deja la búsqueda") va con
+curl, a mano.
 """
 
 import re
@@ -28,6 +42,18 @@ RAIZ = Path(__file__).resolve().parents[1]
 CONF = RAIZ / "nginx" / "default.conf"
 # Un nombre de variable de nginx que sigue: lo que impide que $request coincida con $request_method
 SIGUE_NOMBRE = r"(?![A-Za-z0-9_])"
+# Las únicas variables que puede usar el formato sin_consulta (revisión acotada de 9dbf793, m6)
+VARIABLES_PERMITIDAS = {
+    "remote_addr",
+    "remote_user",
+    "time_local",
+    "request_method",
+    "uri",
+    "server_protocol",
+    "status",
+    "body_bytes_sent",
+    "http_user_agent",
+}
 
 
 def sin_comentarios(texto):
@@ -134,6 +160,24 @@ def usa_variable(formato, nombre):
     return re.search(r"\$\{?" + re.escape(nombre) + SIGUE_NOMBRE, formato) is not None
 
 
+def variables(formato):
+    """Los nombres de todas las variables que usa `formato`, como $nombre o ${nombre}."""
+    return set(re.findall(r"\$\{?([A-Za-z0-9_]+)", formato))
+
+
+def error_logs(texto):
+    """Los argumentos de cada directiva error_log de `texto`, como listas."""
+    return [linea.split() for linea in re.findall(r"\berror_log\s+([^;]*);", texto)]
+
+
+def fuera_de_los_server(texto, servidores):
+    """El texto sin los bloques server (en default.conf, lo que queda es el contexto http)."""
+    fuera = texto
+    for inicio, fin, _contenido in reversed(servidores):
+        fuera = fuera[:inicio] + fuera[fin:]
+    return fuera
+
+
 def test_los_estaticos_se_revalidan():
     # Scenario: Los estáticos se revalidan (revisión de TK-03, menor 9)
     estaticos = bloque_de(configuracion(), r"\blocation\s+/static/")
@@ -146,18 +190,20 @@ def test_los_estaticos_se_revalidan():
 
 
 def test_el_formato_de_acceso_de_nginx_no_lleva_la_query_string():
-    # Scenario: El formato de acceso de nginx sin la query string (HB-10, antes de la parte B)
+    # Scenario: El formato de acceso de nginx sin la query string (HB-10, antes de la parte B;
+    # lista blanca: revisión acotada de 9dbf793, m6). Nace en verde con la lista blanca (regresión)
     texto = configuracion()
     formato = formato_sin_consulta(texto)
     # El método, la ruta sin la query string y el código (requisito "Registros de acceso sin la
-    # query string")
+    # query string"): también son el control de que la lista de variables no está vacía
     assert usa_variable(formato, "request_method"), formato
     assert usa_variable(formato, "uri"), formato
     assert usa_variable(formato, "status"), formato
-    # Ni la línea completa, ni la query string, ni el Referer
-    for nombre in ("request", "request_uri", "args", "query_string", "http_referer"):
-        assert not usa_variable(formato, nombre), (nombre, formato)
-    assert not re.search(r"\$\{?arg_", formato), formato
+    # Solo variables de la lista blanca: ni la línea completa ($request), ni la query string
+    # ($request_uri, $args, $query_string, $arg_*), ni el Referer, ni cualquier otra con datos
+    usadas = variables(formato)
+    assert usadas, formato
+    assert usadas <= VARIABLES_PERMITIDAS, (sorted(usadas - VARIABLES_PERMITIDAS), formato)
     # Cada server tiene su propio access_log, con sin_consulta u off. Un server sin él heredaría el
     # access_log del contexto http de nginx.conf, con el formato main, que anota la línea completa
     # ($request, con la query string) y el Referer: así pasaría con el server del puerto 80, que
@@ -173,7 +219,24 @@ def test_el_formato_de_acceso_de_nginx_no_lleva_la_query_string():
             assert sin_consulta_u_off(partes), partes
     # Fuera de los server (en default.conf, el contexto http) no hay access_log: nginx.conf ya define
     # uno con main en ese contexto, y otro aquí se sumaría a él en vez de reemplazarlo
-    fuera = texto
-    for inicio, fin, _contenido in reversed(servidores):
-        fuera = fuera[:inicio] + fuera[fin:]
+    fuera = fuera_de_los_server(texto, servidores)
     assert not access_logs(fuera), access_logs(fuera)
+
+
+def test_el_registro_de_errores_de_nginx_en_cada_server():
+    # Scenario: El registro de errores de nginx en cada server (revisión acotada de 9dbf793, M1)
+    texto = configuracion()
+    servidores = bloques(texto, r"\bserver")
+    # Control: hay al menos un server, para no pasar con una lista vacía
+    assert servidores, texto
+    for _inicio, _fin, contenido in servidores:
+        # Su propio error_log, a nivel del server (no solo en una location), con ruta y nivel
+        propios = error_logs(nivel_propio(contenido))
+        assert propios, ("un server sin su propio error_log", contenido)
+        # El suyo y el de cualquier location, en nivel crit: con error, nginx anotaría la petición
+        # (con la query string y el Referer) en los 404 de /static/, los 502 y los 413
+        for partes in error_logs(contenido):
+            assert len(partes) == 2 and partes[1] == "crit", partes
+    # Fuera de los server (en default.conf, el contexto http) no hay error_log
+    fuera = fuera_de_los_server(texto, servidores)
+    assert not error_logs(fuera), error_logs(fuera)
