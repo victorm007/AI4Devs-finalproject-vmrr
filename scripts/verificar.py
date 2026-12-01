@@ -28,8 +28,10 @@ raíz. Usa siempre el ruff del equipo, porque el contenedor `web` solo ve app/. 
 corre el job `herramientas` del CI, junto con `pytest tests`. Después de ruff corre
 `shellcheck -x` sobre los scripts de shell (SCRIPTS_SHELL: scripts/*.sh y
 db/init/*.sh; HB-10, ADR-0024), con el shellcheck del equipo o, si no lo hay, con la
-imagen de Docker de versión fija (IMAGEN_SHELLCHECK). Sin ninguno de los 2, solo lo
-avisa y no cambia el código de salida.
+imagen de Docker de versión fija (IMAGEN_SHELLCHECK). Sin ninguno de los 2 (o si la imagen
+no corre o se agota el tiempo), solo lo avisa y no cambia el código de salida, salvo con
+VERIFICAR_EXIGIR_SHELLCHECK=1, que lo convierte en error: así lo corre el job
+`herramientas` del CI, con el shellcheck de la misma versión que la imagen.
 
 Códigos de salida:
   0  sin errores, o nada que verificar (todavía no existe app/manage.py)
@@ -42,6 +44,7 @@ Solo usa la biblioteca estándar de Python 3.10 o posterior.
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -57,14 +60,24 @@ SIN_HERRAMIENTAS = 3
 RUTAS_HERRAMIENTAS = ("scripts", ".claude/hooks", "tests")
 # Scripts de shell que revisa ShellCheck (HB-10, paso 4), relativos a la raíz y sin subcarpetas
 SCRIPTS_SHELL = ("scripts/*.sh", "db/init/*.sh")
-# Versión fija: la última estable al escribirlo (HB-10). El job herramientas del CI usa la del runner
+# Versión fija: la última estable al escribirlo (HB-10). El job herramientas del CI instala el
+# binario de la misma versión (lo comprueba tests/test_verificar.py)
 IMAGEN_SHELLCHECK = "koalaman/shellcheck:v0.11.0"
 AVISO_SIN_SHELLCHECK = (
     "No encuentro ShellCheck en el equipo ni Docker para correr su imagen "
     f"({IMAGEN_SHELLCHECK}): no reviso los scripts de shell. Lo revisa el job herramientas del CI."
 )
+# Con esta variable en 1 (el job herramientas del CI), no tener ShellCheck es un error
+EXIGIR_SHELLCHECK = "VERIFICAR_EXIGIR_SHELLCHECK"
+FALTA_SHELLCHECK = (
+    f"{EXIGIR_SHELLCHECK}=1 y no encuentro ShellCheck en el equipo ni Docker para correr su imagen "
+    f"({IMAGEN_SHELLCHECK}): no puedo revisar los scripts de shell."
+)
 # docker run sale con 125 cuando el propio Docker falla (por ejemplo, sin red para bajar la imagen)
 DOCKER_RUN_FALLA = 125
+# Lo que devuelve correr() si el comando no termina a tiempo (el mismo código que timeout(1))
+TIEMPO_AGOTADO = 124
+SEGUNDOS_MAXIMOS = 300
 
 
 def _excluido(relativa: str) -> bool:
@@ -102,7 +115,13 @@ def elegir_ejecutor(modo: str) -> tuple[list[str], Path, str] | None:
 
 
 def correr(prefijo: list[str], cwd: Path, args: list[str]) -> tuple[int, str]:
-    r = subprocess.run([*prefijo, *args], cwd=cwd, capture_output=True, timeout=300)
+    """Código de salida y salida del comando. Si no termina a tiempo (por ejemplo, un docker pull
+    lento), (TIEMPO_AGOTADO, motivo) en lugar de la traza de TimeoutExpired."""
+    comando = [*prefijo, *args]
+    try:
+        r = subprocess.run(comando, cwd=cwd, capture_output=True, timeout=SEGUNDOS_MAXIMOS)
+    except subprocess.TimeoutExpired:
+        return TIEMPO_AGOTADO, f"{' '.join(comando)} no terminó en {SEGUNDOS_MAXIMOS} s."
     salida = (r.stdout + r.stderr).decode("utf-8", errors="replace").strip()
     return r.returncode, salida
 
@@ -154,11 +173,19 @@ def comando_shellcheck() -> list[str] | None:
     return None
 
 
+def _sin_shellcheck(detalle: str = "") -> tuple[int, str]:
+    """Sin ShellCheck: (0, aviso), o (1, error) con VERIFICAR_EXIGIR_SHELLCHECK=1."""
+    exigido = os.environ.get(EXIGIR_SHELLCHECK) == "1"
+    codigo, motivo = (1, FALTA_SHELLCHECK) if exigido else (0, AVISO_SIN_SHELLCHECK)
+    return codigo, f"{motivo}\n{detalle}" if detalle else motivo
+
+
 def revisar_shellcheck(raiz: Path, rutas: list[str]) -> tuple[int, str]:
-    """shellcheck -x sobre rutas (relativas a raiz), desde raiz. Sin ShellCheck, (0, aviso)."""
+    """shellcheck -x sobre rutas (relativas a raiz), desde raiz. Sin ShellCheck, (0, aviso), salvo
+    que se exija (VERIFICAR_EXIGIR_SHELLCHECK=1)."""
     comando = comando_shellcheck()
     if comando is None:
-        return 0, AVISO_SIN_SHELLCHECK
+        return _sin_shellcheck()
     if not rutas:
         return 0, "No hay scripts de shell que revisar."
     docker = comando[-1] == IMAGEN_SHELLCHECK
@@ -166,8 +193,8 @@ def revisar_shellcheck(raiz: Path, rutas: list[str]) -> tuple[int, str]:
         # La raíz montada en /mnt, de solo lectura: así valen las rutas relativas y los source de -x
         comando = [*comando[:-1], "-v", f"{raiz}:/mnt:ro", "-w", "/mnt", IMAGEN_SHELLCHECK]
     codigo, salida = correr(comando, raiz, ["-x", *rutas])
-    if docker and codigo == DOCKER_RUN_FALLA:
-        return 0, f"{AVISO_SIN_SHELLCHECK}\n{salida}"
+    if docker and codigo in (DOCKER_RUN_FALLA, TIEMPO_AGOTADO):
+        return _sin_shellcheck(salida)
     return codigo, salida
 
 
@@ -197,7 +224,7 @@ def verificar_herramientas(corregir: bool) -> int:
             print(salida)
     scripts = scripts_de_shell(RAIZ)
     codigo, salida = revisar_shellcheck(RAIZ, scripts)
-    if salida.startswith(AVISO_SIN_SHELLCHECK):
+    if codigo == 0 and salida.startswith(AVISO_SIN_SHELLCHECK):
         print(f"- shellcheck: {salida}", file=sys.stderr)  # solo avisa: no cambia el código de salida
     else:
         print(

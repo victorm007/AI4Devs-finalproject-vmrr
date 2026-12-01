@@ -989,7 +989,7 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 
 ### Requirement: ShellCheck en las herramientas del repositorio
 
-`python scripts/verificar.py --herramientas` DEBE (MUST) correr ShellCheck con `-x` sobre `scripts/*.sh` y `db/init/*.sh`, con el `shellcheck` del equipo o, si no lo hay, con su imagen de Docker de versión fija, y fallar si reporta avisos. Sin ninguno de los 2, DEBE (MUST) avisarlo sin fallar.
+`python scripts/verificar.py --herramientas` DEBE (MUST) correr ShellCheck con `-x` sobre `scripts/*.sh` y `db/init/*.sh`, con el `shellcheck` del equipo o, si no lo hay, con su imagen de Docker de versión fija, y fallar si reporta avisos. Sin ninguno de los 2, o si la imagen no corre o se agota el tiempo, DEBE (MUST) avisarlo sin fallar.
 
 #### Scenario: ShellCheck detecta un aviso (HB-10, paso 4; ADR-0024)
 
@@ -1002,6 +1002,22 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 - **GIVEN** el repositorio
 - **WHEN** se ejecuta `python scripts/verificar.py --herramientas`
 - **THEN** revisa `scripts/migrate.sh`, `leer_env.sh`, `backup_db.sh`, `restore_db.sh` y `db/init/01_roles.sh`, y no reporta avisos
+
+### Requirement: ShellCheck exigido en el CI
+
+Con `VERIFICAR_EXIGIR_SHELLCHECK=1`, no tener ShellCheck DEBE (MUST) ser un error de `verificar.py --herramientas`. El *job* `herramientas` del CI DEBE (MUST) definir esa variable e instalar el `shellcheck` de la misma versión que `IMAGEN_SHELLCHECK`, antes del del *runner*.
+
+#### Scenario: Sin ShellCheck y exigido (revisión de `2b43a6e`, menor 3)
+
+- **GIVEN** `VERIFICAR_EXIGIR_SHELLCHECK=1`, sin `shellcheck` en el equipo ni Docker
+- **WHEN** se ejecuta `python scripts/verificar.py --herramientas`
+- **THEN** sale con 1 y la salida nombra `VERIFICAR_EXIGIR_SHELLCHECK`
+
+#### Scenario: Versión fija en el job herramientas (revisión de `2b43a6e`, menor 3)
+
+- **GIVEN** el *job* `herramientas` de `.github/workflows/ci.yml`
+- **WHEN** se lee
+- **THEN** define `VERIFICAR_EXIGIR_SHELLCHECK: "1"`, instala ShellCheck 0.11.0 (la versión de `IMAGEN_SHELLCHECK`) en el `GITHUB_PATH` y comprueba `shellcheck --version`
 
 ### Requirement: Pruebas de los respaldos en el CI
 

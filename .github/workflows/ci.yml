@@ -15,7 +15,7 @@
 #   Así los PR de solo documentación y los primeros tickets de habilitación no fallan
 #   por algo que todavía no existe.
 # - `contrato` (lint de docs/api/openapi.yaml) y `herramientas` (scripts/, .claude/hooks/
-#   y tests/, con ruff y ShellCheck) corren siempre, y `respaldos`, cuando existe su test;
+#   y tests/, con ruff y ShellCheck 0.11.0, exigido) corren siempre, y `respaldos`, cuando existe su test;
 #   ninguno de los 3 es check obligatorio (readme, 7.3, regla 7).
 # - Cada job tiene timeout-minutes: un test colgado no ocupa el runner horas.
 
@@ -255,7 +255,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Herramientas del repositorio: hooks de Claude Code y scripts (readme, 2.3).
-  # ruff con ruff.toml y sus tests en tests/. No es un check obligatorio.
+  # ruff con ruff.toml, ShellCheck de versión fija y sus tests en tests/. No es un check obligatorio.
   # ---------------------------------------------------------------------------
   herramientas:
     name: herramientas del repositorio
@@ -263,6 +263,7 @@ jobs:
     timeout-minutes: 10
     env:
       PYTHONDONTWRITEBYTECODE: "1"
+      VERIFICAR_EXIGIR_SHELLCHECK: "1"   # sin ShellCheck, verificar.py --herramientas falla
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -270,6 +271,12 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Instalar ruff y pytest (versiones de app/requirements-dev.txt; antes de HB-02, las fijadas aquí)
         run: pip install $(grep -ihE '^(ruff|pytest)==' app/requirements-dev.txt 2>/dev/null || echo ruff==0.17.5 pytest==9.2.0)
+      - name: Instalar ShellCheck (la versión de IMAGEN_SHELLCHECK de verificar.py, antes del del runner)
+        run: |
+          curl -fsSL https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz \
+            | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/shellcheck-v0.11.0" >> "$GITHUB_PATH"
+      - run: shellcheck --version | grep -Fx 'version: 0.11.0'
       - run: python scripts/verificar.py --herramientas
       - run: python -m pytest tests -q -p no:cacheprovider
 

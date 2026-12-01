@@ -7,7 +7,8 @@ app/pyproject.toml), ejecuta scripts/verificar.py, el mismo que corre el job
   - no se pudo verificar (no hay ruff ni djLint, error o tiempo agotado):
     falla cerrada, igual que el hook de secretos.
 Si el commit incluye herramientas del repositorio (.py de scripts/, .claude/hooks/ o
-tests/), corre además scripts/verificar.py --herramientas. Esas solo se pueden revisar con
+tests/, ruff.toml, o los scripts de shell de scripts/*.sh y db/init/*.sh), corre además
+scripts/verificar.py --herramientas, que incluye ShellCheck. Esas solo se pueden revisar con
 el ruff del equipo: si no está instalado, el commit pasa y las revisa el job
 `herramientas` del CI. Los commits sin código (documentación, CI) pasan sin verificar.
 
@@ -30,7 +31,8 @@ sys.dont_write_bytecode = True  # no dejar __pycache__ en .claude/hooks/
 from comandos_git import comandos_git  # noqa: E402  (mismo directorio: solo comandos git reales)
 
 RE_CODIGO = re.compile(r"^app/(?:.+\.(?:py|html)|pyproject\.toml)$")
-RE_HERRAMIENTAS = re.compile(r"^(?:scripts|\.claude/hooks|tests)/.+\.py$|^ruff\.toml$")
+# Los .sh son los de SCRIPTS_SHELL de verificar.py: --herramientas también les pasa ShellCheck
+RE_HERRAMIENTAS = re.compile(r"^(?:scripts|\.claude/hooks|tests)/.+\.py$|^(?:scripts|db/init)/[^/]+\.sh$|^ruff\.toml$")
 
 RAIZ = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 SIN_HERRAMIENTAS = 3
@@ -103,8 +105,9 @@ def main() -> int:
                 salida = (h.stdout + h.stderr).decode("utf-8", errors="replace").strip()
                 negar(
                     "Bloqueado git commit: las herramientas del repositorio (scripts/, .claude/hooks/, tests/) "
-                    f"tienen errores de lint o de formato.\n{salida[-3000:]}\n"
-                    "Corrige el formato con `python scripts/verificar.py --herramientas --corregir` y reintenta."
+                    f"tienen errores de lint, de formato o de ShellCheck.\n{salida[-3000:]}\n"
+                    "Corrige el formato con `python scripts/verificar.py --herramientas --corregir` "
+                    "(los avisos de ShellCheck, a mano) y reintenta."
                 )
                 return 0
         if not codigo:

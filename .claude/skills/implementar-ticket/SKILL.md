@@ -14,6 +14,11 @@ while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) ex
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
 ```
 
+La primera línea exporta todo `.env`, contraseñas incluidas, y desde HB-10 el entorno manda sobre `.env` en el `Makefile` y los scripts. Por eso:
+
+- Ponla solo en el comando que la necesita, y vuelve a leer `.env` en cada comando: si `.env` cambió, el valor exportado es el nuevo.
+- En ese comando no uses `make -p`, `env`, `printenv`, `set`, `set -x` ni `bash -x`: imprimirían las contraseñas exportadas en el transcript, que se publica.
+
 ## 0. Antes de empezar
 
 - Rama: la que indica la sección Git de `CLAUDE.md`.

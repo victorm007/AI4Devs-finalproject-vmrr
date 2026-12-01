@@ -98,3 +98,81 @@ def test_sin_shellcheck_solo_avisa(tmp_path, monkeypatch):
     codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
     assert codigo == 0, salida
     assert "ShellCheck" in salida, salida
+
+
+# --- ShellCheck exigido y tiempo agotado (revisión de 2b43a6e, PR #3, menor 3) ---------------------
+# Rojo esperado: AttributeError (TIEMPO_AGOTADO todavía no existe), TimeoutExpired sin atrapar y
+# código 0 con VERIFICAR_EXIGIR_SHELLCHECK=1.
+
+DOCKER = ["docker", "run", "--rm", verificar.IMAGEN_SHELLCHECK]
+
+
+def _malo(tmp_path):
+    (tmp_path / "malo.sh").write_text("#!/bin/sh\necho $1\n", encoding="utf-8", newline="\n")
+
+
+def test_correr_atrapa_el_tiempo_agotado(monkeypatch):
+    def agotado(*args, **kwargs):
+        raise verificar.subprocess.TimeoutExpired(cmd=args[0], timeout=kwargs.get("timeout"))
+
+    monkeypatch.setattr(verificar.subprocess, "run", agotado)
+    codigo, salida = verificar.correr([], verificar.RAIZ, ["ruff", "check", "."])
+    assert codigo == verificar.TIEMPO_AGOTADO != 0
+    assert "ruff" in salida and "no terminó" in salida, salida
+
+
+@pytest.mark.parametrize("codigo_docker", [verificar.DOCKER_RUN_FALLA, "tiempo"])
+def test_docker_que_falla_o_se_agota_solo_avisa(tmp_path, monkeypatch, codigo_docker):
+    # Un docker pull sin red (125) o lento (tiempo agotado) cuenta como no tener ShellCheck
+    codigo_docker = verificar.TIEMPO_AGOTADO if codigo_docker == "tiempo" else codigo_docker
+    monkeypatch.delenv("VERIFICAR_EXIGIR_SHELLCHECK", raising=False)
+    monkeypatch.setattr(verificar, "comando_shellcheck", lambda: list(DOCKER))
+    monkeypatch.setattr(verificar, "correr", lambda *a: (codigo_docker, "docker: sin respuesta"))
+    _malo(tmp_path)
+    codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
+    assert codigo == 0, salida
+    assert salida.startswith(verificar.AVISO_SIN_SHELLCHECK), salida
+
+
+@pytest.mark.parametrize("comando", [None, DOCKER])
+def test_sin_shellcheck_falla_si_se_exige(tmp_path, monkeypatch, comando):
+    # Con VERIFICAR_EXIGIR_SHELLCHECK=1 (el job herramientas del CI), no tener ShellCheck, o que
+    # su imagen no corra, es un error y no un aviso
+    monkeypatch.setenv("VERIFICAR_EXIGIR_SHELLCHECK", "1")
+    monkeypatch.setattr(verificar, "comando_shellcheck", lambda: None if comando is None else list(comando))
+    monkeypatch.setattr(verificar, "correr", lambda *a: (verificar.DOCKER_RUN_FALLA, "docker: sin red"))
+    _malo(tmp_path)
+    codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
+    assert codigo != 0, salida
+    assert "VERIFICAR_EXIGIR_SHELLCHECK" in salida, salida
+
+
+@pytest.mark.parametrize(("exigir", "esperado"), [(None, 0), ("1", 1)])
+def test_herramientas_sin_shellcheck_segun_se_exija(monkeypatch, capsys, exigir, esperado):
+    # Lo que ve el job herramientas: ruff en verde y sin ShellCheck sale con 0 solo si no se exige
+    if exigir is None:
+        monkeypatch.delenv("VERIFICAR_EXIGIR_SHELLCHECK", raising=False)
+    else:
+        monkeypatch.setenv("VERIFICAR_EXIGIR_SHELLCHECK", exigir)
+    monkeypatch.setattr(verificar.shutil, "which", lambda nombre: f"/usr/bin/{nombre}" if nombre == "ruff" else None)
+    monkeypatch.setattr(verificar, "comando_shellcheck", lambda: None)
+    monkeypatch.setattr(verificar, "correr", lambda prefijo, cwd, args: (0, ""))
+    assert verificar.verificar_herramientas(corregir=False) == esperado
+    salida = capsys.readouterr()
+    assert "ShellCheck" in salida.out + salida.err
+
+
+def _job(ci: str, nombre: str) -> str:
+    inicio = ci.index(f"\n  {nombre}:\n")
+    fin = ci.find("\n  # ---", inicio + 1)
+    return ci[inicio : fin if fin != -1 else None]
+
+
+def test_el_job_herramientas_exige_shellcheck_de_version_fija():
+    # El CI instala la misma versión que la imagen de IMAGEN_SHELLCHECK y la exige
+    version = verificar.IMAGEN_SHELLCHECK.rsplit(":v", 1)[1]
+    job = _job((verificar.RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"), "herramientas")
+    assert 'VERIFICAR_EXIGIR_SHELLCHECK: "1"' in job, job
+    assert f"shellcheck-v{version}.linux.x86_64.tar.xz" in job, job
+    assert "GITHUB_PATH" in job, job  # antes del shellcheck del runner (/usr/bin)
+    assert f"shellcheck --version | grep -Fx 'version: {version}'" in job, job
