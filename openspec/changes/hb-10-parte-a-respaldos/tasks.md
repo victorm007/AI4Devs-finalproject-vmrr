@@ -54,6 +54,10 @@
 - [x] 8.2 `backup_db.sh` sin la rama `''` y con el mensaje de los ceros a la izquierda. Verifica: `python -m pytest tests -q` en verde
 - [x] 8.3 Documentación: el candado y las señales en la guía, el readme (ficha de HB-10 y 2.4) y ADR-0026; los *nits* en `pendientes.md`; el transcript 88. Verifica: el escaneo de secretos y `openspec validate --strict`
 
+## 9. Revisión acotada de `f89c0c2` (solo documentación)
+
+- [x] 9.1 La guía (sección 3.1, tabla de problemas, cuentas y sección 0.5), `pendientes.md` (el *job* `respaldos` cerrado; la guarda de los tests y el límite de ADR-0026) y la Actualización de ADR-0026 sin punto final. Verifica: `openspec validate --strict` y el escaneo de secretos
+
 ## Workflow follow-up
 
 - `/commit` y `/push pr` cuando el usuario los pida; el *job* `respaldos` se comprueba en el PR.

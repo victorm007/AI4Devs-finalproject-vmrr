@@ -100,6 +100,7 @@ Esta guía pasó 5 revisiones adversariales en papel; la última terminó sin bl
 | El ensayo completo del paso 6 con el `Makefile` real y la vuelta atrás de la sección 8.2 | Los 5 puntos del paso 6 en Windows (Git Bash y GNU Make 3.81): `make reset && make mock`, `make backup`, `make restore-ensayo` con el archivo y por la entrada estándar (`ensayo: cuadra. 20 tablas de negocio…`), `DROP DATABASE hogar` y `restore_db.sh -`, otra vez `cuadra`, y el login en `200`. El `curl` con `--retry` imprime una sola línea con el código final. `app_user` lee las 13 existencias y los 28 movimientos restaurados. En Windows hizo falta `MSYS2_ENV_CONV_EXCL=GNUPGHOME` (nota del paso 6) |
 | Publicar los puertos de la demo solo en `127.0.0.1` | Adoptada la variable `NGINX_IP` (`"${NGINX_IP:+${NGINX_IP}:}443:443"`). Con `NGINX_IP=127.0.0.1`, `docker compose ps` muestra `127.0.0.1:80->80/tcp, 127.0.0.1:443->443/tcp`; sin ella, `0.0.0.0` y `[::]`, como en HB-04. Lo prueba `tests/test_compose.py` |
 | ShellCheck en `scripts/verificar.py --herramientas` | `shellcheck -x (5 scripts de scripts/*.sh, db/init/*.sh): bien`, con el del equipo o la imagen `koalaman/shellcheck:v0.11.0`. `migrate.sh` y `01_roles.sh` no dieron avisos |
+| El *job* `respaldos` en un *runner* real, con GNU Make 4.3 | En el CI de `e2f89f1` (PR #3): los 8 *jobs* en verde y `respaldos` con 28 passed en Ubuntu (16 de los respaldos y 12 del candado, incluido el del `.env` ilegible, que en Windows se omite) |
 | Las decisiones 4 y 5 | Anotadas en la sección 0.4 |
 | Quitar el VPS | Paso 5, con su `git grep` |
 | Los Scenarios del `Makefile` y de `.env` sin test | `tests/test_makefile.py`: `make help` con 22 comandos, `HOGAR_NOMBRE` sin comentar en `.env.example` y `migrate.sh` con espacios, CRLF y entorno |
@@ -114,7 +115,6 @@ Esta guía pasó 5 revisiones adversariales en papel; la última terminó sin bl
 
 | Pendiente | Por qué espera | Cómo se cierra |
 |---|---|---|
-| El *job* `respaldos` en un *runner* real, con `tests/test_candado.py` y GNU Make 4.3 | Solo existe en GitHub Actions | El *job* en verde en el PR (paso 4) |
 | La señal `/etc/cron.d/hogar` del candado | Necesita `root` en Linux | `sudo touch /etc/cron.d/hogar && make candado` se niega en una máquina de prueba (y después `sudo rm` del archivo), o en el servidor tras el paso 12.5 |
 | La instalación con LUKS, la copia de su cabecera y el desbloqueo por SSH con `dropbear-initramfs` | Necesitan el servidor real | Paso 7.1, con un reinicio de prueba |
 | La parte de la sección 8.2 que necesita una actualización real (el `diff` de `showmigrations --plan` y el respaldo del estado actual) | Necesita una versión nueva con migraciones | En la primera actualización del servidor |
@@ -613,9 +613,9 @@ Y el *job*, después de `herramientas`:
 
 **Por qué el `.env` copia el entorno del CI:** el `env:` de todo el *workflow* define las contraseñas de PostgreSQL (`owner-ci`, ...). `docker compose` las toma del entorno antes que del `.env`, así que `db` crea `app_owner` con `owner-ci`. Antes de HB-10, `migrate.sh` pisaba el entorno con el `.env`, y con `cambia-esto-owner` la migración fallaba con `password authentication failed`. Desde la parte A manda el entorno en todos (paso 2), así que la copia ya no es imprescindible: se deja para que el `.env` del *job* diga lo mismo que su entorno.
 
-El *runner* `ubuntu-latest` trae Docker, `gpg` y `bash`. `.env.example` trae el Hogar de la demo desde TK-01, así que la guarda de los tests (sección 3.1) deja correrlos. Con `RESPALDOS_EXIGIR=1`, si falta el contenedor `db`, `gpg` o `bash`, la recolección falla en vez de omitir los 16 de los respaldos, y sin `make` tampoco omite los del candado. `tests/test_candado.py` prueba el candado con el GNU Make 4.3 del *runner*, el mismo del servidor. Cuesta unos 3 a 5 minutos por PR, como el *job* `imagen`.
+El *runner* `ubuntu-latest` trae Docker, `gpg` y `bash`. `.env.example` trae el Hogar de la demo desde TK-01, así que la guarda de los tests (sección 3.1) deja correrlos. Con `RESPALDOS_EXIGIR=1`, si falta el contenedor `db`, `gpg` o `bash`, la recolección falla en vez de omitir los 18 de los respaldos, y sin `make` tampoco omite los del candado. `tests/test_candado.py` prueba el candado con el GNU Make 4.3 del *runner*, el mismo del servidor. Cuesta unos 3 a 5 minutos por PR, como el *job* `imagen`.
 
-Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 16 tests de los respaldos y los 12 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
+Este *job* no se pudo probar en un *runner* al escribir la guía: se comprueba en el primer PR de HB-10. Revisa que aparece, que corre los 18 tests de los respaldos y los 12 casos del candado, y que queda en verde. No lo agregues a la protección de `main`: si algún día pasa a ser obligatorio, se decide en la sección 7.3.
 
 #### Paso 5. Quita las menciones del VPS y anota los usos de ADR-0026 (≈ 20 min)
 
@@ -1522,7 +1522,7 @@ def test_la_restauracion_conserva_la_inmutabilidad_de_movimiento(entorno):
 
 > **Notas sobre estos tests:**
 > - **Antes de TK-01**, los 2 tests del ensayo fallan con `relation "v_conciliacion_existencia" does not exist`, y el de la inmutabilidad, porque no existe `movimiento`. No es un problema: HB-10 va después de TK-01.
-> - **No corren donde pueda estar la base real:** se omiten con las mismas señales del candado del paso 4, leídas del `.env` y del entorno de la sesión: un `HOGAR_NOMBRE` que no es el de la demo (o vacío con `config.settings.prod`), `RESPALDO_DESTINATARIO` definida o `/etc/cron.d/hogar`. En el servidor del hogar serían superusuario sobre el clúster de producción.
+> - **No corren donde pueda estar la base real:** se omiten con las 3 primeras señales del candado del paso 4, leídas del `.env` y del entorno de la sesión: un `HOGAR_NOMBRE` que no es el de la demo (o vacío con `config.settings.prod`), `RESPALDO_DESTINATARIO` definida o `/etc/cron.d/hogar`. La 4.ª, un `.env` que existe y no se puede leer, no los omite: `de_env` lanza `PermissionError` y la recolección falla, así que tampoco corren (falla cerrado). Por eso el *docstring* de `_parece_el_servidor` dice "las mismas señales" y solo mira 3 (pendiente, `pendientes.md`). En el servidor del hogar serían superusuario sobre el clúster de producción.
 > - **En Windows**, los tests llaman a bash por su ruta completa (`BASH`) y le pasan las rutas en la forma `/c/...` (`posix()`). Con `bash` a secas, Windows ejecutaría el de WSL, que no recibe las variables de entorno, y el `gpg` de Git Bash no entiende `C:/...`. Si el PATH da el `bash` de WSL o el `gpg` de Gpg4win, los tests se omiten con su razón: córrelos desde Git Bash.
 > - **En Git Bash no hay `mountpoint`**, así que `test_sin_disco_montado_avisa_y_conserva_la_copia_local` pasa porque falla esa orden, no porque el disco falte. En Linux sí prueba el caso real. `test_si_falla_la_copia_al_disco_no_da_por_bueno_el_respaldo` pone delante en el `PATH` un `mountpoint` que responde "montado" y un `cp` que falla, así que prueba el caso del disco lleno en los 2 sistemas.
 > - **Tu base de desarrollo solo se lee**, para el respaldo. Los tests crean 3 bases aparte (`hogar_ensayo`, `hogar_prueba_llena` y `hogar_prueba_vacia`) y las borran al terminar. Nunca restauran sobre `hogar`.
@@ -1688,7 +1688,7 @@ Los tests que se sumaron a los de las secciones 3.1 y 3.2, todos en `tests/`:
 ```bash
 # --- Parte A, en tu equipo ---
 # 1. Tests de los scripts y de las herramientas
-python -m pytest tests -q -p no:cacheprovider            # todos pasan (157 tras la revisión de 2b43a6e; en Windows se omite 1, el del .env ilegible): los 16 de test_respaldos.py y los 12 de test_candado.py
+python -m pytest tests -q -p no:cacheprovider            # todos pasan (161 tras las revisiones; en Windows se omite 1, el del .env ilegible): los 18 de test_respaldos.py y los 12 de test_candado.py
 python scripts/verificar.py --herramientas               # sin errores, ShellCheck incluido
 # 2. El candado (paso 4) y el ensayo completo con la vuelta atrás (paso 6), con su resultado esperado
 
@@ -1732,7 +1732,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] Las decisiones abiertas de la sección 0.4 (4 y 5) quedaron anotadas con su respuesta.
 - [ ] Cada fila de la sección 0.5 está cerrada con su evidencia en el PR, o anotada como pendiente con su motivo (las de LUKS y del servidor real, si el PR se abre antes de la parte B).
-- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 16 tests de los respaldos y los 12 casos del candado, y queda en verde.
+- [ ] El *job* `respaldos` del CI aparece en el PR, corre los 18 tests de los respaldos y los 12 casos del candado, y queda en verde.
 - [ ] La descripción del PR incluye la salida de `docker compose ps`, de `check --deploy` y del ensayo de restauración del servidor, sin IPs públicas ni datos de residentes.
 - [ ] Capturas: el login en un celular del hogar con el candado válido, y la demo local con los datos del mock.
 - [ ] Si el código de los scripts cambió respecto de la referencia (pasos 2 a 4), esta guía está actualizada.
@@ -1766,6 +1766,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `make reset` o `make mock` se niegan aunque `.env` tiene el nombre de la demo | `HOGAR_NOMBRE` exportada en tu sesión con otro valor (en Windows, también con el de la demo, por la codificación). Desde HB-10, un `.env` en CRLF ya no es la causa: se quita el `\r` | `unset HOGAR_NOMBRE` |
 | `backup_db: no está la llave pública` con `make backup` en Git Bash, aunque `gpg --list-keys` la muestra | El `make` de GnuWin32 convierte `GNUPGHOME` a `C:/...`, y el `gpg` de Git Bash no la entiende | `export MSYS2_ENV_CONV_EXCL=GNUPGHOME`, o `./scripts/backup_db.sh` directo (nota del paso 6) |
 | `make reset` o `make mock` se niegan en tu equipo de desarrollo o en la demo | Tu `.env` tiene un `HOGAR_NOMBRE` distinto del de la demo, o en Windows lo pasaste por la línea de comandos | Coméntalo o pon el de la demo en `.env` (nota del paso 4) |
+| `make reset` o `make mock` se niegan aunque nada en `.env` parece del servidor | `.env` existe y tu usuario no lo puede leer (por ejemplo, es de otro usuario o tiene `chmod 600` de otro dueño): es la 4.ª señal del candado | `ls -l .env`; que sea tuyo y legible (`chmod 600 .env` con tu usuario) |
 | `make reset` se niega durante el ensayo del paso 6 | Exportaste `RESPALDO_DESTINATARIO` en la sesión: el candado la toma como señal del servidor | `unset RESPALDO_DESTINATARIO`, o haz `make reset && make mock` antes del `export` (paso 6). Nunca desactives el candado |
 | `backup_db: RESPALDO_SIN_DISCO=1 no vale en el servidor del hogar` | `RESPALDO_SIN_DISCO=1` en el `.env` del servidor, o en una máquina con `/etc/cron.d/hogar` | Quítala: en el servidor el respaldo siempre va al disco externo |
 | `backup_db: RESPALDO_DIAS='…' no vale` | `RESPALDO_DIAS` igual a `0`, con ceros a la izquierda (`07`) o no numérica. Vacía no es un error: vale 14 | Un entero mayor que 0, por ejemplo `14` |

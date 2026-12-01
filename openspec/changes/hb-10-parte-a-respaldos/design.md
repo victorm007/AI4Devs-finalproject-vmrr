@@ -66,3 +66,11 @@ Aprobable sin bloqueantes ni mayores. El usuario aprobó corregir los menores 1,
 18. **Menor 2:** en `backup_db.sh`, `${RESPALDO_DIAS:-14}` ya convierte el valor vacío en 14, así que se quita la rama `''` del `case`, que nunca se ejecutaba. El mensaje nombra los ceros a la izquierda.
 19. **Menor 3:** un test de `migrate.sh` con las claves en el entorno y repetidas en `.env`, con bash y con `sh` (dash en el CI). Nace en verde: se valida con una mutación de `leer_env` que deja a la segunda línea pisar el entorno.
 20. **Menores 1 y 4 (documentación):** el bloque del candado de la guía lleva el comentario de `ENV_ILEGIBLE` en su propia línea, como el `Makefile`. La 4.ª señal (un `.env` ilegible) se agrega a las viñetas del paso 4 de la guía, a la ficha de HB-10 y al punto 5 de la sección 2.4 del readme, y a ADR-0026 con una línea de **Actualización** (no cambia la decisión).
+
+## Revisión acotada de `f89c0c2`
+
+Aprobable, sin bloqueantes ni mayores. El usuario aprobó atender sus 2 menores solo en la documentación, sin otra ronda de revisión:
+
+21. **La guarda de los tests y la 4.ª señal:** `_parece_el_servidor` de `tests/test_respaldos.py` solo mira 3 señales. Con un `.env` ilegible, la recolección falla con `PermissionError`: falla cerrado, así que no se toca el test congelado. La guía lo explica (sección 3.1), su tabla de problemas lista el `.env` ilegible, y `pendientes.md` guarda el ajuste para cuando se toque ese test.
+22. **Las cuentas:** 161 tests en `tests/` (160 y 1 omitido en Windows), 18 en `test_respaldos.py` y 12 en `test_candado.py`. El *job* `respaldos` pasó en el CI de `e2f89f1` (28 passed en Ubuntu), así que sale de los pendientes.
+23. **ADR-0026:** la línea de Actualización sigue el formato de las otras (sin punto final). La viñeta de la decisión que se reescribió en su cuerpo se deja, con el límite anotado en `pendientes.md`: a un ADR aceptado se le agrega Actualización, no se le reescribe el cuerpo.

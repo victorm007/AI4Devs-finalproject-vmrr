@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-11-26
-- **Actualización:** 2026-11-30, HB-10 parte A y sus revisiones: el candado de `make reset` y `make mock` tiene una 4.ª señal, un `.env` que existe y no se puede leer, y busca las señales en `.env` y en el entorno. No cambia la decisión.
+- **Actualización:** 2026-11-30, HB-10 parte A y sus revisiones: el candado de `make reset` y `make mock` tiene una 4.ª señal, un `.env` que existe y no se puede leer, y busca las señales en `.env` y en el entorno. No cambia la decisión
 - **Supersede a:** [ADR-0025](0025-despliegue-docker-compose-nginx-version-fija.md), y en parte a:
   - [ADR-0022](0022-autenticacion-sesion-argon2-axes.md): quién hace la redirección a HTTPS y HSTS;
   - [ADR-0004](0004-configuracion-por-entorno-variables-db.md) y [ADR-0006](0006-dos-usuarios-de-base-de-datos.md): qué usuarios de PostgreSQL usa la operación del servidor.

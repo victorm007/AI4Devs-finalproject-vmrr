@@ -2628,6 +2628,28 @@ La guía (sección 3.5), el readme, `CLAUDE.md` y `pendientes.md` quedaron al d�
 
 ---
 
+## Prompt 89 — Usuario
+
+(Tras `/push` de `f89c0c2` y su revisión acotada, aprobable, con 2 menores y 2 *nits*, y el CI de `e2f89f1` con el *job* `respaldos` en verde:) ¿Qué recomiendas hacer con los hallazgos? (Tras la recomendación:) Hazlo así.
+
+---
+
+## Respuesta 89 — Claude
+
+**Recomendé atender los 2 menores solo en la documentación, sin otra ronda de revisión.** Así quedaron:
+- **Menor 1:** la guarda de `tests/test_respaldos.py` mira solo 3 de las 4 señales del candado. Con un `.env` ilegible, la recolección falla con `PermissionError`, y los tests no corren: falla cerrado. No toqué el test congelado. La guía lo explica en su sección 3.1, su tabla de problemas lista el `.env` ilegible como causa de que `make reset` se niegue, y `pendientes.md` guarda el ajuste para cuando se toque ese test.
+- **Menor 2:** puse al día las cuentas: 161 tests en `tests/`, 18 en `test_respaldos.py` y 12 en `test_candado.py`. El *job* `respaldos` pasó en el CI de `e2f89f1`, con 28 passed en Ubuntu, y salió de los pendientes de la guía y de `pendientes.md`.
+- ***Nits*:** la Actualización de ADR-0026 quedó sin punto final, como las demás. La viñeta reescrita en su cuerpo se queda, pero el límite está anotado: a un ADR aceptado se le agrega Actualización, no se le reescribe el cuerpo.
+
+**Lo que sigue:**
+- Con el CI de este commit en verde, archivar `hb-10-parte-a-respaldos` y sincronizar la spec de `infraestructura`.
+- Después, en commits aparte de herramientas:
+  - que el hook de commit revise los `.sh`;
+  - ShellCheck obligatorio y con versión fija en el CI;
+  - el aviso del atajo en la skill `implementar-ticket`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
