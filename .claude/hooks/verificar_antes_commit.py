@@ -32,11 +32,15 @@ from comandos_git import comandos_git  # noqa: E402  (mismo directorio: solo com
 
 RE_CODIGO = re.compile(r"^app/(?:.+\.(?:py|html)|pyproject\.toml)$")
 # Los .sh son los de SCRIPTS_SHELL de verificar.py: --herramientas también les pasa ShellCheck
-RE_HERRAMIENTAS = re.compile(r"^(?:scripts|\.claude/hooks|tests)/.+\.py$|^(?:scripts|db/init)/[^/]+\.sh$|^ruff\.toml$")
+RE_HERRAMIENTAS = re.compile(
+    r"^(?:scripts|\.claude/hooks|tests)/.+\.py$"
+    r"|^(?:scripts|db/init)/[^/]+\.sh$"
+    r"|^ruff\.toml$"
+)
 
 RAIZ = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 SIN_HERRAMIENTAS = 3
-# Tiempo de verificar.py --herramientas: cabe la imagen de ShellCheck (SEGUNDOS_DOCKER_SHELLCHECK)
+# Tiempo de verificar.py --herramientas: caben docker info, ShellCheck y ruff (tests/test_verificar.py)
 SEGUNDOS_HERRAMIENTAS = 120
 
 

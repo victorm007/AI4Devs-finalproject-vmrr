@@ -29,14 +29,17 @@ corre el job `herramientas` del CI, junto con `pytest tests`. Después de ruff c
 `shellcheck -x` sobre los scripts de shell (SCRIPTS_SHELL: scripts/*.sh y
 db/init/*.sh; HB-10, ADR-0024), con el shellcheck del equipo o, si no lo hay, con la
 imagen de Docker de versión fija (IMAGEN_SHELLCHECK). Sin ninguno de los 2 (o si la imagen
-no corre o se agota el tiempo), solo lo avisa y no cambia el código de salida, salvo con
-VERIFICAR_EXIGIR_SHELLCHECK=1, que lo convierte en error: así lo corre el job
-`herramientas` del CI, con el shellcheck de la misma versión que la imagen.
+no corre o no termina en SEGUNDOS_SHELLCHECK), solo lo avisa y no cambia el código de salida,
+salvo con VERIFICAR_EXIGIR_SHELLCHECK=1, que lo convierte en error: así lo corre el job
+`herramientas` del CI, con el shellcheck de la misma versión que la imagen. Si el shellcheck
+del equipo no termina a tiempo, falla. Sin ruff, ShellCheck corre igual: sale con 1 si
+encuentra avisos y con 3 si no.
 
 Códigos de salida:
   0  sin errores, o nada que verificar (todavía no existe app/manage.py)
   1  hay errores de lint o de formato, o avisos de ShellCheck (--herramientas)
-  3  no hay ruff/djLint disponibles (ni el contenedor ni en el equipo)
+  3  no hay ruff/djLint disponibles (ni el contenedor ni en el equipo); con --herramientas,
+     no hay ruff y ShellCheck no encontró avisos
 
 Solo usa la biblioteca estándar de Python 3.10 o posterior.
 """
@@ -78,9 +81,11 @@ DOCKER_RUN_FALLA = 125
 # Lo que devuelve correr() si el comando no termina a tiempo (el mismo código que timeout(1))
 TIEMPO_AGOTADO = 124
 SEGUNDOS_MAXIMOS = 300
-# La imagen de ShellCheck (con su docker pull) se corta antes: el hook de commit le da 120 s a
-# --herramientas, y un docker pull lento solo debe avisar, no bloquear el commit
-SEGUNDOS_DOCKER_SHELLCHECK = 90
+# ShellCheck (binario o imagen, con su docker pull) y docker info se cortan antes: el hook de
+# commit le da 120 s a todo --herramientas (lo comprueba tests/test_verificar.py). Con la imagen,
+# un docker pull lento solo avisa; el binario que no termina falla
+SEGUNDOS_SHELLCHECK = 90
+SEGUNDOS_DOCKER_INFO = 10
 
 
 def _excluido(relativa: str) -> bool:
@@ -160,7 +165,9 @@ def _docker_disponible() -> bool:
     if not shutil.which("docker"):
         return False
     try:
-        r = subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, timeout=30)
+        r = subprocess.run(
+            ["docker", "info", "--format", "{{.ServerVersion}}"], capture_output=True, timeout=SEGUNDOS_DOCKER_INFO
+        )
     except (OSError, subprocess.TimeoutExpired):
         return False
     return r.returncode == 0  # el cliente sin el servicio de Docker no sirve
@@ -194,10 +201,10 @@ def revisar_shellcheck(raiz: Path, rutas: list[str]) -> tuple[int, str]:
     docker = comando[-1] == IMAGEN_SHELLCHECK
     if not docker:
         # El binario del equipo: si se agota el tiempo, es un error (TIEMPO_AGOTADO), no un aviso
-        return correr(comando, raiz, ["-x", *rutas])
+        return correr(comando, raiz, ["-x", *rutas], timeout=SEGUNDOS_SHELLCHECK)
     # La raíz montada en /mnt, de solo lectura: así valen las rutas relativas y los source de -x
     comando = [*comando[:-1], "-v", f"{raiz}:/mnt:ro", "-w", "/mnt", IMAGEN_SHELLCHECK]
-    codigo, salida = correr(comando, raiz, ["-x", *rutas], timeout=SEGUNDOS_DOCKER_SHELLCHECK)
+    codigo, salida = correr(comando, raiz, ["-x", *rutas], timeout=SEGUNDOS_SHELLCHECK)
     if codigo in (DOCKER_RUN_FALLA, TIEMPO_AGOTADO):
         return _sin_shellcheck(salida)
     return codigo, salida

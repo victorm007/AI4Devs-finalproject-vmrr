@@ -2683,6 +2683,34 @@ HB-10 Parte A continuemos con "lo que sigue". (Tras las preguntas:) Commit y pus
 
 ---
 
+## Prompt 91 — Usuario
+
+(Tras la revisión acotada de `c5a1068`, aprobable, con 2 menores y 4 *nits*, y la recomendación de atenderlos en un commit pequeño sin otra ronda:) Hazlo como recomiendas.
+
+---
+
+## Respuesta 91 — Claude
+
+**El CI de `c5a1068` quedó en verde completo**, con `herramientas` y `e2e`.
+
+**Los menores de su revisión:**
+- **Menor 1:** hay tests de que un `shellcheck` local que no termina falla (124, no un aviso) y de que `--corregir` sin ruff no formatea.
+- **Menor 2:** los tiempos son constantes de `verificar.py`:
+  - `SEGUNDOS_DOCKER_INFO` = 10;
+  - `SEGUNDOS_SHELLCHECK` = 90, para el binario y para la imagen.
+
+  Un test comprueba que el peor caso (`docker info`, ShellCheck y 15 s de ruff) cabe en los 120 s del hook.
+
+**Los *nits*:**
+- el *docstring* de `verificar.py` explica el caso sin ruff y el código 3;
+- la expresión del hook va en 3 líneas;
+- `curl` lleva `--retry-all-errors`;
+- el hash atado a la versión queda en `pendientes.md`: se cambia al subir de versión.
+
+`tests/` da 189 passed y 1 skipped, con la variable exportada y sin ella.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

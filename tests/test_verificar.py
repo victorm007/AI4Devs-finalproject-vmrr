@@ -191,25 +191,73 @@ def test_el_job_herramientas_exige_shellcheck_de_version_fija():
     pruebas = job.index("python -m pytest tests")
     assert instalar < ruta < comprobar < verificar_paso < exigir < pruebas, job
     assert job.count("VERIFICAR_EXIGIR_SHELLCHECK") == 1, job
+    # Revisión acotada de c5a1068, nit: --retry solo reintenta errores transitorios de HTTP
+    assert "curl -fsSL --retry 3 --retry-all-errors" in job, job
 
 
-# --- Revisión acotada de ec236f0, m1 y m2 -------------------------------------------------------
+# --- Revisión acotada de ec236f0, m1 y m2, y de c5a1068, menores 1 y 2 ---------------------------
+
+# Lo que tardan ruff check y ruff format sobre scripts/, .claude/hooks/ y tests/ (segundos, de sobra)
+MARGEN_RUFF = 15
+
+
+def _correr_que_se_agota(tiempos):
+    def correr(prefijo, cwd, args, timeout=verificar.SEGUNDOS_MAXIMOS):
+        tiempos.append(timeout)
+        return verificar.TIEMPO_AGOTADO, f"{args[0]} no terminó"
+
+    return correr
 
 
 def test_la_imagen_de_shellcheck_cabe_en_el_tiempo_del_hook(tmp_path, monkeypatch):
     # Un docker pull lento se corta antes que el hook (que lo convertiría en "Bloqueado") y solo avisa
     tiempos = []
-
-    def correr(prefijo, cwd, args, timeout=verificar.SEGUNDOS_MAXIMOS):
-        tiempos.append(timeout)
-        return verificar.TIEMPO_AGOTADO, "docker: sin respuesta"
-
     monkeypatch.setattr(verificar, "comando_shellcheck", lambda: list(DOCKER))
-    monkeypatch.setattr(verificar, "correr", correr)
+    monkeypatch.setattr(verificar, "correr", _correr_que_se_agota(tiempos))
     _malo(tmp_path)
     codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
-    assert (codigo, tiempos) == (0, [verificar.SEGUNDOS_DOCKER_SHELLCHECK]), salida
-    assert verificar.SEGUNDOS_DOCKER_SHELLCHECK + 30 <= hook.SEGUNDOS_HERRAMIENTAS
+    assert (codigo, tiempos) == (0, [verificar.SEGUNDOS_SHELLCHECK]), salida
+
+
+def test_shellcheck_local_que_se_agota_falla(tmp_path, monkeypatch):
+    # El binario del equipo no tiene que bajar nada: si no termina, es un error y no un aviso
+    tiempos = []
+    monkeypatch.setattr(verificar, "comando_shellcheck", lambda: ["/usr/bin/shellcheck"])
+    monkeypatch.setattr(verificar, "correr", _correr_que_se_agota(tiempos))
+    _malo(tmp_path)
+    codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
+    assert (codigo, tiempos) == (verificar.TIEMPO_AGOTADO, [verificar.SEGUNDOS_SHELLCHECK]), salida
+    assert not salida.startswith(verificar.AVISO_SIN_SHELLCHECK), salida
+
+
+def test_docker_info_usa_su_tiempo(monkeypatch):
+    tiempos = []
+
+    def run(*args, **kwargs):
+        tiempos.append(kwargs.get("timeout"))
+        raise verificar.subprocess.TimeoutExpired(cmd=args[0], timeout=kwargs.get("timeout"))
+
+    monkeypatch.setattr(verificar.shutil, "which", lambda nombre: f"/usr/bin/{nombre}")
+    monkeypatch.setattr(verificar.subprocess, "run", run)
+    assert verificar._docker_disponible() is False
+    assert tiempos == [verificar.SEGUNDOS_DOCKER_INFO]
+
+
+def test_el_peor_caso_cabe_en_el_tiempo_del_hook():
+    # docker info, después ShellCheck (binario o imagen) y ruff: si se pasa, el hook niega el commit
+    # por TimeoutExpired en lugar de avisar
+    peor = verificar.SEGUNDOS_DOCKER_INFO + verificar.SEGUNDOS_SHELLCHECK + MARGEN_RUFF
+    assert peor <= hook.SEGUNDOS_HERRAMIENTAS, (peor, hook.SEGUNDOS_HERRAMIENTAS)
+
+
+def test_corregir_sin_ruff_no_formatea(monkeypatch, capsys):
+    llamadas = []
+    monkeypatch.setattr(verificar.shutil, "which", lambda nombre: None)
+    monkeypatch.setattr(verificar, "correr", lambda prefijo, cwd, args, **k: llamadas.append(args) or (0, ""))
+    monkeypatch.setattr(verificar, "revisar_shellcheck", lambda raiz, rutas: (0, ""))
+    assert verificar.verificar_herramientas(corregir=True) == verificar.SIN_HERRAMIENTAS
+    assert llamadas == []
+    capsys.readouterr()
 
 
 @pytest.mark.parametrize(("shellcheck", "esperado"), [((1, "SC2086"), 1), ((0, ""), verificar.SIN_HERRAMIENTAS)])
