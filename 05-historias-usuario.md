@@ -709,7 +709,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre. Falta ver en verde el *job* `respaldos` en el PR; el ticket se cierra con las partes B y C.
   2. TK-07 (cierra HU-03).
-  3. TK-05 → TK-10 (completan HU-02), después de TK-07 y no en paralelo: comparten archivos de tests.
+  3. TK-05 → TK-10 (completan HU-02), después de TK-07 y no en paralelo: comparten tests, `config/urls.py` e `integracion.md`.
   4. HB-10, parte B, en el servidor del hogar.
   5. TK-08 → TK-09 (HU-04).
   6. TK-11 (HU-05), si alcanza.

@@ -34,8 +34,8 @@
 ### 0.2 Requisitos previos
 
 - **HB-10, parte A, cerrada** (`86174c3`), con esta guía ya reconciliada con su cierre (sección 0.5).
-- **TK-07 cerrado, sus 2 partes con sus revisiones.** Un ticket se implementa solo cuando el anterior cerró sus revisiones (readme, sección 6, "Orden de ejecución", paso 5), y TK-05 va después de TK-07, **nunca en paralelo**. Comparten archivos (guía de TK-07, secciones 1.1 y 1.2): `config/urls.py`, `integracion.md`, `test_selectors.py` de `inventario` y `test_integracion.py`, donde el escenario 9 de TK-07 va antes que el 10 de esta guía. Con los 2 abiertos fallan 4 cosas:
-  - **La huella de `implementar-ticket`:** el `sha256sum -c` de uno falla cuando el otro agrega su escenario a un archivo que tiene congelado.
+- **TK-07 cerrado: todas sus partes, con sus revisiones** (la 1 y la 2, o la 2a y la 2b si la 2 se parte; guía de TK-07, sección 0.6). Un ticket se implementa solo cuando el anterior cerró sus revisiones (readme, sección 6, "Orden de ejecución", paso 5), y TK-05 va después de TK-07, **nunca en paralelo**. Comparten archivos (guía de TK-07, secciones 1.1 y 1.2): `config/urls.py`, `integracion.md`, `test_selectors.py` de `inventario` y `test_integracion.py`, donde el escenario 9 de TK-07 va antes que el 10 de esta guía. Con los 2 abiertos fallan 4 cosas:
+  - **La huella de `implementar-ticket`:** el `sha256sum -c` del que congeló primero falla cuando el otro agrega su escenario a un archivo congelado. Además, el `git status` de la huella de cada uno encuentra los tests del otro fuera de su plan, también los que esta guía crea (`app/apps/api/tests/*` y `app/pruebas.py`).
   - **El rojo esperado:** el del paso 2 supone que los escenarios 1 a 9 existen y están en verde.
   - **El entorno Docker:** el paso 1 reconstruye la imagen de `web` y cambia sus montajes, y la base de pruebas es la misma para las 2 sesiones.
   - **La revisión adversarial:** su diff mezclaría los 2 tickets.

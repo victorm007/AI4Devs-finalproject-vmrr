@@ -2918,6 +2918,24 @@ TK-07 y TK-05 chocan si se implementan en paralelo. (Tras el análisis de los ch
 
 ---
 
+## Prompt 100 — Usuario
+
+(Tras `/commit` y `/push` de `67b0d5c` y su revisión acotada, aprobable: 3 menores y 4 *nits*:) Confirma que no tenemos acciones derivadas de los hallazgos de la revisión adversarial de este push. (Tras la lista y la recomendación de corregir 5 en un commit pequeño, sin otra revisión, y llevar 2 a `pendientes.md`:) Hazlo.
+
+---
+
+## Respuesta 100 — Claude
+
+**Atendí la revisión acotada de `67b0d5c`:**
+- **Menor 2.** "Sus 2 partes" pasa a "todas las partes de TK-07" en el readme y en las 2 guías, porque la parte 2 puede partirse en 2a y 2b (sección 0.6 de TK-07).
+- **Menor 3.** La sección 1.2 de TK-07 ya no dice que la huella de los 2 falla por igual. El `sha256sum -c` falla en el que congeló primero, y el `git status` de la huella de cada uno encuentra los tests del otro: por eso ninguno cierra sin separar el índice. La guía de TK-05 dice lo mismo.
+- ***Nit* 4.** Las 2 guías dicen que el `git status` también encuentra los tests nuevos de TK-05 (`app/apps/api/tests/*` y `app/pruebas.py`), aunque no compartan archivos.
+- ***Nit* 5.** El readme cita la sección 1.2 de TK-07 para los choques.
+- ***Nit* 6.** "Comparten archivos de tests" pasa a "comparten tests, `config/urls.py` e `integracion.md`".
+- **Menor 1 y *nit* 7, al plan de la parte 2 de TK-07.** Una "Ampliación de TK-07" en `integracion.md`, que movería el ancla de TK-05, y el párrafo del escenario 9 en el *docstring* de `test_integracion.py`. Quedan en `pendientes.md` (sección TK-07) y en la sección 1.2 de la guía.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3018,7 +3036,7 @@ flowchart LR
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. Solo falta ver en verde el *job* `respaldos` en el PR.
    2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de sus 2 partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.1). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5).
+   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5).
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -3676,7 +3694,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 | Prioridad | Must (completa HU-02 con TK-10); fuera del camino crítico |
 | Estimación | **2 puntos**. Reutiliza el selector de TK-03, y la documentación interactiva (Swagger UI) queda fuera (guía, decisión 13) |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-05-api-existencias` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
-| Depende de | TK-03 (`buscar_existencias`, punto 9) y TK-01 (*fixtures*, punto 7). Según el orden de ejecución (paso 5), va después de que cierren las revisiones de TK-07, no en paralelo: los 2 amplían `test_integracion.py` y `test_selectors.py` de `inventario` (guía de TK-07, sección 1.1). La guía ya está reconciliada con el cierre de HB-10, parte A (sección 0.5) |
+| Depende de | TK-03 (`buscar_existencias`, punto 9) y TK-01 (*fixtures*, punto 7). Según el orden de ejecución (paso 5), va después de que cierren las revisiones de todas las partes de TK-07, no en paralelo: los 2 amplían `test_integracion.py` y `test_selectors.py` de `inventario` (guía de TK-07, secciones 1.1 y 1.2). La guía ya está reconciliada con el cierre de HB-10, parte A (sección 0.5) |
 | Bloquea a | TK-10 (`GET /medicamentos`) y TK-08 (`GET /reportes/mensual`), que reutilizan su base y su *helper* (punto 20) |
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.

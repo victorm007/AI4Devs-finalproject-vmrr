@@ -252,14 +252,22 @@ No se tocan `app/conftest.py`, `pruebas.py`, las migraciones, `conteos/services.
 
 ### 1.2 TK-05 va después, nunca en paralelo
 
-TK-05 (la API de existencias) comparte con TK-07 los archivos de la tabla anterior, y su guía se escribió suponiendo que TK-07 ya cerró. Por eso se implementa cuando cierren las revisiones de las 2 partes de TK-07 (readme, sección 6, "Orden de ejecución", paso 5). Con los 2 abiertos a la vez fallan 4 cosas:
+TK-05 (la API de existencias) comparte con TK-07 los archivos de la tabla anterior, y su guía se escribió suponiendo que TK-07 ya cerró. Por eso se implementa cuando cierren las revisiones de todas las partes de TK-07: la 1 y la 2, o la 2a y la 2b si la 2 se parte (sección 0.6; readme, sección 6, "Orden de ejecución", paso 5). Con los 2 abiertos a la vez fallan 4 cosas:
 
-1. **La huella de `implementar-ticket`.** Cada ticket congela sus archivos de tests completos con `sha256sum`. Si uno agrega su escenario a `test_integracion.py` mientras el otro lo tiene congelado, el `sha256sum -c` del otro falla, y el `git status --short -- 'app/**/tests/**'` encuentra tests fuera de su plan. Ninguno de los 2 puede cerrar.
+1. **La huella de `implementar-ticket`.** Cada ticket congela sus archivos de tests completos con `sha256sum` y los deja en *staging*. Fallan 2 comprobaciones:
+   - El `sha256sum -c` falla en el ticket que congeló primero, cuando el otro agrega su escenario a `test_integracion.py` o sus casos a `test_selectors.py`.
+   - El `git status --short -- 'app/**/tests/**' ... app/pruebas.py` de cada uno encuentra los tests del otro fuera de su plan. Esto pasa aunque no compartieran ningún archivo: TK-05 crea `app/apps/api/tests/*` y modifica `app/pruebas.py`.
+
+   Ninguno de los 2 cierra sin separar antes el índice.
 2. **El rojo esperado.** Esta guía espera "el escenario 9: NoReverseMatch; los 8 anteriores siguen en verde" (paso 2), y la de TK-05 da por hecho que el escenario 9 ya existe. En paralelo, los 2 conteos salen mal, y el escenario 10 quedaría en el archivo antes que el 9.
 3. **El entorno Docker.** TK-05 reconstruye la imagen de `web` (`djangorestframework`, `jsonschema` y `PyYAML`), cambia sus montajes y agrega `apps.api` a `INSTALLED_APPS`. A mitad de TK-07, eso tira sus tests al recolectar o reinicia el contenedor. Además, las 2 sesiones comparten la base de pruebas, que pytest-django crea y destruye en cada corrida.
 4. **La revisión adversarial.** Su diff mezclaría los 2 tickets en el PR, contra la regla del paso 5 del readme.
 
 Mientras corre una revisión de TK-07, solo se escriben fichas y guías, en un commit aparte de solo documentación.
+
+**Para el plan de la parte 2** (revisión de `67b0d5c`, menor 1 y *nit* 7; también en `pendientes.md`, sección TK-07). Hay que decidir 2 cosas sobre cómo se documenta el escenario 9:
+- **`integracion.md`.** Si el escenario 9 entra solo en la tabla de escenarios, con su resultado esperado (paso 9), o con su propia "Ampliación de TK-07", como TK-04 y TK-06. TK-05 ancla la suya "después de 'Ampliación de TK-06'" (su paso 7). Con una de TK-07, ese ancla pasa a "después de 'Ampliación de TK-07'", y el conteo de escenarios del archivo sube de 8 a 9.
+- **El *docstring* de `test_integracion.py`.** TK-04 y TK-06 agregaron un párrafo con su escenario y su rojo esperado, y TK-05 agrega el suyo. Si TK-07 agrega el del escenario 9, va en el paso 2, junto con los tests congelados.
 
 ---
 
@@ -1590,7 +1598,7 @@ Agrega a `apps/inventario/tests/test_integracion.py` el escenario 9 (sección 3.
 3. Al cerrar cada cambio de OpenSpec (sección 0.6), los *deltas*, escritos contra las specs vivas (sección 0.5, fila 2). Los de la captura citan ADR-0028:
    - `conteos`, requisitos `ADDED` con nombres que no choquen con los de TK-06 (ya existen "Lista de conteos" e "Iniciar un conteo", que son del servicio y del selector): por ejemplo "Pantalla de la lista de conteos", "Pantalla para iniciar un conteo", "Captura a ciegas al salir del campo", "Diferencias resaltadas con color y palabra", "Resolver una diferencia desde el renglón", "Movimientos del período de un renglón", "Confirmación del cierre", "Acceso a las pantallas del conteo" y "Ninguna pantalla del conteo se guarda en el navegador".
    - `inventario`: `MODIFIED` "Errores anunciados y con el foco" (el error general); `ADDED` "Movimientos de un período en la hora del hogar" (`desde` y `hasta`) y "Los POST comprueban el token CSRF"; y el menú, en el requisito que hoy lo describe ("Menú de Movimientos según el permiso") o en uno nuevo de `conteos`.
-4. `pendientes.md`: quita los 12 de TK-07 que atendiste; el *docstring* de `services.py` (pendiente 10) pasa a "Al tocar el archivo", y lo que dejes, a su ticket (TK-11 o "Al tocar el archivo").
+4. `pendientes.md`: quita los 12 de TK-07 que atendiste, y los 2 de la sección 1.2 al decidirlos en la parte 2; el *docstring* de `services.py` (pendiente 10) pasa a "Al tocar el archivo", y lo que dejes, a su ticket (TK-11 o "Al tocar el archivo").
 5. `readme.md` (la ficha con sus casillas y los puntos 16, 17 y 19), `CLAUDE.md` (estado del repositorio) y el transcript `06`.
 
 ---
