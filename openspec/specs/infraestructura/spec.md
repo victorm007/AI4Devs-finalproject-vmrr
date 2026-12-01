@@ -983,7 +983,7 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 
 ### Requirement: ShellCheck en las herramientas del repositorio
 
-`python scripts/verificar.py --herramientas` DEBE (MUST) correr ShellCheck con `-x` sobre `scripts/*.sh` y `db/init/*.sh`, con el `shellcheck` del equipo o, si no lo hay, con su imagen de Docker de versión fija, y fallar si reporta avisos. Sin ninguno de los 2, o si la imagen no corre o se agota el tiempo, DEBE (MUST) avisarlo sin fallar.
+`python scripts/verificar.py --herramientas` DEBE (MUST) correr ShellCheck con `-x` sobre `scripts/*.sh` y `db/init/*.sh`, con el `shellcheck` del equipo o, si no lo hay, con su imagen de Docker de versión fija, y fallar si reporta avisos. Sin ninguno de los 2, o si la imagen no corre o no termina en 90 s, DEBE (MUST) avisarlo sin fallar, salvo que se exija (requisito siguiente); si el `shellcheck` del equipo no termina a tiempo, falla. Sin ruff, ShellCheck DEBE (MUST) correr igual.
 
 #### Scenario: ShellCheck detecta un aviso (HB-10, paso 4; ADR-0024)
 
@@ -999,7 +999,7 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 
 ### Requirement: ShellCheck exigido en el CI
 
-Con `VERIFICAR_EXIGIR_SHELLCHECK=1`, no tener ShellCheck DEBE (MUST) ser un error de `verificar.py --herramientas`. El *job* `herramientas` del CI DEBE (MUST) definir esa variable e instalar el `shellcheck` de la misma versión que `IMAGEN_SHELLCHECK`, antes del del *runner*.
+Con `VERIFICAR_EXIGIR_SHELLCHECK=1`, no tener ShellCheck DEBE (MUST) ser un error de `verificar.py --herramientas`. El *job* `herramientas` del CI DEBE (MUST) definir esa variable solo en el paso de `verificar.py`, no en el de `pytest`, e instalar el `shellcheck` de la misma versión que `IMAGEN_SHELLCHECK`, comprobado con su `sha256`, antes del del *runner*.
 
 #### Scenario: Sin ShellCheck y exigido (revisión de `2b43a6e`, menor 3)
 
@@ -1011,7 +1011,13 @@ Con `VERIFICAR_EXIGIR_SHELLCHECK=1`, no tener ShellCheck DEBE (MUST) ser un erro
 
 - **GIVEN** el *job* `herramientas` de `.github/workflows/ci.yml`
 - **WHEN** se lee
-- **THEN** define `VERIFICAR_EXIGIR_SHELLCHECK: "1"`, instala ShellCheck 0.11.0 (la versión de `IMAGEN_SHELLCHECK`) en el `GITHUB_PATH` y comprueba `shellcheck --version`
+- **THEN** instala ShellCheck 0.11.0 (la versión de `IMAGEN_SHELLCHECK`) con `sha256sum -c`, lo agrega al `GITHUB_PATH`, comprueba `shellcheck --version` y define `VERIFICAR_EXIGIR_SHELLCHECK: "1"` solo en el paso de `verificar.py --herramientas`
+
+#### Scenario: Un commit de solo .sh sin ruff (revisión acotada de `ec236f0`, m2)
+
+- **GIVEN** un equipo sin ruff y con ShellCheck
+- **WHEN** se ejecuta `python scripts/verificar.py --herramientas`
+- **THEN** corre ShellCheck: sale con 1 si encuentra avisos y con 3 si no
 
 ### Requirement: Pruebas de los respaldos en el CI
 

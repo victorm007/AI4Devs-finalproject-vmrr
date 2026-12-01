@@ -78,6 +78,9 @@ DOCKER_RUN_FALLA = 125
 # Lo que devuelve correr() si el comando no termina a tiempo (el mismo código que timeout(1))
 TIEMPO_AGOTADO = 124
 SEGUNDOS_MAXIMOS = 300
+# La imagen de ShellCheck (con su docker pull) se corta antes: el hook de commit le da 120 s a
+# --herramientas, y un docker pull lento solo debe avisar, no bloquear el commit
+SEGUNDOS_DOCKER_SHELLCHECK = 90
 
 
 def _excluido(relativa: str) -> bool:
@@ -114,14 +117,14 @@ def elegir_ejecutor(modo: str) -> tuple[list[str], Path, str] | None:
     return None
 
 
-def correr(prefijo: list[str], cwd: Path, args: list[str]) -> tuple[int, str]:
+def correr(prefijo: list[str], cwd: Path, args: list[str], timeout: int = SEGUNDOS_MAXIMOS) -> tuple[int, str]:
     """Código de salida y salida del comando. Si no termina a tiempo (por ejemplo, un docker pull
     lento), (TIEMPO_AGOTADO, motivo) en lugar de la traza de TimeoutExpired."""
     comando = [*prefijo, *args]
     try:
-        r = subprocess.run(comando, cwd=cwd, capture_output=True, timeout=SEGUNDOS_MAXIMOS)
+        r = subprocess.run(comando, cwd=cwd, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
-        return TIEMPO_AGOTADO, f"{' '.join(comando)} no terminó en {SEGUNDOS_MAXIMOS} s."
+        return TIEMPO_AGOTADO, f"{' '.join(comando)} no terminó en {timeout} s."
     salida = (r.stdout + r.stderr).decode("utf-8", errors="replace").strip()
     return r.returncode, salida
 
@@ -189,34 +192,39 @@ def revisar_shellcheck(raiz: Path, rutas: list[str]) -> tuple[int, str]:
     if not rutas:
         return 0, "No hay scripts de shell que revisar."
     docker = comando[-1] == IMAGEN_SHELLCHECK
-    if docker:
-        # La raíz montada en /mnt, de solo lectura: así valen las rutas relativas y los source de -x
-        comando = [*comando[:-1], "-v", f"{raiz}:/mnt:ro", "-w", "/mnt", IMAGEN_SHELLCHECK]
-    codigo, salida = correr(comando, raiz, ["-x", *rutas])
-    if docker and codigo in (DOCKER_RUN_FALLA, TIEMPO_AGOTADO):
+    if not docker:
+        # El binario del equipo: si se agota el tiempo, es un error (TIEMPO_AGOTADO), no un aviso
+        return correr(comando, raiz, ["-x", *rutas])
+    # La raíz montada en /mnt, de solo lectura: así valen las rutas relativas y los source de -x
+    comando = [*comando[:-1], "-v", f"{raiz}:/mnt:ro", "-w", "/mnt", IMAGEN_SHELLCHECK]
+    codigo, salida = correr(comando, raiz, ["-x", *rutas], timeout=SEGUNDOS_DOCKER_SHELLCHECK)
+    if codigo in (DOCKER_RUN_FALLA, TIEMPO_AGOTADO):
         return _sin_shellcheck(salida)
     return codigo, salida
 
 
 def verificar_herramientas(corregir: bool) -> int:
     """ruff sobre scripts/, .claude/hooks/ y tests/, con el ruff del equipo y ruff.toml, y
-    ShellCheck sobre los scripts de shell."""
-    if not shutil.which("ruff"):
+    ShellCheck sobre los scripts de shell. Sin ruff, ShellCheck corre igual: si encuentra avisos
+    sale con 1, y si no, con SIN_HERRAMIENTAS."""
+    hay_ruff = bool(shutil.which("ruff"))
+    if not hay_ruff:
         print(
             "No encuentro ruff en el equipo para revisar las herramientas del repositorio "
             "(el contenedor web solo ve app/). Lo revisa el job herramientas del CI.",
             file=sys.stderr,
         )
-        return SIN_HERRAMIENTAS
     rutas = [r for r in RUTAS_HERRAMIENTAS if (RAIZ / r).exists()]
-    if corregir:
+    if corregir and hay_ruff:
         correr([], RAIZ, ["ruff", "format", *rutas])
         correr([], RAIZ, ["ruff", "check", "--fix", *rutas])
     fallidos = []
-    for nombre, comando in (
-        ("ruff check", ["ruff", "check", *rutas]),
-        ("ruff format --check", ["ruff", "format", "--check", *rutas]),
-    ):
+    revisiones = (
+        (("ruff check", ["ruff", "check", *rutas]), ("ruff format --check", ["ruff", "format", "--check", *rutas]))
+        if hay_ruff
+        else ()
+    )
+    for nombre, comando in revisiones:
         codigo, salida = correr([], RAIZ, comando)
         print(f"- {nombre} ({', '.join(rutas)}): {'bien' if codigo == 0 else 'FALLA'}")
         if codigo != 0:
@@ -239,6 +247,8 @@ def verificar_herramientas(corregir: bool) -> int:
             "python scripts/verificar.py --herramientas --corregir; los avisos de ShellCheck, a mano."
         )
         return 1
+    if not hay_ruff:
+        return SIN_HERRAMIENTAS
     print("\nHerramientas del repositorio sin errores de lint, de formato ni de ShellCheck.")
     return 0
 

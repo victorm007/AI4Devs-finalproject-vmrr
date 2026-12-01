@@ -2671,6 +2671,16 @@ HB-10 Parte A continuemos con "lo que sigue". (Tras las preguntas:) Commit y pus
 - El `git grep` del VPS en la guía excluye `openspec/specs`, donde el requisito "Configuración sin VPS" lo nombra.
 - Quité el Scenario repetido de `.env.example`. El de `migrate.sh` con CRLF se queda: prueba el `\r` y que la contraseña viaje en el entorno, no en los argumentos.
 
+**Lo que salió después del push:**
+- **El CI no corrió (`f855f81`):** `run: shellcheck --version | grep -Fx 'version: 0.11.0'` lleva `: ` en un escalar sin comillas, y el YAML no se podía leer. Pasó a bloque.
+- **La revisión acotada de `ec236f0` y `7039ce6` no fue aprobable.** El bloqueante B1: `VERIFICAR_EXIGIR_SHELLCHECK` estaba a nivel de *job* y llegaba a `pytest`, así que `test_sin_shellcheck_solo_avisa` fallaba en el CI. En local pasaba porque nadie exporta la variable. Ahora va solo en el paso de `verificar.py`, y un *fixture* `autouse` la quita en los tests.
+- **Sus menores:**
+  - la imagen de ShellCheck tiene 90 s, menos que los 120 del hook: un `docker pull` lento solo avisa;
+  - sin ruff, ShellCheck corre igual;
+  - el CI comprueba el `sha256` del binario y reintenta la descarga;
+  - la spec dice cuándo se avisa y cuándo se falla.
+- `tests/` da 185 passed y 1 skipped, con la variable exportada y sin ella.
+
 ---
 
 ## Anexo — Texto final escrito en `readme.md` (sección 6)

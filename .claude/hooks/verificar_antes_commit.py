@@ -8,9 +8,9 @@ app/pyproject.toml), ejecuta scripts/verificar.py, el mismo que corre el job
     falla cerrada, igual que el hook de secretos.
 Si el commit incluye herramientas del repositorio (.py de scripts/, .claude/hooks/ o
 tests/, ruff.toml, o los scripts de shell de scripts/*.sh y db/init/*.sh), corre además
-scripts/verificar.py --herramientas, que incluye ShellCheck. Esas solo se pueden revisar con
-el ruff del equipo: si no está instalado, el commit pasa y las revisa el job
-`herramientas` del CI. Los commits sin código (documentación, CI) pasan sin verificar.
+scripts/verificar.py --herramientas, que incluye ShellCheck. Los .py solo se pueden revisar
+con el ruff del equipo: si no está instalado, ShellCheck corre igual y, si no encuentra
+avisos, el commit pasa y el job `herramientas` del CI revisa lo demás. Los commits sin código (documentación, CI) pasan sin verificar.
 
 Revisa el árbol de trabajo completo, como el CI revisa el árbol del commit.
 Si dejas cambios sin preparar, el resultado puede no coincidir con lo commiteado.
@@ -36,6 +36,8 @@ RE_HERRAMIENTAS = re.compile(r"^(?:scripts|\.claude/hooks|tests)/.+\.py$|^(?:scr
 
 RAIZ = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
 SIN_HERRAMIENTAS = 3
+# Tiempo de verificar.py --herramientas: cabe la imagen de ShellCheck (SEGUNDOS_DOCKER_SHELLCHECK)
+SEGUNDOS_HERRAMIENTAS = 120
 
 
 def _git(cwd: str, *args: str) -> str:
@@ -99,7 +101,10 @@ def main() -> int:
             verificador = RAIZ / "scripts" / "verificar.py"
         if herramientas:
             h = subprocess.run(
-                [sys.executable, str(verificador), "--herramientas"], cwd=raiz, capture_output=True, timeout=120
+                [sys.executable, str(verificador), "--herramientas"],
+                cwd=raiz,
+                capture_output=True,
+                timeout=SEGUNDOS_HERRAMIENTAS,
             )
             if h.returncode == 1:  # 3 = sin ruff en el equipo: lo revisa el job herramientas del CI
                 salida = (h.stdout + h.stderr).decode("utf-8", errors="replace").strip()

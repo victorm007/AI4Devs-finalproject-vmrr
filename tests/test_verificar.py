@@ -7,6 +7,14 @@ ShellCheck: AttributeError, porque todavía no existen en verificar.py.
 
 import pytest
 import verificar
+import verificar_antes_commit as hook
+
+
+@pytest.fixture(autouse=True)
+def _sin_exigir_shellcheck(monkeypatch):
+    # Revisión acotada de ec236f0, B1: los tests no dependen de que el entorno (el CI) exija
+    # ShellCheck; el que lo necesita lo define
+    monkeypatch.delenv(verificar.EXIGIR_SHELLCHECK, raising=False)
 
 
 @pytest.mark.parametrize(
@@ -127,7 +135,7 @@ def test_docker_que_falla_o_se_agota_solo_avisa(tmp_path, monkeypatch, codigo_do
     codigo_docker = verificar.TIEMPO_AGOTADO if codigo_docker == "tiempo" else codigo_docker
     monkeypatch.delenv("VERIFICAR_EXIGIR_SHELLCHECK", raising=False)
     monkeypatch.setattr(verificar, "comando_shellcheck", lambda: list(DOCKER))
-    monkeypatch.setattr(verificar, "correr", lambda *a: (codigo_docker, "docker: sin respuesta"))
+    monkeypatch.setattr(verificar, "correr", lambda *a, **k: (codigo_docker, "docker: sin respuesta"))
     _malo(tmp_path)
     codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
     assert codigo == 0, salida
@@ -140,7 +148,7 @@ def test_sin_shellcheck_falla_si_se_exige(tmp_path, monkeypatch, comando):
     # su imagen no corra, es un error y no un aviso
     monkeypatch.setenv("VERIFICAR_EXIGIR_SHELLCHECK", "1")
     monkeypatch.setattr(verificar, "comando_shellcheck", lambda: None if comando is None else list(comando))
-    monkeypatch.setattr(verificar, "correr", lambda *a: (verificar.DOCKER_RUN_FALLA, "docker: sin red"))
+    monkeypatch.setattr(verificar, "correr", lambda *a, **k: (verificar.DOCKER_RUN_FALLA, "docker: sin red"))
     _malo(tmp_path)
     codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
     assert codigo != 0, salida
@@ -169,10 +177,46 @@ def _job(ci: str, nombre: str) -> str:
 
 
 def test_el_job_herramientas_exige_shellcheck_de_version_fija():
-    # El CI instala la misma versión que la imagen de IMAGEN_SHELLCHECK y la exige
+    # El CI instala la misma versión que la imagen de IMAGEN_SHELLCHECK, comprueba su sha256 y la
+    # exige solo en el paso de verificar.py: si llegara a pytest, test_sin_shellcheck_solo_avisa
+    # fallaría (revisión acotada de ec236f0, B1 y m3)
     version = verificar.IMAGEN_SHELLCHECK.rsplit(":v", 1)[1]
     job = _job((verificar.RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"), "herramientas")
-    assert 'VERIFICAR_EXIGIR_SHELLCHECK: "1"' in job, job
-    assert f"shellcheck-v{version}.linux.x86_64.tar.xz" in job, job
-    assert "GITHUB_PATH" in job, job  # antes del shellcheck del runner (/usr/bin)
-    assert f"shellcheck --version | grep -Fx 'version: {version}'" in job, job
+    instalar = job.index(f"shellcheck-v{version}.linux.x86_64.tar.xz")
+    assert "sha256sum -c" in job[instalar:], job
+    ruta = job.index(f'echo "$RUNNER_TEMP/shellcheck-v{version}" >> "$GITHUB_PATH"')  # antes de /usr/bin
+    comprobar = job.index(f"shellcheck --version | grep -Fx 'version: {version}'")
+    verificar_paso = job.index("run: python scripts/verificar.py --herramientas")
+    exigir = job.index('VERIFICAR_EXIGIR_SHELLCHECK: "1"')
+    pruebas = job.index("python -m pytest tests")
+    assert instalar < ruta < comprobar < verificar_paso < exigir < pruebas, job
+    assert job.count("VERIFICAR_EXIGIR_SHELLCHECK") == 1, job
+
+
+# --- Revisión acotada de ec236f0, m1 y m2 -------------------------------------------------------
+
+
+def test_la_imagen_de_shellcheck_cabe_en_el_tiempo_del_hook(tmp_path, monkeypatch):
+    # Un docker pull lento se corta antes que el hook (que lo convertiría en "Bloqueado") y solo avisa
+    tiempos = []
+
+    def correr(prefijo, cwd, args, timeout=verificar.SEGUNDOS_MAXIMOS):
+        tiempos.append(timeout)
+        return verificar.TIEMPO_AGOTADO, "docker: sin respuesta"
+
+    monkeypatch.setattr(verificar, "comando_shellcheck", lambda: list(DOCKER))
+    monkeypatch.setattr(verificar, "correr", correr)
+    _malo(tmp_path)
+    codigo, salida = verificar.revisar_shellcheck(tmp_path, ["malo.sh"])
+    assert (codigo, tiempos) == (0, [verificar.SEGUNDOS_DOCKER_SHELLCHECK]), salida
+    assert verificar.SEGUNDOS_DOCKER_SHELLCHECK + 30 <= hook.SEGUNDOS_HERRAMIENTAS
+
+
+@pytest.mark.parametrize(("shellcheck", "esperado"), [((1, "SC2086"), 1), ((0, ""), verificar.SIN_HERRAMIENTAS)])
+def test_sin_ruff_shellcheck_corre_igual(monkeypatch, capsys, shellcheck, esperado):
+    # Un commit de solo .sh en un equipo sin ruff: ShellCheck no depende de ruff
+    monkeypatch.setattr(verificar.shutil, "which", lambda nombre: None)
+    monkeypatch.setattr(verificar, "revisar_shellcheck", lambda raiz, rutas: shellcheck)
+    assert verificar.verificar_herramientas(corregir=False) == esperado
+    salida = capsys.readouterr()
+    assert "ruff" in salida.err, salida
