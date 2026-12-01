@@ -822,12 +822,6 @@ El `Makefile`, `scripts/migrate.sh` y los scripts de respaldo DEBEN (MUST) leer 
 - **WHEN** se ejecuta `scripts/migrate.sh` con un `docker` falso
 - **THEN** `docker` recibe el valor del entorno
 
-#### Scenario: .env.example trae el Hogar de la demo sin comentar (TK-01, criterio 4)
-
-- **GIVEN** el repositorio
-- **WHEN** se busca `HOGAR_NOMBRE` en `.env.example`
-- **THEN** la línea `HOGAR_NOMBRE=Hogar Gerontológico Demo` está sin comentar
-
 ### Requirement: Respaldo cifrado de la base
 
 `scripts/backup_db.sh` DEBE (MUST) respaldar la base como `app_owner` con `pg_dump` en formato *custom*, cifrado con la llave pública GPG de `RESPALDO_DESTINATARIO`, sin las filas de las tablas de `axes` ni de `django_session` (ADR-0022), conservar los respaldos de los últimos 14 días, copiarlo al disco externo montado y escribir la marca `.ultimo-ok` solo si todo salió bien. NUNCA DEBE (MUST NOT) dejar un respaldo sin cifrar ni a medias.
@@ -1027,7 +1021,7 @@ El CI DEBE (MUST) tener el *job* no obligatorio `respaldos (scripts de HB-10)`, 
 
 - **GIVEN** el PR de HB-10
 - **WHEN** termina el CI
-- **THEN** el *job* `respaldos` corre los 16 tests de los respaldos y los 12 casos del candado, y queda en verde
+- **THEN** el *job* `respaldos` corre los 18 tests de los respaldos y los 12 casos del candado, y queda en verde
 
 #### Scenario: Con RESPALDOS_EXIGIR nunca se omiten (HB-10, sección 0.5)
 
@@ -1044,4 +1038,4 @@ El código y la configuración NO DEBEN (MUST NOT) mencionar un VPS, Let's Encry
 
 - **GIVEN** el repositorio
 - **WHEN** se ejecuta el `git grep` del paso 5 de la guía
-- **THEN** solo quedan la guía de HB-10, las 4 líneas del readme y la de `CLAUDE.md` que la guía enumera
+- **THEN** solo quedan la guía de HB-10, las 4 líneas del readme y la de `CLAUDE.md` que la guía enumera (el comando excluye `openspec/specs`, donde este requisito nombra el VPS)

@@ -2650,6 +2650,29 @@ La guía (sección 3.5), el readme, `CLAUDE.md` y `pendientes.md` quedaron al d�
 
 ---
 
+## Prompt 90 — Usuario
+
+HB-10 Parte A continuemos con "lo que sigue". (Tras las preguntas:) Commit y push del archivo; ShellCheck 0.11.0 descargado en el CI. (Tras el paso 2:) Sí, hazlos.
+
+---
+
+## Respuesta 90 — Claude
+
+**El archivo del cambio (`86174c3`):** `hb-10-parte-a-respaldos` pasó a `openspec/changes/archive/2026-11-30-hb-10-parte-a-respaldos/` y la spec de `infraestructura` quedó sincronizada. Su revisión acotada fue aprobable, con 3 menores de documentación.
+
+**Las herramientas (`ec236f0`), con los tests primero:**
+- **m2:** el hook de commit también corre `verificar.py --herramientas` cuando el commit toca los `.sh` de `scripts/` y `db/init/`, los mismos globs de ShellCheck.
+- **m3:** con `VERIFICAR_EXIGIR_SHELLCHECK=1`, no tener ShellCheck es un error y no un aviso. `correr()` atrapa el tiempo agotado y devuelve 124. El *job* `herramientas` descarga ShellCheck 0.11.0, la versión de `IMAGEN_SHELLCHECK`, lo pone antes del del *runner* y comprueba su versión.
+- **La skill `implementar-ticket`** avisa que el atajo exporta las contraseñas de `.env`: en ese comando no van `make -p`, `env`, `printenv` ni `set -x`.
+- La spec suma el requisito "ShellCheck exigido en el CI". `tests/` da 182 passed y 1 skipped.
+
+**Los menores de la revisión de `86174c3`:**
+- La spec cuenta 18 tests de los respaldos, como la guía.
+- El `git grep` del VPS en la guía excluye `openspec/specs`, donde el requisito "Configuración sin VPS" lo nombra.
+- Quité el Scenario repetido de `.env.example`. El de `migrate.sh` con CRLF se queda: prueba el `\r` y que la contraseña viaje en el entorno, no en los argumentos.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

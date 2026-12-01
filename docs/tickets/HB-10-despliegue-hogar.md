@@ -645,7 +645,8 @@ Agrega también a `.env.example`, al final, las variables de los respaldos, come
 Comprueba que no queda ninguna mención fuera de la historia:
 
 ```bash
-git grep -n -i "vps\|let's encrypt\|certbot" -- . ':!openspec/changes/archive' ':!0*.md' ':!prompts.md' ':!docs/adr'
+git grep -n -i "vps\|let's encrypt\|certbot" -- . ':!openspec/changes/archive' ':!openspec/specs' ':!0*.md' ':!prompts.md' ':!docs/adr'
+# (openspec/specs queda fuera: el requisito "Configuración sin VPS" de infraestructura lo nombra)
 # Quedan esta guía y 4 líneas del readme:
 #   - la nota "Sin VPS por ahora" (sección 2.4);
 #   - el antipatrón de fechas sin zona horaria (sección 3.2, sobre una migración futura);
