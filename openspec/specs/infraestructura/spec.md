@@ -1092,7 +1092,7 @@ En producción, un error de `django.request` DEBE (MUST) salir una sola vez en l
 
 ### Requirement: Registros de acceso sin la query string
 
-Los registros de acceso de Gunicorn y de nginx DEBEN (MUST) anotar el método, la ruta y el código de cada petición, y NO DEBEN (MUST NOT) anotar la *query string* ni el `Referer`: una búsqueda puede llevar el nombre de un Residente (LFPDPPP). El registro de errores de nginx NO DEBE (MUST NOT) escribir las líneas de las peticiones (nivel `crit` en cada `server`).
+Los registros de acceso de Gunicorn y de nginx DEBEN (MUST) anotar el método, la ruta y el código de cada petición, y NO DEBEN (MUST NOT) anotar la *query string* ni el `Referer`: una búsqueda puede llevar el nombre de un Residente (LFPDPPP). El registro de errores de nginx NO DEBE (MUST NOT) escribir las líneas de nivel `error` de las peticiones (queda en nivel `crit` en cada `server`).
 
 #### Scenario: El formato de acceso de Gunicorn sin la query string (HB-10, antes de la parte B)
 

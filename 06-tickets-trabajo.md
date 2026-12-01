@@ -2800,6 +2800,28 @@ Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como est�
 
 ---
 
+## Prompt 95 — Usuario
+
+(Tras `/commit` y `/push` de `c7c39cb`, su revisión acotada, aprobable, con 4 menores y 3 *nits*, y el CI en verde:) Sí, haz el commit pequeño, como propusiste, sin revisión adversarial.
+
+---
+
+## Respuesta 95 — Claude
+
+**La revisión acotada de `c7c39cb`** dio por resueltos los hallazgos de la de `9dbf793`. Comprobó el `command` de `db` (la inicialización, el *healthcheck*, el CI y los respaldos siguen igual), el `error_log` por `server` y el filtro de la raíz (no duplica, y `caplog` y Gunicorn siguen bien).
+
+**Lo corregido, solo en la documentación:**
+- **Menor 1:** `CLAUDE.md` y el readme (TK-02, punto 6, y su anexo) ya no dicen que la raíz no tiene manejadores. Ahora dicen que solo escribe los avisos de las demás bibliotecas.
+- **Menor 2:** el readme y la spec de `infraestructura` dicen que nginx no escribe las líneas de nivel `error` de las peticiones, no "las líneas de las peticiones". Quedan como riesgo aceptado, en `pendientes.md`, el motivo del `502` que ya no queda en ningún registro y los errores raros de nivel `crit`.
+- **Menor 3:** el `ExceptionGroup` queda en `pendientes.md` para cuando se toque `registro.py`.
+- **Menor 4:** se escribió la decisión de que las excepciones de `apps` salgan sin mensaje también en desarrollo.
+- ***Nits*:**
+  - el test del `command` de `db` queda pendiente;
+  - el mensaje principal de algunos errores de PostgreSQL queda como riesgo aceptado;
+  - la descripción del riesgo de Gunicorn se completó.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3240,7 +3262,7 @@ No agrega dependencias nuevas.
 
 5. **Autorización.** El servicio no decide permisos: las vistas usan `PermissionRequiredMixin` con `inventario.add_movimiento` (sección 2.5). El servicio recibe `usuario` solo para registrar quién hizo el movimiento.
 
-6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})` con `transaction.on_commit` (un movimiento revertido no deja evento), sin nombres de residentes (LFPDPPP). `LOGGING` escribe los `INFO` de `apps` en la salida estándar con esos identificadores (`config/registro.py`). Desde HB-10, por un manejador del logger `apps`: la raíz no tiene manejadores.
+6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})` con `transaction.on_commit` (un movimiento revertido no deja evento), sin nombres de residentes (LFPDPPP). `LOGGING` escribe los `INFO` de `apps` en la salida estándar con esos identificadores (`config/registro.py`). Desde HB-10, por un manejador del logger `apps`: la raíz solo escribe los avisos de las demás bibliotecas.
 
 **Fuera de alcance:** formularios, vistas y plantillas de HU-01 (TK-04), la API V2 y la idempotencia por `Idempotency-Key`. En el MVP el doble envío se resuelve en la pantalla (sección 4.1).
 
