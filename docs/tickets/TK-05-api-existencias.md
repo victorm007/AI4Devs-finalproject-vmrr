@@ -49,16 +49,18 @@ dpsql() { docker compose exec db psql -U app_owner -d "$POSTGRES_DB" "$@"; }
 
 docker compose exec web python -c "import rest_framework" 2>&1 | tail -1
 # ModuleNotFoundError: No module named 'rest_framework'   (lo agrega este ticket)
-docker compose exec web ls /docs/api/openapi.yaml 2>&1 | tail -1
+MSYS_NO_PATHCONV=1 docker compose exec web ls /docs/api/openapi.yaml 2>&1 | tail -1
 # ls: cannot access '/docs/api/openapi.yaml': No such file or directory   (lo monta el paso 1)
 dtest apps/inventario -q -m "not lento"     # todo en verde antes de empezar
 ```
+
+> **`MSYS_NO_PATHCONV=1` en Git Bash.** Sin él, MSYS convierte `/docs/api/...` en `C:/Program Files/Git/docs/api/...` antes de pasarlo a `docker`, y el comando falla aunque el montaje esté bien (lo mismo pasa en las guías de HB-02 y HB-04). En Linux o macOS no hace nada. Úsalo en cada comando que pase al contenedor una ruta absoluta.
 
 > **Cuidado con la primera línea** (skill `implementar-ticket`, desde HB-10). Exporta todo `.env`, contraseñas incluidas, y el entorno manda sobre `.env` en el `Makefile` y los scripts. Úsala solo en el comando que la necesita, y no la combines con `make -p`, `env`, `printenv`, `set`, `set -x` ni `bash -x`: imprimirían las contraseñas en el transcript, que se publica.
 
 **Cambio de OpenSpec** (`implementar-ticket`): `tk-05-api-existencias`, con la línea `**Historia:** HU-02 · **Ticket:** TK-05 · **Épica:** EP-03`. Las *capabilities*:
 - **`api` (nueva):** un requisito por cada criterio de aceptación del ticket (sección 6, Ticket 5), más el *Scenario* de HU-02 "La API devuelve lo mismo que la pantalla".
-- **`infraestructura` (MODIFIED):** el requisito "Servicio web disponible", cuyo *Scenario* "Definición del servicio web" fija los montajes de `web` y suma `./docs/api` en `/docs/api`, de solo lectura.
+- **`infraestructura` (MODIFIED):** el requisito "Servicio web disponible", cuyo *Scenario* "Definición del servicio web" describe los montajes de `web` (`openspec/specs/infraestructura/spec.md`, línea 186) y suma `./docs/api` en `/docs/api`, de solo lectura. Un MODIFIED copia el requisito completo, con todos sus *Scenarios*. Al copiarlo, corrige el que espera `System check identified no issues (0 silenced).` (línea 172): desde HB-08, `axes.W006` está silenciado y la salida real es `(1 silenced)`.
 
 ### 0.3 Cómo funciona una petición a la API (lee esto antes de programar)
 
@@ -84,7 +86,7 @@ Cualquier excepción, en cualquier punto, pasa por `manejador_de_errores` (`EXCE
 
 1. **Sin sesión, DRF responde `403`, no `401`.** `APIView.handle_exception` cambia el 401 por 403 si la primera clase de autenticación no da la cabecera `WWW-Authenticate`, y `SessionAuthentication` no la da. Por eso existe `SesionDjango`, que sí la da. El contrato pide `401 NO_AUTENTICADO` (caso 1 de la sección 4.6).
 2. **El `405` llega tarde.** DRF autentica (y `SessionAuthentication` revisa el token CSRF en un `POST` con sesión) **antes** de mirar si el método existe. Un `POST` real, sin token, recibiría `403` por el CSRF, y uno sin sesión recibiría `401`. El cliente de pruebas de Django apaga el CSRF y no lo detectaría. Por eso `ConsultaApiMixin` lanza `MethodNotAllowed` antes de autenticar, y el test usa `Client(enforce_csrf_checks=True)` (caso 16).
-3. **Los `Decimal` salen como texto.** Por omisión, DRF escribe `"saldo": "20.00"`, y el contrato pide un número (`Saldo`, `type: number`). Lo arregla `COERCE_DECIMAL_TO_STRING: False`. El JSON lleva el número (`20.0`), que se obtiene del `Decimal` de la base: en ningún momento se calcula con `float` (ADR-0010).
+3. **Los `Decimal` salen como texto.** Por omisión, DRF escribe `"saldo": "20.00"`, y el contrato pide un número (`Saldo`, `type: number`). Lo arregla `COERCE_DECIMAL_TO_STRING: False`. La aplicación trabaja siempre con el `Decimal` de la base, y solo el codificador JSON de DRF lo convierte con `float()` al escribir la respuesta (`20.0`). Con `numeric(10,2)` y hasta 99999999.99 esa conversión es exacta al imprimirse, y ningún cálculo usa `float` (ADR-0010). Por lo mismo, los tests comparan el saldo como `Decimal(str(x))`, no como `float`: `Decimal("0.30") == 0.3` es `False`.
 4. **`PageNumberPagination` no cumple el contrato.** Ignora un `por_pagina` de más (lo recorta, cuando el caso 11 pide `400 VALOR_FUERA_DE_RANGO`), responde 404 a una página de más y usa `page` y `results`. Por eso hay una paginación propia, con los parámetros validados junto con los filtros.
 5. **La API navegable y la negociación de contenido.** Con los valores por omisión, un navegador recibiría la API navegable (HTML con su JavaScript, otra interfaz que mantener y revisar contra la CSP), `?format=api` cambiaría el formato y `Accept: application/problem+json` daría `406`. Por eso solo hay `JSONRenderer` y la negociación `SoloJson`, que siempre responde JSON.
 
@@ -101,11 +103,11 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-05).
 
 ### 0.5 Reconciliada con el cierre de HB-10, parte A (`86174c3`) y sus 2 cambios de registro (`eb44355`)
 
-Esta guía se escribió mientras otra sesión implementaba la parte A de HB-10. Después de que cerró (`2b43a6e` a `e4398d6`, archivada en `86174c3`), se hicieron 2 cambios más, ya en el PR #3: `hb-10-registro-y-estaticos` (`9dbf793` y `0cb1f5f`) y `hb-10-registro-db-y-errores` (`c7c39cb` y `eb44355`). Se revisó fila por fila contra los archivos, el 1 de diciembre de 2026:
+Esta guía se escribió el 30 de noviembre de 2026, mientras otra sesión implementaba la parte A de HB-10. Después de que cerró (`2b43a6e` a `e4398d6`, archivada en `86174c3`), se hicieron 2 cambios más, ya en el PR #3: `hb-10-registro-y-estaticos` (`9dbf793` y `0cb1f5f`) y `hb-10-registro-db-y-errores` (`c7c39cb` y `eb44355`). La reconciliación se hizo después de esos commits, el 1 de diciembre de 2026, fila por fila contra los archivos:
 
 | Qué se revisó | Qué cambió en HB-10 | Efecto en esta guía |
 |---|---|---|
-| `docker-compose.yml`, los `volumes` de `web` | Nada en `web`, que sigue con `./app:/app` y `static:/app/staticfiles` (con los mismos comentarios). Sí cambiaron otros 2 servicios: `nginx` publica solo en `NGINX_IP` si está definida (la demo usa `127.0.0.1`), y `db` arranca con `log_error_verbosity=terse` y `log_min_error_statement=panic`. Ningún test (`tests/test_compose.py`) ni la spec de `infraestructura` fijan la lista de montajes de `web` | Ninguno: el ejemplo del paso 1 coincide con el texto real. La prueba de humo usa `https://localhost`, que vale en desarrollo y en la demo |
+| `docker-compose.yml`, los `volumes` de `web` | Nada en `web`, que sigue con `./app:/app` y `static:/app/staticfiles` (con los mismos comentarios). Sí cambiaron otros 2 servicios: `nginx` publica solo en `NGINX_IP` si está definida (la demo usa `127.0.0.1`), y `db` arranca con `log_error_verbosity=terse` y `log_min_error_statement=panic`. Ningún test (`tests/test_compose.py`) fija la lista de montajes de `web`. La spec de `infraestructura` sí la describe (*Scenario* "Definición del servicio web"), y por eso TK-05 la modifica (sección 0.2) | Ninguno: el ejemplo del paso 1 coincide con el texto real. La prueba de humo usa `https://localhost`, que vale en desarrollo y en la demo |
 | El `Makefile` | 22 comandos (`backup`, `restore`, `restore-ensayo` y `candado`). Ya no hace `-include .env`: lee solo `HOGAR_NOMBRE`, `DJANGO_SETTINGS_MODULE`, `RESPALDO_DESTINATARIO` y `POSTGRES_DB`. El candado niega `reset` y `mock` si hay `RESPALDO_DESTINATARIO` (en el entorno o en `.env`), si existe `/etc/cron.d/hogar`, si `.env` no se puede leer o si `HOGAR_NOMBRE` no es el de la demo (o se usa `config.settings.prod`) | `make actualizar` y `make test` no cambian. La prueba de humo (sección 5) dice cuándo se niega `make mock`. Con el `.env.example` de desarrollo, pasa |
 | `LOGGING` y `config/registro.py` | `consola` (salida estándar, `FormatoConDatos`) cuelga ahora del logger `apps`. La raíz solo tiene `avisos_sin_datos` (salida de errores, `WARNING`, sin `apps` ni `django`), y `django.request` escribe sus `500` en producción con `FormatoSinDatos`. **Los 2 formateadores escriben las excepciones sin su mensaje**: el tipo, "(mensaje omitido)" y la pila de cada excepción de la cadena | El registro de `_error_interno` (paso 4) sale como `ERROR apps.api.errores error_interno_api referencia=7c1e2d` más el tipo y la pila, sin el mensaje (que puede traer el `DETAIL` de psycopg con valores de la fila). `caplog` lo sigue viendo y conserva `exc_info`. `test_un_error_inesperado_no_expone_detalles` (sección 3.3) suma una comprobación con el formateador real. Ya no hay que escribir un mensaje de registro "seguro" a mano, pero el **mensaje** sí se imprime: la API no pone en él datos de Residentes |
 | Los registros de acceso | Gunicorn y nginx registran los accesos sin la *query string* ni el `Referer`, y nginx tiene `error_log ... crit` | A favor de la API: `?q=` (un nombre buscado) no queda en ningún registro. `instance` usa `request.path`, también sin la *query* (decisión 11) |
@@ -126,7 +128,7 @@ Precisan lo que el contrato deja abierto. No cambian `openapi.yaml`.
 4. **Siempre JSON** (trampa 5): ni API navegable ni `?format=`, y ningún `406`.
 5. **Paginación propia** (trampa 4): `pagina` (desde 1) y `por_pagina` (de 1 a 100, 20 por omisión) se validan junto con los filtros, en un solo `400` con todos los errores. Una página después de la última responde `200` con `resultados` vacíos y el `total`, sin consultar la página, así una `pagina` enorme no desborda el `OFFSET` de PostgreSQL.
 6. **Un filtro que no existe da una lista vacía.** `entidad_id=999` responde `200` con `total: 0`. El contrato no declara `404` ni `REFERENCIA_INVALIDA` para esta operación (sección 4.4: el `404` es del reporte), y no hace falta otra consulta para comprobarlo.
-7. **Un parámetro vacío equivale a omitirlo** (`?q=` o `?entidad_id=`), como en la pantalla. `q` se valida **después de normalizar** (pendiente de la sección 0.4). Los ids van de 1 a 2^63 − 1, el rango de `bigint`: un id mayor daría un `DataError`, un `500`.
+7. **Un parámetro vacío equivale a omitirlo** (`?q=` o `?entidad_id=`), como en la pantalla. `q` se valida **después de normalizar** (pendiente de la sección 0.4). Los ids van de 1 a 2^63 − 1, el rango de `bigint`: un id mayor daría un `DataError`, un `500`. `int()` de Python acepta también `1_0` (10) y dígitos de otros alfabetos: el resultado es un entero válido, así que es inocuo y se acepta.
 8. **Los parámetros desconocidos se ignoran.** El contrato solo exige rechazar los campos desconocidos en los cuerpos de la V2 (`additionalProperties: false`, sección 4.1).
 9. **`saldo` es un número JSON** (trampa 3) y `actualizado_en` va en la hora del hogar (`America/Mexico_City`, `-06:00`), como el ejemplo del contrato.
 10. **`no-store` en todas las respuestas**, también en los errores: llevan nombres de Residentes, como las pantallas (ADR-0021, `SinCacheMixin`).
@@ -134,6 +136,8 @@ Precisan lo que el contrato deja abierto. No cambian `openapi.yaml`.
 12. **El contrato dentro del contenedor.** `web` monta `./docs/api` en `/docs/api`, de solo lectura, para que `dtest` lea `openapi.yaml`. En el CI, el *checkout* completo ya lo deja en `../docs/api` desde `app/`. Es el único cambio de un ticket TK a `docker-compose.yml` después de TK-01 (readme, sección 6, "Archivos que tocan varios tickets").
 13. **Swagger UI fuera de alcance.** La documentación interactiva con drf-spectacular (ADR-0019, sección 4.7) necesita servir Swagger UI desde `static/` (`drf-spectacular-sidecar`) y una vista sin JavaScript en línea, por la CSP. Con eso pasaría de 2 puntos. Pasa como pendiente a TK-10, que decide en su guía si cabe en su punto o se reestima.
 14. **Sin comprobar `format`.** El validador no comprueba `format: date-time` ni `uri`: para eso `jsonschema` necesita dependencias extra. Un test comprueba la fecha de forma explícita (`datetime.fromisoformat` y su desfase).
+15. **Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django**, no Problem Details. Por ejemplo, `/api/v1/existencias/` con barra final, `/api/v1/medicamentos` antes de TK-10 o `/api/v1/docs/`. Es un límite aceptado: el contrato no declara esas rutas, y un comodín (`re_path(r"^api/v1/.*")` que lance `NotFound`) ocultaría el `404` de una ruta mal escrita en `urls.py` detrás de una respuesta "válida". Si un cliente de la V2 lo necesita, se agrega entonces, con su test.
+16. **Un usuario sin grupo también consulta la API.** La API pide solo sesión (`IsAuthenticated`, sección 4.2 y ADR-0019), mientras que la pantalla pide `view_existencia`, que da un grupo. Un usuario con sesión y sin grupo recibe `200` en la API y `403` en la pantalla. Es el contrato, y además es raro: el alta en `/admin/` exige un grupo (HB-08; `pendientes.md`, "Al tocar el archivo", la fila del `403` sin grupo). Un test lo fija (`test_un_usuario_sin_grupo_tambien_consulta`), para que un cambio de permisos sea una decisión y no un accidente.
 
 ---
 
@@ -231,15 +235,15 @@ ruff==0.17.5
 make actualizar        # reconstruye la imagen con las dependencias y recrea web con el montaje
 docker compose exec web python -c "import rest_framework, jsonschema, yaml; print('ok')"
 # ok
-docker compose exec web head -1 /docs/api/openapi.yaml
+MSYS_NO_PATHCONV=1 docker compose exec web head -1 /docs/api/openapi.yaml
 # openapi: 3.2.0
-docker compose exec web touch /docs/api/x 2>&1 | tail -1
+MSYS_NO_PATHCONV=1 docker compose exec web touch /docs/api/x 2>&1 | tail -1
 # touch: cannot touch '/docs/api/x': Read-only file system
 ```
 
 ### Paso 2. Tests en rojo (≈ 1 h 30 min)
 
-Escribe los tests de la sección 3, con el *helper* de `pruebas.py` (sección 3.1), que es parte de los tests. Crea vacíos `app/apps/api/__init__.py` y `app/apps/api/tests/__init__.py`, para que pytest recolecte la carpeta. Ejecuta cada archivo por separado (un error de recolección oculta los demás):
+Escribe los tests de la sección 3, con el *helper* de `pruebas.py` (sección 3.1), que es parte de los tests. Incluye el escenario 10 de `test_integracion.py` y, en el *docstring* de ese archivo, un párrafo "TK-05, escenario 10" como el de TK-06 (sección 3.5): desde aquí quedan congelados, y ningún paso posterior los toca. Crea vacíos `app/apps/api/__init__.py` y `app/apps/api/tests/__init__.py`, para que pytest recolecte la carpeta. Ejecuta cada archivo por separado (un error de recolección oculta los demás):
 
 ```bash
 dtest apps/api/tests/test_views_existencias.py -q
@@ -372,6 +376,7 @@ vistas solo lanzan las excepciones de DRF (punto de integración 20).
 import logging
 import secrets
 
+from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
 from django.http import Http404
 from rest_framework import exceptions
 from rest_framework.response import Response
@@ -382,7 +387,8 @@ logger = logging.getLogger(__name__)
 TIPO_PROBLEMA = "application/problem+json"
 BASE_TIPO = "https://hogar.example/errores/"
 
-# status -> (code de la sección 4.4, final del type, title), como los ejemplos de openapi.yaml
+# status -> (code de la sección 4.4, final del type, title), como los ejemplos de openapi.yaml.
+# El 405 no tiene ejemplo en el contrato: su type y su title siguen el mismo patrón.
 PROBLEMAS = {
     400: ("VALIDACION", "validacion", "Datos inválidos"),
     401: ("NO_AUTENTICADO", "no-autenticado", "No autenticado"),
@@ -416,16 +422,19 @@ def manejador_de_errores(exc, context) -> Response:
 
     - ValidationError -> 400 VALIDACION, con errores[] (campo, codigo, mensaje).
     - NotAuthenticated -> 401 NO_AUTENTICADO, con WWW-Authenticate (lo pone SesionDjango).
-    - PermissionDenied -> 403; NotFound y Http404 -> 404; MethodNotAllowed -> 405;
-      Throttled -> 429, con Retry-After.
+    - PermissionDenied (de DRF o de Django) -> 403; NotFound y Http404 -> 404;
+      MethodNotAllowed -> 405; Throttled -> 429, con Retry-After.
     - Cualquier otra -> 500 ERROR_INTERNO sin detalles internos (_error_interno).
 
     Ejemplo: GET /api/v1/existencias?q=lo -> 400, code VALIDACION y errores =
     [{"campo": "q", "codigo": "LONGITUD_INVALIDA", "mensaje": "La búsqueda requiere ..."}].
     """
     request = context["request"]
+    # Las 2 excepciones de Django que el manejador de DRF también traduce
     if isinstance(exc, Http404):
         exc = exceptions.NotFound()
+    elif isinstance(exc, PermisoDenegadoDjango):
+        exc = exceptions.PermissionDenied()
     if not isinstance(exc, exceptions.APIException) or exc.status_code not in PROBLEMAS:
         return _error_interno(exc, request)
 
@@ -740,7 +749,8 @@ class ConsultaApiMixin:
 class ExistenciasApi(ConsultaApiMixin, ListAPIView):
     """GET /api/v1/existencias (sección 4.5; casos 1 a 6 y 16 de la sección 4.6).
 
-    Ejemplo: ?principio_activo_id=2 -> total 3: Hogar · Losartán 20, José Luis · Cozaar 32 y
+    Ejemplo, con el mock recién cargado (Losartán es el principio activo 2):
+    ?principio_activo_id=2 -> total 3: Hogar · Losartán 20, José Luis · Cozaar 32 y
     José Luis · Losartán 10, en el orden de la pantalla (buscar_existencias, punto 9).
     """
 
@@ -778,17 +788,18 @@ urlpatterns = [
 ]
 ```
 
-> `/api/v1/existencias/`, con barra final, responde el `404` HTML de Django: `APPEND_SLASH` solo agrega la barra, nunca la quita. El contrato no lleva barra final.
+> `/api/v1/existencias/`, con barra final, responde el `404` HTML de Django: `APPEND_SLASH` solo agrega la barra, nunca la quita. El contrato no lleva barra final. Lo mismo pasa con cualquier otra ruta desconocida bajo `/api/v1/` (decisión 15).
 
-### Paso 7. La prueba de integración y los *docstrings* (≈ 30 min)
+### Paso 7. `integracion.md` y los *docstrings* de producción (≈ 20 min)
 
-1. **El escenario 10** en `app/apps/inventario/tests/test_integracion.py` (sección 3.5), y en su *docstring*, un párrafo "TK-05, escenario 10" como el de TK-06.
-2. **`docs/tickets/integracion.md`**, después de "Ampliación de TK-06":
+El escenario 10 y el párrafo de su *docstring* ya están en `test_integracion.py` desde el paso 2, y están congelados: este paso no los toca. Solo cambia documentación y *docstrings* de código de producción.
+
+1. **`docs/tickets/integracion.md`**, después de "Ampliación de TK-06":
 
    > **Ampliación de TK-05 (la API y la pantalla):** la API de existencias agregó el escenario 10 (readme, sección 6, prueba de integración), `test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada`: `inventario/services.py` → base → `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Después de una entrada de 30 Eutirox a Carmen, la API y la pantalla muestran los mismos renglones (Eutirox 63, Exelon 3 y Paracetamol 14). Llama a `reverse("api:existencias")` dentro del test, para que el rojo de TK-05 no tumbe los escenarios anteriores. El código está en la [guía de TK-05](TK-05-api-existencias.md), sección 3.5.
 
    Y en la sección 3, paso 2, el número de escenarios que da `dtest apps/inventario/tests/test_integracion.py -v`.
-3. **Los *docstrings* del punto 9**, que hoy dicen que la API usaría el formulario:
+2. **Los *docstrings* del punto 9**, que hoy dicen que la API usaría el formulario:
    - `FiltroExistenciasForm`: "la vista llama a `buscar_existencias(**form.cleaned_data)`; la API (TK-05) usa los mismos nombres desde `ConsultaExistencias`, con ids".
    - `buscar_existencias`: "`entidad`, `medicamento` y `principio_activo` aceptan la instancia o su id (la API pasa ids)".
 
@@ -826,7 +837,9 @@ Los datos del mock que usan (sección 3.4). Las 12 Existencias con saldo, en el 
 | José Luis Ramírez Ortega (102) | Cozaar 32, Donepezilo 2, Losartán 10 |
 | Carmen Torres Vega (103) | Eutirox 33, Exelon 3, Paracetamol 14 |
 
-El principio activo 2 es Losartán (Losartán, Cozaar e Hyzaar; Hyzaar no tiene Existencias).
+El principio activo Losartán lo comparten Losartán, Cozaar e Hyzaar (Hyzaar no tiene Existencias).
+
+> **Los ids de los principios activos no son fijos en los tests.** `cargar_mock.sql` inserta los principios activos sin id explícito y, a diferencia de `medicamento`, `entidad`, `movimiento` y `conteo_fisico`, no reajusta su secuencia (líneas 67 a 69 y 246 a 249). Además, PostgreSQL no revierte las secuencias con el *rollback* de cada test. Solo el primer test que carga el mock obtiene los ids 1 a 13; los siguientes obtienen ids más altos. Por eso los tests buscan el id por nombre, con el *fixture* `losartan_id`, como `test_selectors.py` y `test_formularios.py` (`PrincipioActivo.objects.get(nombre="Losartán")`). El `principio_activo_id=2` del caso 3 de la sección 4.6 y de la prueba de humo solo vale con el mock recién cargado en una base nueva. Los ids de Medicamentos y Entidades sí son fijos: el mock los inserta explícitos.
 
 ### 3.1 El *helper* de contrato, en `app/pruebas.py` (se agrega)
 
@@ -1021,6 +1034,7 @@ import logging
 import re
 
 import pytest
+from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
 from django.http import Http404
 from django.test import RequestFactory
 from rest_framework import exceptions
@@ -1047,6 +1061,7 @@ def manejar(exc, metodo="get"):
     [
         (exceptions.NotAuthenticated(), 401, "NO_AUTENTICADO", "no-autenticado", "No autenticado"),
         (exceptions.PermissionDenied(), 403, "SIN_PERMISO", "sin-permiso", "Sin permiso"),
+        (PermisoDenegadoDjango(), 403, "SIN_PERMISO", "sin-permiso", "Sin permiso"),
         (exceptions.NotFound(), 404, "NO_ENCONTRADO", "no-encontrado", "No encontrado"),
         (Http404(), 404, "NO_ENCONTRADO", "no-encontrado", "No encontrado"),
         (
@@ -1064,7 +1079,7 @@ def manejar(exc, metodo="get"):
             "Demasiados intentos",
         ),
     ],
-    ids=["401", "403", "404", "http404", "405", "429"],
+    ids=["401", "403", "403-de-django", "404", "http404", "405", "429"],
 )
 def test_cada_excepcion_con_su_problema(exc, status, code, final_del_tipo, titulo):
     r = manejar(exc)
@@ -1168,19 +1183,25 @@ del mock corren como app_user (como_app_user): el cliente usa la conexión del t
 
 Los usuarios entran con client.force_login(), nunca con client.login() (django-axes, HB-08).
 
+Los ids de los principios activos no son fijos entre tests (cargar_mock.sql no reajusta su
+secuencia): Losartán se busca por nombre (losartan_id). Los saldos se comparan como Decimal.
+
 Rojo esperado: URL = reverse("api:existencias") falla al recolectar el módulo
 (NoReverseMatch: 'api' is not a registered namespace) y ningún test llega a correr.
 """
 
 from datetime import datetime, timedelta
+from decimal import Decimal
 
 import pytest
+from django.conf import settings
 from django.db import connection
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from apps.accounts.models import Usuario
+from apps.catalogo.models import PrincipioActivo
 from apps.inventario import selectors, services
 from apps.inventario.models import Movimiento
 from pruebas import validar_contrato, validar_problema
@@ -1214,14 +1235,22 @@ def cliente(client, como_app_user):
     return client
 
 
+@pytest.fixture
+def losartan_id(como_app_user):
+    """El id del principio activo Losartán. No es fijo: depende de qué test cargó el mock antes."""
+    return PrincipioActivo.objects.get(nombre="Losartán").pk
+
+
 def consultar(cliente, **parametros):
     respuesta = cliente.get(URL, parametros)
     return respuesta, validar_contrato(respuesta, ruta=RUTA)
 
 
 def renglones(datos):
+    """(entidad_id, nombre comercial, saldo) de cada renglón, con el saldo como Decimal: el JSON
+    lo trae como float, y Decimal("0.30") == 0.3 es False (ADR-0010)."""
     return [
-        (r["entidad"]["id"], r["medicamento"]["nombre_comercial"], r["saldo"])
+        (r["entidad"]["id"], r["medicamento"]["nombre_comercial"], Decimal(str(r["saldo"])))
         for r in datos["resultados"]
     ]
 
@@ -1251,18 +1280,26 @@ def test_lectura_y_escritura_tambien_consulta(client, como_app_user):
     assert client.get(URL).status_code == 200
 
 
+def test_un_usuario_sin_grupo_tambien_consulta(client, como_app_user):
+    # Decisión 16: la API pide solo sesión (IsAuthenticated); la pantalla, view_existencia
+    sin_grupo = Usuario.objects.create(username="sin.grupo")
+    client.force_login(sin_grupo)
+    assert client.get(URL).status_code == 200
+    assert client.get(PANTALLA).status_code == 403
+
+
 # ---------- Filtros (casos 3 a 5) ----------
 
 
-def test_por_principio_activo(cliente):
-    # Caso 3 y el ejemplo "losartan" de openapi.yaml
-    _, datos = consultar(cliente, principio_activo_id=2)
+def test_por_principio_activo(cliente, losartan_id):
+    # Caso 3 y el ejemplo "losartan" de openapi.yaml (allí, con el id 2 del mock recién cargado)
+    _, datos = consultar(cliente, principio_activo_id=losartan_id)
     assert datos["total"] == 3
     assert renglones(datos) == [(1, "Losartán", 20), (102, "Cozaar", 32), (102, "Losartán", 10)]
     hogar, jose = datos["resultados"][0], datos["resultados"][1]
     assert set(hogar) == {"entidad", "medicamento", "saldo", "actualizado_en"}
     assert hogar["entidad"] == {
-        "id": 1, "tipo": "HOGAR", "nombre": "Hogar Gerontológico Demo", "activa": True,
+        "id": 1, "tipo": "HOGAR", "nombre": settings.HOGAR_NOMBRE, "activa": True,
     }
     assert hogar["medicamento"] == {
         "id": 2, "nombre_comercial": "Losartán", "presentacion": "tableta", "concentracion": "50 mg",
@@ -1272,9 +1309,9 @@ def test_por_principio_activo(cliente):
     }
 
 
-def test_la_fecha_va_en_la_hora_del_hogar(cliente):
+def test_la_fecha_va_en_la_hora_del_hogar(cliente, losartan_id):
     # Decisión 14: el validador no comprueba format: date-time
-    _, datos = consultar(cliente, principio_activo_id=2)
+    _, datos = consultar(cliente, principio_activo_id=losartan_id)
     for r in datos["resultados"]:
         assert datetime.fromisoformat(r["actualizado_en"]).utcoffset() == timedelta(hours=-6)
 
@@ -1342,7 +1379,7 @@ def test_busqueda_corta_no_consulta_existencias(cliente):
 @pytest.mark.parametrize(
     ("parametros", "esperado"),
     [
-        ({"q": "́́́"}, {("q", "LONGITUD_INVALIDA")}),
+        ({"q": "́" * 3}, {("q", "LONGITUD_INVALIDA")}),  # 3 acentos sueltos
         ({"q": "x" * 101}, {("q", "LONGITUD_INVALIDA")}),
         ({"q": "abc\x00"}, {("q", "FORMATO_INVALIDO")}),
         ({"entidad_id": "abc"}, {("entidad_id", "TIPO_INVALIDO")}),
@@ -1400,16 +1437,21 @@ def test_los_saldos_son_numeros(cliente, como_app_user):
         cantidad="0.5",
     )
     respuesta, datos = consultar(cliente, entidad_id=103)
-    assert b'"saldo":0.5' in respuesta.content
-    assert (103, "Omeprazol", 0.5) in renglones(datos)
+    assert b'"saldo":0.5' in respuesta.content  # un número JSON, no "0.50"
+    assert (103, "Omeprazol", Decimal("0.5")) in renglones(datos)
 
 
 @pytest.mark.parametrize("accept", ["text/html", "application/xml", "application/problem+json"])
 def test_siempre_responde_json(cliente, accept):
-    # Trampa 5: ni API navegable ni 406
+    # Trampa 5: ningún 406
     respuesta = cliente.get(URL, {"entidad_id": 103}, headers={"Accept": accept})
     assert (respuesta.status_code, respuesta["Content-Type"]) == (200, "application/json")
-    assert cliente.get(URL, {"format": "api"})["Content-Type"] == "application/json"
+
+
+def test_format_no_cambia_el_formato(cliente):
+    # Trampa 5: sin API navegable (URL_FORMAT_OVERRIDE = None)
+    respuesta = cliente.get(URL, {"format": "api"})
+    assert (respuesta.status_code, respuesta["Content-Type"]) == (200, "application/json")
 
 
 def test_ninguna_respuesta_se_guarda_en_el_navegador(cliente):
@@ -1451,26 +1493,23 @@ def test_head_responde_como_get(cliente):
 # ---------- La pantalla y los errores inesperados ----------
 
 
-@pytest.mark.parametrize(
-    ("en_pantalla", "en_api"),
-    [
-        ({"entidad": 103}, {"entidad_id": 103}),
-        ({"principio_activo": 2}, {"principio_activo_id": 2}),
-        (
+@pytest.mark.parametrize("caso", ["residente", "principio-activo", "texto-con-agotados"])
+def test_la_api_devuelve_lo_mismo_que_la_pantalla(cliente, losartan_id, caso):
+    # Scenario de HU-02: La API devuelve lo mismo que la pantalla
+    en_pantalla, en_api = {
+        "residente": ({"entidad": 103}, {"entidad_id": 103}),
+        "principio-activo": ({"principio_activo": losartan_id}, {"principio_activo_id": losartan_id}),
+        "texto-con-agotados": (
             {"q": "paracetamol", "incluir_sin_saldo": "on"},
             {"q": "paracetamol", "incluir_sin_saldo": "true"},
         ),
-    ],
-    ids=["residente", "principio-activo", "texto-con-agotados"],
-)
-def test_la_api_devuelve_lo_mismo_que_la_pantalla(cliente, en_pantalla, en_api):
-    # Scenario de HU-02: La API devuelve lo mismo que la pantalla
+    }[caso]
     vista = cliente.get(PANTALLA, en_pantalla, headers=HTMX)
     pantalla = [
         (e.entidad_id, e.medicamento.nombre_comercial, e.saldo) for e in vista.context["existencias"]
     ]
     _, datos = consultar(cliente, **en_api)
-    assert renglones(datos) == pantalla  # Decimal("20.00") == 20.0
+    assert renglones(datos) == pantalla  # Decimal == Decimal
 
 
 def test_un_error_inesperado_responde_500_sin_detalles(cliente, monkeypatch):
@@ -1572,10 +1611,14 @@ dtest -q -m "not e2e"
 dtest apps/api --cov=apps.api --cov-branch --cov-report=term-missing --cov-fail-under=95
 dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
-# 4. La API solo lee: ningún servicio, escritura ni bloqueo
-git grep -nE "services|\.(create|update|delete|bulk_create|save)\(|select_for_update" \
+# 4. La API solo lee: ningún servicio, escritura ni bloqueo. --untracked, porque al verificar
+#    app/apps/api todavía no está en el índice (implementar-ticket solo agrega los tests):
+#    sin él, git grep no mira esos archivos y el "sin resultados" no probaría nada
+git grep --untracked -nE "services|\.(create|update|delete|bulk_create|save)\(|select_for_update" \
     -- app/apps/api ':!*/tests/*'
 # (sin resultados)
+git ls-files --cached --others -- app/apps/api ':!*/tests/*' | wc -l
+# 8   (los 8 archivos de la sección 1, fuera de tests/: el grep de arriba sí los recorrió)
 
 # 5. Django, migraciones y contrato
 dj check                                     # System check identified no issues (1 silenced).
@@ -1602,7 +1645,10 @@ login() { rm -f "$JAR"; $CURL -c "$JAR" "$BASE/accounts/login/" -o /dev/null
 $CURL -o /dev/null -w "%{http_code} %{content_type}\n" "$BASE/api/v1/existencias"
 # 401 application/problem+json
 login consulta.demo 'DemoLectura2026!'                                    # login: 302
-$CURL -b "$JAR" "$BASE/api/v1/existencias?principio_activo_id=2" | python -m json.tool
+# El id de Losartán: es 2 con el mock recién cargado en una base nueva, pero no es fijo (sección 3)
+losartan=$(docker compose exec -T db psql -U app_owner -d "$POSTGRES_DB" -tAc \
+    "SELECT id FROM principio_activo WHERE nombre = 'Losartán'")
+$CURL -b "$JAR" "$BASE/api/v1/existencias?principio_activo_id=$losartan" | python -m json.tool
 # "total": 3 ... Losartán 20.0 (Hogar), Cozaar 32.0 y Losartán 10.0 (José Luis)
 $CURL -b "$JAR" "$BASE/api/v1/existencias?q=lo" | python -m json.tool | grep codigo
 # "codigo": "LONGITUD_INVALIDA"
@@ -1635,6 +1681,8 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/existencias" | grep -iE "^(cache
 | El `POST` del test da `403` (CSRF) o `401` en lugar de `405` | La comprobación del método está después de autenticar (trampa 2) | `perform_authentication` de `ConsultaApiMixin` (paso 6) |
 | `AttributeError: 'ExistenciasApi' object has no attribute 'format_kwarg'` en un 405 | Lanzaste `MethodNotAllowed` en `initial`, antes de la negociación | Lánzalo en `perform_authentication`, no en `initial` ni en `dispatch` |
 | `"saldo": "20.00"` en la respuesta | Falta `COERCE_DECIMAL_TO_STRING: False` | Paso 3 |
+| `?principio_activo_id=2` da `total: 0` en un test, aunque pasa si se corre solo | Los ids de los principios activos no son fijos: el mock no reajusta su secuencia, y las secuencias no se revierten entre tests | El *fixture* `losartan_id` (sección 3, la nota de los datos) |
+| Un comando con `/docs/api/...` falla en Git Bash con una ruta `C:/Program Files/Git/...` | MSYS convierte las rutas absolutas antes de pasarlas a `docker` | `MSYS_NO_PATHCONV=1` delante del comando (sección 0.2) |
 | `FileNotFoundError: No existe /docs/api/openapi.yaml` | El contenedor `web` no se recreó con el montaje | `docker compose up -d` (o `make actualizar`) y el comando de comprobación del paso 1 |
 | `PointerToNowhere` o `Unresolvable` al validar | La URI del registro no es jerárquica, o el puntero no escapa `/` | `URI_CONTRATO` con `https://` y `_escapar` para la ruta y el tipo de contenido (sección 3.1) |
 | El 400 de `por_pagina=500` sale como `200` con 100 renglones | Se usó `PageNumberPagination`, que recorta en silencio (trampa 4) | `ConsultaPaginada` y `PaginacionHogar` (paso 5) |

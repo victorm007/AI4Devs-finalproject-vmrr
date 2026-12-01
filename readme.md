@@ -474,7 +474,7 @@ flowchart LR
 | **Servidor de aplicación** | Gunicorn | Ejecuta la aplicación Django (WSGI) con varios *workers*. |
 | **Backend / web** | Python 3.12 + Django 5.2 LTS | Vistas, formularios, autenticación, autorización por grupos y lógica de negocio. |
 | **Frontend** | Plantillas Django + Bootstrap 5 + HTMX | Interfaz responsive renderizada en el servidor. HTMX actualiza fragmentos de página (filtros, búsquedas) sin una SPA. |
-| **API REST** | Django REST Framework + drf-spectacular | 3 endpoints JSON **de solo lectura** (existencias por entidad, búsqueda de medicamentos, reporte mensual) documentados en OpenAPI. Ver [sección 4](#4-especificación-de-la-api). |
+| **API REST** | Django REST Framework + drf-spectacular | 3 endpoints JSON **de solo lectura** (existencias por entidad, búsqueda de medicamentos, reporte mensual) documentados en OpenAPI. La documentación interactiva (drf-spectacular y Swagger UI) está pendiente: TK-05 la deja fuera, y la decide TK-10. Ver [sección 4](#4-especificación-de-la-api). |
 | **Base de datos** | PostgreSQL 17 | Persistencia relacional, transacciones y búsqueda por nombre / principio activo. |
 | **Respaldos** | `pg_dump` + GPG + cron | Respaldo diario comprimido y cifrado, con retención de 14 días y copia a disco externo (`scripts/backup_db.sh`, HB-10). |
 
@@ -2001,7 +2001,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 - **Un `EXCEPTION_HANDLER` propio** traduce las excepciones a Problem Details: `ValidationError` → `400 VALIDACION`, `NotAuthenticated` → `401`, `NotFound` → `404`, `MethodNotAllowed` → `405`.
 - **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 17 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
 - **V2:** las operaciones marcadas `V2` se implementan sobre la misma capa `services.py`. Las vistas de la API serán delgadas y aplicarán las mismas reglas que las pantallas web.
-- **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags.
+- **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags. **Pendiente:** TK-05 deja fuera la documentación interactiva, porque con la CSP del proyecto Swagger UI tiene que servirse desde `static/` (`drf-spectacular-sidecar`) y sin JavaScript en línea. La decide TK-10 ([`pendientes.md`](docs/tickets/pendientes.md)).
 
 **Documentación proceso para esta seccion:** [04-api.md](04-api.md)
 
@@ -2752,7 +2752,7 @@ flowchart LR
 | `apps/inventario/migrations/` | `0001` a `0004` | — | — | TK-02 y TK-03 no crean migraciones. Si alguno la necesita, se renumera después del *rebase* |
 | `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). TK-05 agrega `rest_framework`, `apps.api` y el bloque `REST_FRAMEWORK`. Cambios en bloques distintos |
 | `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
-| `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, y en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
+| `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, `hb-10-registro-db-y-errores` agrega el `command` de `db` (`log_error_verbosity=terse` y `log_min_error_statement=panic`), y la parte A cambia en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
 Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
 
@@ -3424,6 +3424,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    |---|---|
    | `ValidationError` | `400 VALIDACION`, con `errores[]` (`campo`, `codigo`, `mensaje`) y "La petición tiene N error(es) de validación." |
    | `NotAuthenticated` | `401 NO_AUTENTICADO`, "Inicie sesión para continuar.", con `WWW-Authenticate` |
+   | `PermissionDenied`, de DRF o de Django | `403 SIN_PERMISO` (ninguna consulta del MVP lo produce; lo traduce para TK-08 y la V2) |
    | `NotFound` y `Http404` | `404 NO_ENCONTRADO`, con el `detail` de la excepción (TK-08) |
    | `MethodNotAllowed` | `405 METODO_NO_PERMITIDO`, con `Allow: GET, HEAD` |
    | Cualquier otra | `500 ERROR_INTERNO`, "Ocurrió un error inesperado. Referencia 7c1e2d.", sin detalles internos; el registro lleva la traza y la misma referencia |
@@ -3448,6 +3449,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    2. Un parámetro vacío equivale a omitirlo, y los desconocidos se ignoran.
    3. Un error inesperado, o un *status* que el contrato no tiene, responde `500 ERROR_INTERNO`.
    4. La documentación interactiva con drf-spectacular y Swagger UI (sección 4.7) queda fuera. Necesita servir Swagger UI desde `static/` y una vista sin JavaScript en línea (CSP), y la decide TK-10.
+   5. Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django, no Problem Details: es un límite aceptado, porque el contrato no declara esas rutas.
+   6. Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`: la API pide solo sesión (sección 4.2). Un test lo fija.
 
 **Pendientes que atiende** (`docs/tickets/pendientes.md`, sección TK-05): la validación de `q` antes del selector, también cuando queda vacío al normalizarlo. Los 3 restantes son de la V2 (escritura por API) y pasan a una sección propia al cerrar.
 
@@ -3460,7 +3463,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 **Criterios de aceptación** (con el mock de la sección 3.4; los casos 1 a 6 y 16 de la sección 4.6 y el Gherkin "La API devuelve lo mismo que la pantalla" de HU-02)
 - [ ] Sin sesión, `GET /api/v1/existencias` responde `401 NO_AUTENTICADO` en `application/problem+json`, con `WWW-Authenticate` (caso 1).
 - [ ] Como `consulta.demo` (solo lectura), responde `200` con las 12 Existencias con saldo, en el orden de la pantalla, `total: 12`, `pagina: 1` y `por_pagina: 20` (caso 2). `operador.demo` también consulta.
-- [ ] `?principio_activo_id=2` da `total: 3`: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10. Cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` (número) y `actualizado_en` con `-06:00` (caso 3).
+- [ ] `?principio_activo_id=2` (Losartán, con el mock recién cargado; los tests buscan su id por nombre, porque no es fijo entre tests) da `total: 3`: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10. Cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` (número) y `actualizado_en` con `-06:00` (caso 3).
 - [ ] `?entidad_id=103` da Eutirox 33, Exelon 3 y Paracetamol 14 (caso 4), y `?entidad_id=1&incluir_sin_saldo=true`, `total: 5` con Tempra 0 (caso 5).
 - [ ] `?q=losartan` da los mismos 3 renglones, sin Hyzaar, y `?q=ACIDO`, Aspirina Protect: sin mayúsculas ni acentos.
 - [ ] `?q=lo` responde `400 VALIDACION` con `errores = [{campo: q, codigo: LONGITUD_INVALIDA, mensaje: "La búsqueda requiere al menos 3 caracteres."}]` y no consulta `existencia` (caso 6). Lo mismo con un `q` de 3 marcas diacríticas sueltas o de 101 caracteres.
@@ -3473,7 +3476,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [ ] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
 
 **Pruebas**
-- `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla y el `500`.
+- `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla, el usuario sin grupo y el `500`.
 - `apps/api/tests/test_errores.py`: el manejador, excepción por excepción, sin HTTP.
 - `apps/api/tests/test_contrato.py`: el *helper* de `pruebas.py` rechaza lo que no cumple.
 - `apps/inventario/tests/test_selectors.py`: el selector acepta ids (regresión del punto 9).
