@@ -83,6 +83,7 @@ Sin pendientes. Los 12 que tenía quedaron atendidos (cambio de OpenSpec `tk-06-
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
 | La documentación interactiva de la API (drf-spectacular y Swagger UI en `/api/v1/docs/`, readme, sección 4.7, y ADR-0019) quedó fuera de TK-05. Con la CSP del proyecto (`script-src 'self'` y `style-src 'self'`), Swagger UI necesita servirse desde `static/` (`drf-spectacular-sidecar`) y una vista sin JavaScript ni estilos en línea (`SpectacularSwaggerSplitView`, comprobada contra la CSP con un e2e), y las vistas de la API necesitan `extend_schema` para describir sus parámetros | Guía de TK-05, decisión 13 | Decidir en la guía de TK-10 si cabe en su punto o se reestima (o si va en un ticket propio), y si `/api/v1/docs/` pide sesión, como el resto de la API |
+| Una ruta desconocida bajo `/api/v1/` (con barra final, una ruta mal escrita, `/api/v1/docs/` mientras no exista) responde el `404` HTML de Django, no Problem Details | Guía de TK-05, decisión 15 (límite aceptado); revisión acotada de `12b38f9`, *nit* 4 | Al agregar las rutas de TK-10, o si un cliente de la V2 lo necesita: decidir si se agrega un comodín bajo `/api/v1/` que lance `NotFound`, con su test, sin ocultar el `404` de una ruta mal escrita en `urls.py` |
 
 ## HB-10 · Despliegue en el hogar ([guía](HB-10-despliegue-hogar.md))
 

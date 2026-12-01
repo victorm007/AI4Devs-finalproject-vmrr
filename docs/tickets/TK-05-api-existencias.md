@@ -1379,7 +1379,7 @@ def test_busqueda_corta_no_consulta_existencias(cliente):
 @pytest.mark.parametrize(
     ("parametros", "esperado"),
     [
-        ({"q": "́" * 3}, {("q", "LONGITUD_INVALIDA")}),  # 3 acentos sueltos
+        ({"q": "\u0301" * 3}, {("q", "LONGITUD_INVALIDA")}),  # 3 acentos sueltos
         ({"q": "x" * 101}, {("q", "LONGITUD_INVALIDA")}),
         ({"q": "abc\x00"}, {("q", "FORMATO_INVALIDO")}),
         ({"entidad_id": "abc"}, {("entidad_id", "TIPO_INVALIDO")}),
@@ -1617,7 +1617,7 @@ dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 git grep --untracked -nE "services|\.(create|update|delete|bulk_create|save)\(|select_for_update" \
     -- app/apps/api ':!*/tests/*'
 # (sin resultados)
-git ls-files --cached --others -- app/apps/api ':!*/tests/*' | wc -l
+git ls-files --cached --others --exclude-standard -- app/apps/api ':!*/tests/*' | wc -l
 # 8   (los 8 archivos de la sección 1, fuera de tests/: el grep de arriba sí los recorrió)
 
 # 5. Django, migraciones y contrato

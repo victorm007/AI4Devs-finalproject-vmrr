@@ -2876,6 +2876,25 @@ Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como est�
 
 ---
 
+## Prompt 98 — Usuario
+
+(Tras el push de `12b38f9` y su revisión acotada, aprobable: 1 menor y 4 *nits*, y la recomendación de un commit pequeño, sin otra revisión adversarial, para cerrar la guía:) Hazlo así.
+
+---
+
+## Respuesta 98 — Claude
+
+**Corregí lo que dejó la revisión acotada de `12b38f9`, y la guía de TK-05 queda cerrada:**
+- **Menor 1.** El conteo de archivos de la verificación usa `git ls-files --cached --others --exclude-standard`. Así respeta `.gitignore`, igual que el `git grep --untracked` al que acompaña.
+- ***Nit* 3.** Los 3 acentos sueltos del test quedan como el escape `"\u0301" * 3`, escrito literalmente. Antes, la herramienta de edición lo había convertido en el carácter.
+- ***Nit* 4.** `pendientes.md` tiene, en la sección de TK-10, la fila del `404` HTML bajo `/api/v1/` (decisión 15).
+- ***Nit* 5.** La ficha tiene un criterio propio para el usuario sin grupo y para el `PermissionDenied` de DRF o de Django.
+- ***Nit* 2.** No cambia: la fecha de la reconciliación, 1 de diciembre de 2026, es la correcta.
+
+Según el orden acordado, sigue TK-07.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3713,6 +3732,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [ ] `?por_pagina=5&pagina=3` da Exelon y Paracetamol de Carmen con `total: 12`; `pagina=4`, `resultados` vacíos con `total: 12`. `entidad_id=999` da `200` con `total: 0`, y un parámetro vacío equivale a omitirlo.
 - [ ] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
 - [ ] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
+- [ ] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
 - [ ] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
 - [ ] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
 - [ ] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.

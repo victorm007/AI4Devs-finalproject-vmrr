@@ -3471,6 +3471,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [ ] `?por_pagina=5&pagina=3` da Exelon y Paracetamol de Carmen con `total: 12`; `pagina=4`, `resultados` vacíos con `total: 12`. `entidad_id=999` da `200` con `total: 0`, y un parámetro vacío equivale a omitirlo.
 - [ ] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
 - [ ] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
+- [ ] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
 - [ ] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
 - [ ] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
 - [ ] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
