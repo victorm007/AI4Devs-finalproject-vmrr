@@ -84,7 +84,10 @@
                   action="{% url 'logout' %}"
                   class="d-flex align-items-center">
               {% csrf_token %}
-              <span class="navbar-text me-3">{{ user.get_full_name|default:user.username }}</span>
+              {# Un nombre largo se recorta con puntos suspensivos (app.css), así la barra sigue en #}
+              {# una línea desde 1200 px; el nombre completo queda en el texto y en title #}
+              <span class="navbar-text nombre-usuario text-truncate me-3"
+                    title="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username }}</span>
               <button type="submit" class="btn btn-outline-light btn-sm">Cerrar sesión</button>
             </form>
           </div>
@@ -92,12 +95,24 @@
       </div>
     </nav>
     <main class="container">
+      {# Aviso de una captura del conteo que no se guardó (red, 4xx o 5xx): lo llena #}
+      {# static/js/avisos.js. sticky-top lo deja a la vista sin quitar el foco (TK-07) #}
+      <div id="aviso-conexion"
+           class="alert alert-danger sticky-top d-none"
+           role="alert"></div>
+      {# Los errores, en rojo y anunciados (por ejemplo, un conteo que otro usuario cerró); #}
+      {# los demás, como aviso (TK-07, revisión de f064942, m9) #}
       {% for message in messages %}
-        <div class="alert alert-info" role="status">{{ message }}</div>
+        {% if message.level >= DEFAULT_MESSAGE_LEVELS.ERROR %}
+          <div class="alert alert-danger" role="alert" data-test="mensaje-error">{{ message }}</div>
+        {% else %}
+          <div class="alert alert-info" role="status">{{ message }}</div>
+        {% endif %}
       {% endfor %}
       {% block content %}{% endblock %}
     </main>
     <script src="{% static 'js/vendor/bootstrap.bundle.min.js' %}" defer></script>
+    <script src="{% static 'js/avisos.js' %}" defer></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

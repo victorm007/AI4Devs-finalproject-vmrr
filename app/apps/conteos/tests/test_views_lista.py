@@ -31,6 +31,17 @@ Ajustes de la revisión de db36a5b (tk-07-ajustes-revision, m2): al final del ar
 - test_lista_paginada_de_20: con 21 conteos (los 2 del mock y 19 cerrados de Carmen, uno por mes
   de agosto de 2026 a febrero de 2025), la primera página tiene 20 y ?page=2, el más antiguo.
   Nace en verde: es de regresión (la vista ya pagina de 20).
+
+TK-07, parte 2 (al final del archivo): iniciar un conteo (conteos:iniciar, /conteos/nuevo/,
+permiso conteos.add_conteofisico). Cubre los Scenarios del delta
+openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos "Iniciar un conteo", "Un segundo
+conteo de la misma entidad", "Período inválido", "Contar a un residente egresado", "Iniciar
+prellenado", "Iniciar con HTMX", "Usuario de solo lectura" (no inicia) e "Iniciar conteo desde
+la lista". El conteo nuevo es el #3 (cargar_mock.sql repone las secuencias en cada test). Los
+errores del servicio van a su campo (periodo_fin) o al aviso general data-test="error-formulario",
+con role="alert", tabindex="-1" y autofocus, y el enlace data-test="abrir-conteo".
+Rojo esperado: NoReverseMatch ('iniciar' is not a valid view function or pattern name) en cada
+uno de los 7; los tests de la parte 1 siguen en verde.
 """
 
 import calendar
@@ -45,6 +56,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import Usuario
 from apps.conteos import services
@@ -438,3 +450,252 @@ def test_lista_paginada_de_20(operador, demo):
     assert segunda.status_code == 200
     assert del_contexto(segunda) == [creados[18]]
     assert ids(segunda) == [creados[18]]
+
+
+# ---------------------------------------------------------------------------------------------
+# TK-07, parte 2: iniciar un conteo
+# ---------------------------------------------------------------------------------------------
+
+CARMEN_OCTUBRE = {"entidad": "103", "periodo_inicio": "2026-10-01", "periodo_fin": "2026-10-31"}
+INICIADO_3 = "Conteo #3 iniciado: Carmen Torres Vega, del 1 al 31 de octubre de 2026."
+EN_PROCESO_DEL_HOGAR = (
+    "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro."
+)
+FIN_ANTES_DEL_INICIO = "La fecha de fin no puede ser anterior a la de inicio."
+JOSE_EGRESADO = "José Luis Ramírez Ortega (egresado)"
+
+
+def url_iniciar() -> str:
+    return reverse("conteos:iniciar")
+
+
+def raiz_de_elementos(respuesta) -> list[dict]:
+    """Los elementos de primer nivel de la respuesta (un fragmento de HTMX es uno solo)."""
+    return [hijo for hijo in arbol(respuesta)["hijos"] if isinstance(hijo, dict)]
+
+
+def aviso_con_foco(nodo) -> None:
+    """El nodo es un aviso que se anuncia y recibe el foco (como en test_views_historial.py)."""
+    atributos = nodo["attrs"]
+    assert atributos.get("role") == "alert", atributos
+    assert atributos.get("tabindex") == "-1", atributos
+    assert "autofocus" in atributos, atributos
+
+
+def opcion_elegida(raiz, nombre: str):
+    """El value de la opción elegida del <select name=nombre>, o None."""
+    lista = uno_solo(buscar(raiz, "select", name=nombre))
+    elegidas = [
+        o["attrs"].get("value") for o in buscar(lista, "option") if "selected" in o["attrs"]
+    ]
+    assert len(elegidas) <= 1, elegidas
+    return elegidas[0] if elegidas else None
+
+
+def renglones_del_detalle(respuesta) -> list[int]:
+    """Los ids de Medicamento de los renglones del detalle de un conteo, en su orden."""
+    return [
+        int(li["attrs"]["data-medicamento"])
+        for li in buscar(arbol(respuesta), "li", data_test="renglon")
+    ]
+
+
+def test_iniciar_un_conteo(operador, demo):
+    # Scenario: Iniciar un conteo (HU-03)
+    pagina = operador.get(url_iniciar())
+    assert pagina.status_code == 200
+    assert url_iniciar() == "/conteos/nuevo/"
+    formulario = uno_solo(buscar(arbol(pagina), "form", id="formulario-conteo"))
+    # El action es la ruta, sin la query (design, decisión 8)
+    assert formulario["attrs"].get("action") == "/conteos/nuevo/", formulario["attrs"]
+    assert ConteoFisico.objects.count() == 2
+
+    respuesta = operador.post(url_iniciar(), CARMEN_OCTUBRE)
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == "/conteos/3/"
+    conteo = ConteoFisico.objects.get(pk=3)
+    assert conteo.estado == ConteoFisico.Estado.EN_PROCESO
+    assert (conteo.entidad_id, conteo.usuario_id) == (demo.carmen.pk, demo.operador.pk)
+    assert (conteo.periodo_inicio, conteo.periodo_fin) == (date(2026, 10, 1), date(2026, 10, 31))
+
+    # El detalle: el mensaje y los 3 pendientes de Carmen (Eutirox, Exelon y Paracetamol)
+    detalle = operador.get(respuesta["Location"])
+    assert detalle.status_code == 200
+    assert INICIADO_3 in texto_de(arbol(detalle))
+    med = demo.med
+    assert renglones_del_detalle(detalle) == [
+        med["Eutirox"].pk,
+        med["Exelon"].pk,
+        med["Paracetamol"].pk,
+    ]
+    raiz = arbol(detalle)
+    for nombre in ("Eutirox", "Exelon", "Paracetamol"):
+        pk = med[nombre].pk
+        nodo = uno_solo(buscar(raiz, "div", id=f"resultado-{pk}"))
+        assert buscar(nodo, data_test="pendiente"), (nombre, texto_de(nodo))
+        assert not buscar(nodo, data_test="registradas"), (nombre, texto_de(nodo))
+
+
+def test_un_segundo_conteo_de_la_misma_entidad(operador, demo):
+    # Scenario: Un segundo conteo de la misma entidad (HU-03)
+    respuesta = operador.post(
+        url_iniciar(),
+        {
+            "entidad": str(demo.hogar.pk),
+            "periodo_inicio": "2026-10-16",
+            "periodo_fin": "2026-10-31",
+        },
+    )
+    assert respuesta.status_code == 200
+    raiz = arbol(respuesta)
+    aviso = uno_solo(buscar(raiz, data_test="error-formulario"))
+    assert EN_PROCESO_DEL_HOGAR in texto_de(aviso), texto_de(aviso)
+    aviso_con_foco(aviso)
+    # El aviso ofrece abrir el conteo 2
+    abrir = uno_solo(buscar(aviso, "a", data_test="abrir-conteo"))
+    assert texto_de(abrir) == "Abrir el conteo #2"
+    assert abrir["attrs"].get("href") == "/conteos/2/", abrir["attrs"]
+    # Ningún conteo nuevo
+    assert ConteoFisico.objects.count() == 2
+
+
+def test_periodo_invalido(operador, demo):
+    # Scenario: Período inválido (HU-03)
+    respuesta = operador.post(
+        url_iniciar(),
+        {
+            "entidad": str(demo.carmen.pk),
+            "periodo_inicio": "2026-10-31",
+            "periodo_fin": "2026-10-01",
+        },
+    )
+    assert respuesta.status_code == 200
+    errores = respuesta.context["form"].errors
+    assert errores["periodo_fin"] == [FIN_ANTES_DEL_INICIO], errores
+    assert set(errores) == {"periodo_fin"}, errores
+    assert FIN_ANTES_DEL_INICIO in texto_de(arbol(respuesta))
+    assert ConteoFisico.objects.count() == 2
+
+
+def test_contar_a_un_residente_egresado(operador, demo):
+    # Scenario: Contar a un residente egresado (HU-03)
+    ejecutar_sql(
+        "UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' "
+        "WHERE entidad_id = 102",
+        rol="app_owner",
+    )
+    # En la lista de Entidades, marcado
+    pagina = operador.get(url_iniciar())
+    assert pagina.status_code == 200
+    lista = uno_solo(buscar(arbol(pagina), "select", name="entidad"))
+    opciones = {o["attrs"].get("value"): texto_de(o) for o in buscar(lista, "option")}
+    assert opciones.get("102") == JOSE_EGRESADO, opciones
+
+    respuesta = operador.post(
+        url_iniciar(),
+        {"entidad": "102", "periodo_inicio": "2026-10-01", "periodo_fin": "2026-10-31"},
+    )
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == "/conteos/3/"
+    assert ConteoFisico.objects.get(pk=3).entidad_id == demo.jose.pk
+    # Lista Cozaar, Donepezilo y Losartán como pendientes
+    detalle = operador.get(respuesta["Location"])
+    assert detalle.status_code == 200
+    med = demo.med
+    assert renglones_del_detalle(detalle) == [
+        med["Cozaar"].pk,
+        med["Donepezilo"].pk,
+        med["Losartán"].pk,
+    ]
+    raiz = arbol(detalle)
+    for nombre in ("Cozaar", "Donepezilo", "Losartán"):
+        nodo = uno_solo(buscar(raiz, "div", id=f"resultado-{med[nombre].pk}"))
+        assert buscar(nodo, data_test="pendiente"), (nombre, texto_de(nodo))
+
+
+def test_iniciar_prellena_entidad_y_periodo(operador, demo):
+    # Scenario: Iniciar prellenado (TK-07, descripción técnica 3)
+    con_maria = operador.get(url_iniciar(), {"entidad": demo.maria.pk})
+    assert con_maria.status_code == 200
+    assert opcion_elegida(arbol(con_maria), "entidad") == "101"
+    assert str(con_maria.context["form"]["entidad"].value()) == "101"
+
+    # Sin parámetros: del 1 del mes a hoy, en la hora del hogar
+    hoy = timezone.localdate()
+    sin_parametros = operador.get(url_iniciar())
+    assert sin_parametros.status_code == 200
+    formulario = sin_parametros.context["form"]
+    assert str(formulario["periodo_inicio"].value()) == hoy.replace(day=1).isoformat()
+    assert str(formulario["periodo_fin"].value()) == hoy.isoformat()
+    # Sin Entidad elegida
+    assert opcion_elegida(arbol(sin_parametros), "entidad") in (None, "")
+
+
+def test_iniciar_con_htmx(operador, demo):
+    # Scenario: Iniciar con HTMX (TK-07, criterios de calidad)
+    con_error = operador.post(
+        url_iniciar(),
+        {
+            "entidad": str(demo.carmen.pk),
+            "periodo_inicio": "2026-10-31",
+            "periodo_fin": "2026-10-01",
+        },
+        headers=HTMX,
+    )
+    assert con_error.status_code == 200
+    assert "<html" not in con_error.content.decode()
+    elementos = raiz_de_elementos(con_error)
+    assert [(e["tag"], e["attrs"].get("id")) for e in elementos] == [
+        ("form", "formulario-conteo")
+    ], texto(con_error)[:300]
+    assert FIN_ANTES_DEL_INICIO in texto_de(elementos[0])
+    assert ConteoFisico.objects.count() == 2
+
+    guardado = operador.post(url_iniciar(), CARMEN_OCTUBRE, headers=HTMX)
+    assert guardado.status_code == 200  # sin 302: HTMX lo seguiría dentro del <form>
+    assert guardado["HX-Redirect"] == "/conteos/3/"
+    assert ConteoFisico.objects.get(pk=3).entidad_id == demo.carmen.pk
+
+
+def test_permisos_de_iniciar(client, como_app_user):
+    # Scenario: Usuario de solo lectura (HU-03): no inicia; operador.demo sí ve "Iniciar conteo"
+    demo = como_app_user
+    consulta = Usuario.objects.get(username="consulta.demo")
+    client.force_login(consulta)
+    # Control: con sesión, la lista sí responde
+    assert client.get(url_lista()).status_code == 200
+    assert client.get(url_iniciar()).status_code == 403
+    assert client.post(url_iniciar(), CARMEN_OCTUBRE).status_code == 403
+    assert client.post(url_iniciar(), CARMEN_OCTUBRE, headers=HTMX).status_code == 403
+    assert ConteoFisico.objects.count() == 2
+
+    # Sin sesión, al login con next
+    client.logout()
+    respuesta = client.get(url_iniciar(), {"entidad": "101"})
+    assert respuesta.status_code == 302
+    assert siguiente(respuesta["Location"]) == ("/accounts/login/", "/conteos/nuevo/?entidad=101")
+    respuesta = client.post(url_iniciar(), CARMEN_OCTUBRE)
+    assert respuesta.status_code == 302
+    assert siguiente(respuesta["Location"]) == ("/accounts/login/", "/conteos/nuevo/")
+    assert ConteoFisico.objects.count() == 2
+
+    # operador.demo ve "Iniciar conteo" en la lista, con el enlace a iniciar
+    client.force_login(demo.operador)
+    lista = client.get(url_lista())
+    assert lista.status_code == 200
+    destinos = [
+        urlsplit(a.get("href") or "") for a in enlaces(arbol(lista)).get("Iniciar conteo", [])
+    ]
+    assert destinos, texto(lista)
+    assert {d.path for d in destinos} == {"/conteos/nuevo/"}, destinos
+    # Con la lista filtrada por una Entidad, el enlace la lleva
+    filtrada = client.get(url_lista(), {"entidad": demo.maria.pk})
+    assert filtrada.status_code == 200
+    destinos = [
+        urlsplit(a.get("href") or "") for a in enlaces(arbol(filtrada)).get("Iniciar conteo", [])
+    ]
+    assert destinos, texto(filtrada)
+    assert all(d.path == "/conteos/nuevo/" for d in destinos), destinos
+    assert all(parse_qs(d.query) == {"entidad": ["101"]} for d in destinos), destinos
+    # Y abre el formulario
+    assert client.get(url_iniciar()).status_code == 200

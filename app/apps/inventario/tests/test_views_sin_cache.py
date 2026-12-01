@@ -1,7 +1,7 @@
 """Ninguna pantalla del inventario ni del conteo se guarda en el navegador (TK-04 y TK-07).
 
 Capa HTTP: URL + vista + plantilla con el cliente de pruebas de Django, sobre el dataset mock y
-como app_user (como_app_user). Cada una de las 9 pantallas responde con Cache-Control no-store y
+como app_user (como_app_user). Cada una de las 12 pantallas responde con Cache-Control no-store y
 Vary con HX-Request y HX-History-Restore-Request (SinCacheMixin, punto de integración 16;
 revisión acotada de TK-03, menor 4; ADR-0002 y ADR-0021), también en su redirección al login:
 - Las 6 de TK-04 (criterio 13): Existencias, los 3 formularios, el historial y la corrección de
@@ -9,10 +9,13 @@ revisión acotada de TK-03, menor 4; ADR-0002 y ADR-0021), también en su redire
 - Las 3 de lectura del conteo de TK-07, parte 1 (pendiente 1; Scenario "Sin caché en las
   pantallas del conteo"): la lista, el detalle del conteo 2 y los Movimientos del período de
   Omeprazol (id 5) en el conteo 2.
+- Las 3 del conteo que escriben, de TK-07, parte 2 (Scenario "Sin caché en las pantallas que
+  escriben"): iniciar, agregar al conteo 2 y la confirmación del cierre del conteo 2. Solo
+  operador.demo las abre, así que no van en DE_LOS_2_GRUPOS.
 Al terminar cada test, v_conciliacion_existencia queda vacía.
 
-Cuando TK-07 (parte 2), TK-09 y TK-11 agreguen pantallas, agregan su URL a PANTALLAS (y, si
-también las ve consulta.demo, a DE_LOS_2_GRUPOS).
+Cuando TK-09 y TK-11 agreguen pantallas, agregan su URL a PANTALLAS (y, si también las ve
+consulta.demo, a DE_LOS_2_GRUPOS).
 
 Rojo esperado (TK-04): NoReverseMatch en los casos de las 5 rutas nuevas (entrada,
 transferencia, baja, historial y correccion). Los 3 casos de inventario:existencias (uno por
@@ -22,6 +25,11 @@ lo conserva.
 Rojo esperado (TK-07, parte 1): NoReverseMatch ('conteos' is not a registered namespace) en los
 casos del conteo (conteos, conteo y movimientos-del-periodo de cada test). Los casos de las 6
 pantallas de TK-04 siguen en verde: son de regresión.
+
+Rojo esperado (TK-07, parte 2): NoReverseMatch ('iniciar', 'agregar' o 'cierre' is not a valid
+view function or pattern name) en los casos iniciar-conteo, agregar y cierre de los 2 primeros
+tests (6 casos). Los otros 9 casos de cada test y los 5 de
+test_las_pantallas_de_los_2_grupos_tampoco_para_solo_lectura siguen en verde: son de regresión.
 """
 
 import pytest
@@ -44,6 +52,13 @@ PANTALLAS = [
     ("conteos:lista", {}),
     ("conteos:detalle", {"pk": 2}),
     ("conteos:movimientos", {"pk": 2, "medicamento_id": 5}),
+    # TK-07, parte 2: las 3 pantallas del conteo que escriben y tienen GET (Scenario "Sin caché
+    # en las pantallas que escriben"): iniciar, agregar y la confirmación del cierre del conteo 2.
+    # La captura no entra: su GET redirige al detalle, y su respuesta HTMX con no-store la
+    # comprueba test_capturar_un_renglon_que_cuadra (apps/conteos/tests/test_views_conteo.py)
+    ("conteos:iniciar", {}),
+    ("conteos:agregar", {"pk": 2}),
+    ("conteos:cierre", {"pk": 2}),
 ]
 IDS = [
     "existencias",
@@ -55,6 +70,9 @@ IDS = [
     "conteos",
     "conteo",
     "movimientos-del-periodo",
+    "iniciar-conteo",
+    "agregar",
+    "cierre",
 ]
 
 # Las que también ve consulta.demo (Solo lectura)

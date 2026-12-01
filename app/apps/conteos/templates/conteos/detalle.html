@@ -16,6 +16,11 @@
     {% if conteo.cerrado_en %}· cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}{% endif %}
   </p>
   {% if conteo.nota %}<p class="text-break" data-test="nota">{{ conteo.nota }}</p>{% endif %}
+  {% if puede_capturar %}
+    <p class="text-body-secondary" data-test="ayuda">
+      Escribe cuántas dosis hay en el anaquel. Cada renglón se guarda al salir del campo, y lo registrado aparece después de capturarlo.
+    </p>
+  {% endif %}
   {% if filas %}
     {# Encabezados de la cuadrícula, solo desde 768 px y solo si hay renglones; en el celular #}
     {# cada celda lleva su etiqueta #}
@@ -32,9 +37,22 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p class="text-body-secondary" data-test="sin-renglones">No hay medicamentos registrados de esta entidad.</p>
+    <p class="text-body-secondary" data-test="sin-renglones">
+      No hay medicamentos registrados de esta entidad.
+      {% if form_agregar %}Agrega los que encuentres en el anaquel.{% endif %}
+    </p>
   {% endif %}
+  {# Con el permiso y el conteo EN_PROCESO (parte 2): agregar lo que no está registrado #}
+  {% if form_agregar %}
+    <h2 class="h5">¿Encontraste un medicamento que no está en la lista?</h2>
+    <div class="mb-3">{% include "conteos/_agregar_form.html" with form=form_agregar %}</div>
+  {% endif %}
+  {# Un conteo cerrado no tiene campos, ni "Agregar", ni "Cerrar conteo"; sus renglones con #}
+  {# diferencia sí conservan "Registrar baja/entrada" (HU-03, paso 5: cerrar no exige resolver) #}
   <div class="acciones-conteo d-flex flex-wrap gap-2">
+    {% if not cerrado and perms.conteos.change_conteofisico %}
+      <a class="btn btn-danger" href="{% url 'conteos:cierre' conteo.pk %}">Cerrar conteo</a>
+    {% endif %}
     <a class="btn btn-outline-secondary" href="{% url 'conteos:lista' %}">Volver a la lista</a>
   </div>
 {% endblock %}

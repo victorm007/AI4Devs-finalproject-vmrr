@@ -1,4 +1,4 @@
-"""Prueba de integración de TK-01, TK-02, TK-03, TK-04 y TK-06 (readme, sección 6; integracion.md).
+"""Integración de TK-01, TK-02, TK-03, TK-04, TK-06 y TK-07 (readme, sección 6; integracion.md).
 
 Cada escenario registra Movimientos con services.py (TK-02), sobre el esquema y los permisos de
 app_user (TK-01), y comprueba lo que muestra la pantalla de Existencias (TK-03): Vista →
@@ -28,6 +28,17 @@ Hogar se captura y se cierra con el servicio de conteos (TK-06), la pantalla de 
 baja de TK-02. El servicio y los modelos de conteos se importan dentro del test, para que los
 otros 7 escenarios sigan en verde durante el rojo. Rojo esperado: ModuleNotFoundError (No module
 named 'apps.conteos.services') solo en ese test.
+
+TK-07, escenario 9 (test_el_conteo_se_resuelve_desde_sus_pantallas): operador.demo captura 18
+Losartán en el conteo 2 y lo cierra desde las pantallas del conteo (TK-07), que llaman a
+conteos/services.py (TK-06); Existencias (TK-03) sigue mostrando 20, porque el conteo no ajusta
+(ADR-0015). Después guarda la baja de 2 que ofrece el renglón: el formulario de baja de TK-04,
+ya llenado, que llama a inventario/services.py (TK-02); Existencias muestra 18, el renglón
+conserva 20 registradas y −2, y v_conciliacion_existencia queda vacía. El fixture cliente es
+consulta.demo, así que el escenario cambia de usuario con force_login(demo.operador), como los
+de TK-04; la base sigue como app_user. Las rutas del conteo se resuelven y sus modelos se
+importan dentro del test. Rojo esperado: NoReverseMatch ('captura' is not a valid view function
+or pattern name) solo en ese test; los 8 escenarios anteriores siguen en verde.
 """
 
 from decimal import Decimal
@@ -288,6 +299,63 @@ def test_una_diferencia_del_conteo_se_resuelve_con_una_baja(cliente, demo):
     # La evidencia queda: el renglón conserva su foto y su diferencia
     r = DetalleConteo.objects.get(conteo_id=2, medicamento=losartan)
     assert (r.cantidad_fisica, r.cantidad_sistema, r.diferencia) == (
+        Decimal("18"),
+        Decimal("20"),
+        Decimal("-2"),
+    )
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+
+
+# ---------------------------------------------------------------------------------------------
+# Integración de TK-07: pantallas del conteo → conteos/services.py (TK-06) → formulario de baja
+# de TK-04 → services.py (TK-02) → Existencias (TK-03) → v_conciliacion_existencia (readme,
+# sección 6, prueba de integración, escenario 9).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
+    # Scenario: El conteo se resuelve desde sus pantallas (integración, escenario 9)
+    # Dentro del test: así, sin las pantallas del conteo, solo falla este escenario
+    from apps.conteos.models import ConteoFisico, DetalleConteo
+
+    cliente.force_login(demo.operador)  # el fixture es consulta.demo; aquí se registra
+    hogar, losartan = demo.hogar.pk, demo.med["Losartán"]
+    # Control: antes del conteo, la pantalla muestra 20 Losartán en el Hogar
+    assert (hogar, "Losartán", Decimal("20")) in pantalla(cliente, entidad=hogar)
+
+    # La captura de 18 y el cierre, desde las pantallas del conteo (sin HTMX: PRG)
+    captura = cliente.post(
+        reverse("conteos:captura", args=[2]), {"medicamento": losartan.pk, "cantidad_fisica": "18"}
+    )
+    assert captura.status_code == 302
+    assert cliente.get(reverse("conteos:cierre", args=[2])).status_code == 200
+    assert cliente.post(reverse("conteos:cierre", args=[2])).status_code == 302
+    assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.CERRADO
+    # El conteo no ajusta (ADR-0015): la pantalla sigue en 20
+    assert (hogar, "Losartán", Decimal("20")) in pantalla(cliente, entidad=hogar)
+
+    # La baja que ofrece el renglón (formulario de TK-04, ya llenado), con motivo MERMA
+    detalle = cliente.get(reverse("conteos:detalle", args=[2]))
+    assert detalle.status_code == 200
+    fila = next(f for f in detalle.context["filas"] if f.renglon.medicamento == losartan)
+    assert fila.url_resolver.startswith("/inventario/bajas/?"), fila.url_resolver
+    assert cliente.get(fila.url_resolver).status_code == 200
+    baja = cliente.post(
+        fila.url_resolver,
+        {
+            "origen": hogar,
+            "medicamento": losartan.pk,
+            "cantidad": "2",
+            "motivo_baja": demo.motivo["MERMA"].pk,
+            "nota": "Diferencia del conteo #2",
+        },
+    )
+    assert baja.status_code == 302
+    assert (hogar, "Losartán", Decimal("18")) in pantalla(cliente, entidad=hogar)
+    assert Movimiento.objects.latest("id").nota == "Diferencia del conteo #2"
+    # La evidencia queda: el renglón conserva su foto y su diferencia
+    renglon = DetalleConteo.objects.get(conteo_id=2, medicamento=losartan)
+    assert (renglon.cantidad_fisica, renglon.cantidad_sistema, renglon.diferencia) == (
         Decimal("18"),
         Decimal("20"),
         Decimal("-2"),

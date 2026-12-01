@@ -800,7 +800,7 @@ urlpatterns = [
 
 El escenario 10 y el párrafo de su *docstring* ya están en `test_integracion.py` desde el paso 2, y están congelados: este paso no los toca. Solo cambia documentación y *docstrings* de código de producción.
 
-1. **`docs/tickets/integracion.md`**, después de "Ampliación de TK-06":
+1. **`docs/tickets/integracion.md`**, después de "Ampliación de TK-07":
 
    > **Ampliación de TK-05 (la API y la pantalla):** la API de existencias agregó el escenario 10 (readme, sección 6, prueba de integración), `test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada`: `inventario/services.py` → base → `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Después de una entrada de 30 Eutirox a Carmen, la API y la pantalla muestran los mismos renglones (Eutirox 63, Exelon 3 y Paracetamol 14). Llama a `reverse("api:existencias")` dentro del test, para que el rojo de TK-05 no tumbe los escenarios anteriores. El código está en la [guía de TK-05](TK-05-api-existencias.md), sección 3.5.
 

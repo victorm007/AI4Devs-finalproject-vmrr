@@ -191,6 +191,14 @@ La parte 2 los conserva.
 - `test_detalle_sin_n_mas_1` conserva su renglón pendiente y agrega además un capturado.
 - `test_movimientos_con_fecha_tipo_y_cantidad` compara "−1 dosis" y "#28 Baja", no los textos sueltos.
 
+**La parte 2 está hecha** (`tk-07-pantallas-conteo-captura`, 1 de diciembre de 2026), en una sola parte: el dueño del producto decidió no partirla en 2a y 2b. Se estimó en ≈ 440 líneas de Python y quedó en unas 540. También decidió que el escenario 9 lleve su "Ampliación de TK-07" en `integracion.md` (el ancla de TK-05 pasa a ella) y su párrafo en el *docstring* de `test_integracion.py`. Se desvió de esta guía en estos puntos:
+- **El `action` de cada `<form>`** se arma con `{% url %}` y sin la *query*, no con `request.get_full_path`: el de agregar vive en el detalle y debe enviar a `conteos:agregar`. `test_views_csrf.py` busca cada `<form>` por ese `action`.
+- **La captura sin HTMX con un error** responde el detalle completo, con ese renglón marcado, y no `formulario.html`, que queda solo para agregar. Por eso `CapturarRenglonView.fragmento` es `_captura_form.html`, y `ConteoMixin` tiene `cerrado()` y `contexto_del_detalle()`, que usa también `DetalleConteoView`.
+- **`con_diferencia` del cierre** es la lista de renglones con diferencia, no un número (la plantilla usa `|length`).
+- **"Iniciar conteo"** va en `_lista_resultados.html`, así su `?entidad=` sigue al filtro en vivo.
+- **El menú:** por debajo de 1200 px, el botón, las entradas, el desplegable y "Cerrar sesión" miden 44 px (`app.css`), y el nombre del usuario se recorta con `text-truncate` y lleva el nombre completo en `title`. Lo fijan 2 e2e nuevos, `test_menu_en_el_celular` y `test_menu_con_un_nombre_largo`. El segundo nació en verde: con 40 caracteres la barra ya cabía.
+- **Disputa aceptada:** en `test_agregar_un_medicamento`, `wait_for_function` recibe una función (`"() => ..."`). Con una expresión suelta, Playwright usa `eval`, y la CSP (sin `'unsafe-eval'`) la bloquea.
+
 ---
 
 ## 1. Archivos que vas a crear o modificar

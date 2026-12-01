@@ -1,37 +1,60 @@
 """Pantallas del conteo físico (HU-03; readme, sección 6, TK-07).
 
-Sin lógica de negocio. Estas solo leen, con conteos/selectors.py e inventario/selectors.py: la
-lista, el detalle y los Movimientos del período (parte 1). La parte 2 agrega las que escriben,
-solo con conteos/services.py (ADR-0011). El conteo no ajusta Existencias (ADR-0015).
+Sin lógica de negocio: leen con conteos/selectors.py e inventario/selectors.py y escriben solo
+con conteos/services.py (ADR-0011). Cada petición llama al servicio una sola vez: una
+transacción por operación, así el bloqueo de la fila del conteo nunca se combina con otro
+(pendiente de TK-06, nit 3). El conteo no ajusta Existencias (ADR-0015): cada diferencia se
+resuelve con un formulario de TK-04 prellenado por la URL (punto de integración 15).
+
+- Parte 1: la lista, el detalle y los Movimientos del período, que solo leen.
+- Parte 2: iniciar, capturar un renglón, agregar un Medicamento y cerrar, y en el detalle los
+  campos de captura, "Agregar", "Cerrar conteo" y "Registrar baja/entrada".
 """
 
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
-from django.shortcuts import get_object_or_404
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import cached_property
-from django.views.generic import ListView, TemplateView
+from django.views.generic import FormView, ListView, TemplateView
+from django_htmx.http import reswap, retarget
 
 from apps.catalogo.models import Medicamento
 from apps.inventario.selectors import historial_movimientos
-from apps.vistas import HtmxLoginMixin, PaginaToleranteMixin, SinCacheMixin
+from apps.inventario.templatetags.inventario_extras import dosis
+from apps.vistas import FormularioHtmxMixin, HtmxLoginMixin, PaginaToleranteMixin, SinCacheMixin
 
-from .forms import FiltroConteosForm
+from . import services
+from .exceptions import ConteoCerrado, ConteoEnProceso, DatoInvalido, ErrorConteo
+from .forms import (
+    AgregarMedicamentoForm,
+    CapturaForm,
+    CierreForm,
+    FiltroConteosForm,
+    IniciarConteoForm,
+)
 from .models import ConteoFisico
-from .selectors import Renglon, listar_conteos, renglones_del_conteo
+from .selectors import Renglon, listar_conteos, movimientos_del_conteo, renglones_del_conteo
+from .templatetags.conteos_extras import periodo, url_para_resolver
 
+# La captura crea el renglón o lo recaptura: pide los 2 permisos (punto de integración 18)
+PERMISOS_CAPTURA = ("conteos.add_detalleconteo", "conteos.change_detalleconteo")
 MOVIMIENTOS_DEL_RENGLON = 50  # el resto, en el historial completo
 
 
 @dataclass(frozen=True)
 class Fila:
-    """Lo que dibujan _renglon.html y _resultado.html: el renglón del selector, el enlace que
-    resuelve su diferencia ("" si no hay o no se puede) y los Movimientos que ya la
-    resolvieron. La parte 2 agrega el campo form."""
+    """Lo que dibujan _renglon.html, _captura_form.html y _resultado.html: el renglón del
+    selector, su campo de captura (None si no se puede capturar), el enlace que resuelve su
+    diferencia ("" si no hay o no se puede) y los Movimientos que ya la resolvieron."""
 
     renglon: Renglon
+    form: CapturaForm | None = None
     url_resolver: str = ""
     resuelto_con: list[int] = field(default_factory=list)
 
@@ -48,11 +71,64 @@ class ConteoMixin:
             pk=self.kwargs["pk"],
         )
 
+    @cached_property
+    def resueltos(self) -> dict[int, list[int]]:
+        return movimientos_del_conteo(conteo=self.conteo)  # una consulta por petición
+
     def url_detalle(self) -> str:
         return reverse("conteos:detalle", args=[self.conteo.pk])
 
-    def fila(self, renglon: Renglon) -> Fila:
-        return Fila(renglon=renglon)  # parte 2: el campo, url_resolver y resuelto_con
+    def cerrado(self) -> bool:
+        return self.conteo.estado == ConteoFisico.Estado.CERRADO  # presentación
+
+    def puede_capturar(self) -> bool:
+        # Ayuda de interfaz: el servicio vuelve a validar que el conteo siga EN_PROCESO
+        return not self.cerrado() and self.request.user.has_perms(PERMISOS_CAPTURA)
+
+    def conteo_cerrado(self, mensaje: str):
+        """Otro usuario lo cerró: esta pantalla ya no sirve; al detalle, de solo lectura."""
+        messages.error(self.request, mensaje)
+        return self.redirigir(self.url_detalle())
+
+    def fila(self, renglon: Renglon, form: CapturaForm | None = None) -> Fila:
+        if form is None and self.puede_capturar():
+            form = CapturaForm(
+                auto_id=CapturaForm.id_del_renglon(renglon.medicamento.pk),
+                initial={
+                    "medicamento": renglon.medicamento.pk,
+                    "cantidad_fisica": dosis(renglon.cantidad_fisica),  # "" si es pendiente
+                },
+            )
+        url = ""
+        if self.request.user.has_perm("inventario.add_movimiento"):
+            url = url_para_resolver(renglon=renglon, conteo=self.conteo, volver=self.url_detalle())
+        return Fila(
+            renglon=renglon,
+            form=form,
+            url_resolver=url,
+            resuelto_con=self.resueltos.get(renglon.medicamento.pk, []),
+        )
+
+    def contexto_del_detalle(self, form: CapturaForm | None = None) -> dict:
+        """Lo que dibuja detalle.html. Con form (una captura sin HTMX con un error), el renglón
+        de su Medicamento lleva ese formulario, con lo escrito y el error."""
+        renglones = renglones_del_conteo(conteo=self.conteo)
+        con_error = form.cleaned_data["medicamento"] if form is not None else None
+        if con_error is not None and con_error.pk not in {r.medicamento.pk for r in renglones}:
+            renglones.append(Renglon(medicamento=con_error))  # un POST de otro Medicamento
+        filas = [
+            self.fila(r, form if con_error and r.medicamento.pk == con_error.pk else None)
+            for r in renglones
+        ]
+        puede_capturar = self.puede_capturar()
+        return {
+            "conteo": self.conteo,
+            "cerrado": self.cerrado(),
+            "filas": filas,
+            "url_detalle": self.url_detalle(),
+            "puede_capturar": puede_capturar,
+            "form_agregar": AgregarMedicamentoForm(conteo=self.conteo) if puede_capturar else None,
+        }
 
 
 class ListaConteosView(
@@ -87,6 +163,44 @@ class ListaConteosView(
         return super().get_context_data(form=self.form, **kwargs)
 
 
+class IniciarConteoView(
+    SinCacheMixin, FormularioHtmxMixin, LoginRequiredMixin, PermissionRequiredMixin, FormView
+):
+    """Iniciar un conteo (HU-03, paso 1). Al guardar, al detalle del conteo nuevo (PRG)."""
+
+    permission_required = "conteos.add_conteofisico"
+    form_class = IniciarConteoForm
+    template_name = "conteos/iniciar.html"
+    fragmento = "conteos/_iniciar_form.html"
+    conteo_abierto = None  # el id de ConteoEnProceso, para el enlace "Abrir el conteo #2"
+
+    def get_initial(self):
+        # Por omisión, del 1 del mes a hoy; la lista prellena la Entidad (?entidad=101)
+        hoy = timezone.localdate()
+        inicial = {"periodo_inicio": hoy.replace(day=1), "periodo_fin": hoy}
+        campos = self.get_form_class().base_fields
+        inicial.update({nombre: v for nombre, v in self.request.GET.items() if nombre in campos})
+        return inicial
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(conteo_abierto=self.conteo_abierto, **kwargs)
+
+    def form_valid(self, form):
+        try:
+            conteo = services.iniciar_conteo(usuario=self.request.user, **form.cleaned_data)
+        except ConteoEnProceso as error:
+            self.conteo_abierto = error.conteo_id
+            form.add_error(None, error.mensaje)
+            return self.form_invalid(form)
+        except DatoInvalido as error:
+            form.add_error(error.campo if error.campo in form.fields else None, error.mensaje)
+            return self.form_invalid(form)
+        messages.success(
+            self.request, f"Conteo #{conteo.pk} iniciado: {conteo.entidad}, {periodo(conteo)}."
+        )
+        return self.redirigir(reverse("conteos:detalle", args=[conteo.pk]))
+
+
 class DetalleConteoView(
     SinCacheMixin,
     HtmxLoginMixin,
@@ -95,7 +209,8 @@ class DetalleConteoView(
     PermissionRequiredMixin,
     TemplateView,
 ):
-    """El conteo: encabezado y renglones (a ciegas los pendientes), de solo lectura.
+    """El conteo: encabezado, renglones (a ciegas los pendientes) y, con el permiso y el conteo
+    EN_PROCESO, los campos de captura, agregar y cerrar.
 
     Las 2 consultas de renglones_del_conteo no van en una lectura consistente: si otro usuario
     confirma una captura entre las 2, ese Medicamento sale como pendiente en esta respuesta (no
@@ -107,14 +222,195 @@ class DetalleConteoView(
     template_name = "conteos/detalle.html"
 
     def get_context_data(self, **kwargs):
-        filas = [self.fila(r) for r in renglones_del_conteo(conteo=self.conteo)]
+        return super().get_context_data(**self.contexto_del_detalle(), **kwargs)
+
+
+class CapturaBaseView(
+    SinCacheMixin,
+    FormularioHtmxMixin,
+    ConteoMixin,
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    FormView,
+):
+    """Base de la captura de un renglón y de agregar un Medicamento: las 2 llaman a
+    services.capturar_renglon una sola vez."""
+
+    permission_required = PERMISOS_CAPTURA
+    template_name = "conteos/formulario.html"  # la página sin HTMX incluye self.fragmento
+
+    def get(self, request, *args, **kwargs):
+        # En un conteo cerrado no se dibuja un campo que ya no sirve (revisión de f064942, m10)
+        if self.cerrado():
+            return self.conteo_cerrado(ConteoCerrado(conteo_id=self.conteo.pk).mensaje)
+        return super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        # Ayuda de interfaz, como en get(): el servicio lo vuelve a validar con el bloqueo
+        if self.cerrado():
+            return self.conteo_cerrado(ConteoCerrado(conteo_id=self.conteo.pk).mensaje)
+        return super().post(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            conteo=self.conteo, url_detalle=self.url_detalle(), fragmento=self.fragmento, **kwargs
+        )
+
+    def form_valid(self, form):
+        try:
+            detalle = services.capturar_renglon(conteo=self.conteo, **form.cleaned_data)
+        except ConteoCerrado as error:  # otro usuario lo cerró entre la lectura y el bloqueo
+            return self.conteo_cerrado(error.mensaje)
+        except DatoInvalido as error:
+            form.add_error(error.campo if error.campo in form.fields else None, error.mensaje)
+            return self.form_invalid(form)
+        return self.capturado(detalle)  # cada vista hija responde a su manera
+
+
+class CapturarRenglonView(CapturaBaseView):
+    """Captura o recaptura un renglón (HU-03, paso 2).
+
+    Con HTMX, guardar responde solo <div id="resultado-N">: el <form> no se toca, así el foco
+    y la petición que espera en la cola (hx-sync) siguen ahí (revisión de f064942, M1 y M2). Un
+    error responde el <form> con el error, en lugar del de la página (HX-Retarget), y el foco
+    vuelve al campo. La primera captura correcta después de un error (campo habia_error)
+    responde el <form> limpio y el resultado fuera de banda. Sin HTMX, PRG al renglón, y un
+    error, el detalle completo con ese renglón marcado.
+    """
+
+    form_class = CapturaForm
+    fragmento = "conteos/_captura_form.html"
+
+    def get(self, request, *args, **kwargs):
+        # Ruta de solo POST: un GET (el "next" del login tras vencer la sesión) va al detalle
+        return redirect("conteos:detalle", pk=self.kwargs["pk"])
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        medicamento = self.request.POST.get("medicamento", "")
+        if medicamento.isascii() and medicamento.isdigit():  # "²" o "١" no llegan a un id
+            kwargs["auto_id"] = CapturaForm.id_del_renglon(medicamento)
+        return kwargs
+
+    def renglon_actual(self, medicamento: Medicamento) -> Renglon:
+        """El renglón como está en la base, para volver a dibujarlo con el error."""
+        renglones = renglones_del_conteo(conteo=self.conteo)
+        return next(
+            (r for r in renglones if r.medicamento.pk == medicamento.pk),
+            Renglon(medicamento=medicamento),
+        )
+
+    def responder_formulario(self, contexto, medicamento_id: int, plantilla: str):
+        """La plantilla en lugar del <form id="captura-N"> de la página (HX-Retarget)."""
+        respuesta = render(self.request, plantilla, contexto)
+        retarget(respuesta, f"#captura-{medicamento_id}")
+        reswap(respuesta, "outerHTML")
+        return respuesta
+
+    def form_invalid(self, form):
+        if "medicamento" in form.errors:  # solo con un POST alterado: no hay renglón que dibujar
+            return HttpResponseBadRequest("Medicamento inválido.")
+        if not self.es_fragmento():
+            # Sin HTMX, el detalle completo: el renglón con el error y lo escrito, y los demás
+            return render(
+                self.request,
+                "conteos/detalle.html",
+                {"view": self, **self.contexto_del_detalle(form)},
+            )
+        renglon = self.renglon_actual(form.cleaned_data["medicamento"])
+        contexto = self.get_context_data(form=form, fila=self.fila(renglon, form))
+        return self.responder_formulario(contexto, renglon.medicamento.pk, self.fragmento)
+
+    def capturado(self, detalle):
+        if not self.es_fragmento():
+            return redirect(f"{self.url_detalle()}#renglon-{detalle.medicamento_id}")
+        renglon = Renglon(
+            medicamento=detalle.medicamento,
+            cantidad_fisica=detalle.cantidad_fisica,
+            cantidad_sistema=detalle.cantidad_sistema,
+            diferencia=detalle.diferencia,
+        )
+        if "habia_error" not in self.request.POST:
+            # Lo normal: solo el resultado (hx-target="#resultado-N" del <form>)
+            return render(
+                self.request,
+                "conteos/_resultado.html",
+                self.get_context_data(fila=self.fila(renglon)),
+            )
+        contexto = self.get_context_data(fila=self.fila(renglon), oob=True)
+        return self.responder_formulario(
+            contexto, detalle.medicamento_id, "conteos/_captura_corregida.html"
+        )
+
+
+class AgregarMedicamentoView(CapturaBaseView):
+    """Agrega un Medicamento que está en el anaquel sin estar registrado (registrado 0)."""
+
+    form_class = AgregarMedicamentoForm
+    fragmento = "conteos/_agregar_form.html"
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), "conteo": self.conteo}
+
+    def capturado(self, detalle):
+        messages.success(
+            self.request,
+            f"{detalle.medicamento} agregado al conteo #{self.conteo.pk}: "
+            f"{dosis(detalle.cantidad_fisica)} contadas, {dosis(detalle.cantidad_sistema)} registradas.",
+        )
+        if self.es_fragmento():
+            # El <form> de agregar está en el detalle: HX-Redirect a /conteos/2/#renglon-13 solo
+            # movería la página al ancla, sin recargarla, y el renglón nuevo no aparecería
+            # (revisión de 5e7d800, M-A). Sin el ancla, el navegador sí recarga el detalle
+            return self.redirigir(self.url_detalle())
+        return self.redirigir(f"{self.url_detalle()}#renglon-{detalle.medicamento_id}")
+
+
+class CierreConteoView(
+    SinCacheMixin,
+    FormularioHtmxMixin,
+    ConteoMixin,
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    FormView,
+):
+    """Confirmación (GET) y cierre (POST) del conteo (HU-03, paso 5).
+
+    La confirmación lista lo contado con su cifra y lo que queda sin contar: si el operador
+    pulsó "Cerrar conteo" sin salir del último campo, ve si esa captura llegó (m5).
+    """
+
+    permission_required = "conteos.change_conteofisico"
+    form_class = CierreForm
+    template_name = "conteos/cierre.html"
+    fragmento = "conteos/_cierre.html"
+
+    def get_context_data(self, **kwargs):
+        renglones = renglones_del_conteo(conteo=self.conteo)
+        capturados = [r for r in renglones if not r.pendiente]
         return super().get_context_data(
             conteo=self.conteo,
-            cerrado=self.conteo.estado == ConteoFisico.Estado.CERRADO,  # presentación
-            filas=filas,
+            cerrado=self.cerrado(),
+            capturados=capturados,
+            pendientes=[r for r in renglones if r.pendiente],
+            con_diferencia=[r for r in capturados if r.diferencia],
             url_detalle=self.url_detalle(),
             **kwargs,
         )
+
+    def form_valid(self, form):
+        try:
+            services.cerrar_conteo(conteo=self.conteo)
+        except ErrorConteo as error:  # ConteoSinRenglones o ConteoCerrado
+            form.add_error(None, error.mensaje)
+            self.__dict__.pop("conteo", None)  # dibuja el estado actual (otro pudo cerrarlo)
+            return self.form_invalid(form)
+        messages.success(
+            self.request,
+            f"Conteo #{self.conteo.pk} cerrado. Las Existencias no cambiaron: "
+            "resuelve cada diferencia con una baja o una entrada.",
+        )
+        return self.redirigir(self.url_detalle())
 
 
 class MovimientosDelPeriodoView(

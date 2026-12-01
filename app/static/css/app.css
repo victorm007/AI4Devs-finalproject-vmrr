@@ -71,17 +71,30 @@
 }
 
 /* Conteo físico (TK-07): controles de al menos 44 px de alto para el dedo, frente al anaquel.
-   .acciones-conteo cubre los botones fuera de un formulario: "Volver a la lista", "Volver al
-   conteo", "Movimientos del período" y "Ver el historial completo" (revisión de f064942, M5). */
+   .acciones-conteo cubre los botones fuera de un formulario: "Cerrar conteo", "Volver a la
+   lista", "Iniciar conteo", "Volver al conteo", "Registrar baja/entrada", "Movimientos del
+   período" y "Ver el historial completo" (revisión de f064942, M5). */
+.captura .form-control,
+.captura .btn,
+.formulario-conteo .form-control,
+.formulario-conteo .form-select,
+.formulario-conteo .btn,
 #filtro-conteos .form-select,
 #filtro-conteos .btn,
+#cierre .btn,
 .acciones-conteo .btn {
   min-height: 44px;
 }
 
-.acciones-conteo .btn {
+.acciones-conteo .btn,
+#cierre .btn {
   display: inline-flex;
   align-items: center;
+}
+
+/* La cantidad contada no ocupa toda la columna: deja lugar a "Guardar". */
+.captura .form-control {
+  max-width: 8rem;
 }
 
 /* Las etiquetas de cada celda del renglón ("Registradas: ") se ven en el celular; desde 768 px
@@ -98,4 +111,35 @@
     white-space: nowrap;
     border: 0;
   }
+}
+
+/* El menú (TK-07, decisión 6; revisión de db36a5b, nits 3 y 4). Colapsado, por debajo de
+   1200 px (navbar-expand-xl), el botón del menú, cada entrada, el desplegable "Registrar", sus
+   3 opciones y "Cerrar sesión" miden al menos 44 px de alto para el dedo. Desde 1200 px la
+   barra sigue en una línea de 56 px: estas reglas no aplican. */
+@media (max-width: 1199.98px) {
+  .navbar .navbar-toggler,
+  .navbar .nav-link,
+  .navbar .dropdown-item,
+  .navbar .btn {
+    min-height: 44px;
+  }
+
+  .navbar .nav-link,
+  .navbar .dropdown-item {
+    display: flex;
+    align-items: center;
+  }
+
+  .navbar .btn {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Un nombre de usuario largo se recorta con puntos suspensivos (text-truncate en base.html),
+   para que la barra siga en una línea desde 1200 px también con 40 caracteres. El nombre
+   completo queda en el texto de la página y en su title. */
+.navbar .nombre-usuario {
+  max-width: 14rem;
 }

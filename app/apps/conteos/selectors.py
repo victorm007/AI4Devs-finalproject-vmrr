@@ -1,7 +1,8 @@
 """Lecturas del conteo físico para las pantallas (TK-07) y la API V2 (readme, sección 3.3).
 
 renglones_del_conteo es la consulta 2a más los pendientes; listar_conteos usa
-ix_conteo_entidad_periodo. Ninguna escribe.
+ix_conteo_entidad_periodo; movimientos_del_conteo (TK-07, parte 2) da los Movimientos que ya
+resolvieron una diferencia ("Ya registrado"). Ninguna escribe.
 """
 
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from django.db.models import Count, Exists, Q, QuerySet
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
+from apps.inventario.models import Movimiento
 from apps.inventario.selectors import normalizar
 
 from .models import ConteoFisico, DetalleConteo
@@ -100,3 +102,33 @@ def listar_conteos(
     if estado:
         conteos = conteos.filter(estado=estado)
     return conteos.order_by("-periodo_fin", "-id")
+
+
+def movimientos_del_conteo(*, conteo: ConteoFisico) -> dict[int, list[int]]:
+    """Los Movimientos que resuelven diferencias del conteo, por Medicamento: {id: [ids]}.
+
+    Son los de la Entidad del conteo con la nota que pone url_para_resolver ("Diferencia del
+    conteo #2"), registrados desde que se inició el conteo y sin corregir. Uno corregido no
+    cuenta: su corrección (con la nota "Corrige el movimiento N" de services.corregir) lo
+    anula, y la diferencia vuelve a estar sin resolver (revisión de 5e7d800, m4). Es una
+    ayuda: si el usuario cambió la nota en el formulario, el Movimiento no aparece aquí, pero
+    sí en el historial. Una consulta, por los índices de Entidad de la consulta c (sin N+1).
+    El texto de la nota es el de nota_de_resolucion (templatetags/conteos_extras.py).
+
+    Ejemplo, con el mock y una baja de 1 Omeprazol del Hogar con esa nota:
+        movimientos_del_conteo(conteo=conteo_2)   # {5: [29]}; tras corregir la 29: {}
+    """
+    filas = (
+        Movimiento.objects.filter(
+            Q(entidad_origen_id=conteo.entidad_id) | Q(entidad_destino_id=conteo.entidad_id),
+            nota=f"Diferencia del conteo #{conteo.pk}",
+            fecha_hora__gte=conteo.creado_en,
+            correcciones__isnull=True,  # corrige_a, related_name="correcciones" (TK-01)
+        )
+        .order_by("id")
+        .values_list("medicamento_id", "id")
+    )
+    resueltos: dict[int, list[int]] = {}
+    for medicamento_id, movimiento_id in filas:
+        resueltos.setdefault(medicamento_id, []).append(movimiento_id)
+    return resueltos

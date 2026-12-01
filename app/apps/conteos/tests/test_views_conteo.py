@@ -1,4 +1,4 @@
-"""El detalle de un conteo y los Movimientos del período por HTTP (TK-07, parte 1).
+"""El detalle, la captura, agregar, el cierre y los Movimientos del período por HTTP (TK-07).
 
 Capa HTTP: URL + vista + plantilla con el cliente de pruebas de Django, sobre el dataset mock y
 como app_user (los fixtures operador y consulta de conftest.py usan como_app_user). Al terminar
@@ -9,7 +9,7 @@ Cubre los Scenarios del delta openspec/changes/tk-07-pantallas-conteo-lectura/sp
 "Continuar un conteo en proceso y ver diferencias", "Consultar un conteo cerrado", "Revisar los
 movimientos del período", "El detalle sin N+1", "Usuario de solo lectura" (el detalle), "Conteo
 o Medicamento inexistente" y "Sin JavaScript en línea y con etiquetas". La captura, agregar, el
-cierre y "Registrar baja" son de la parte 2 (sus tests llegan con ella).
+cierre y "Registrar baja" son de la parte 2 (al final del archivo).
 
 Lo que se mira es igual en las 2 partes: #resultado-N, el contexto y la vista de solo lectura
 (consulta.demo, o un conteo cerrado). Por eso test_continuar_el_conteo_2 no afirma nada del
@@ -55,7 +55,7 @@ test_detalle_sin_n_mas_1, que cambia en su sitio.
   Rojo esperado: el control del conteo 2 (0 elementos con data-test="encabezados"), o, si la
   plantilla aún no tiene el texto de la lista vacía, ese assert.
 - test_movimientos_con_fecha_tipo_y_cantidad (m2): la rotura 28 muestra "05/10/2026 13:00",
-  "Baja" y "−1". Verde: regresión.
+  "#28 Baja" y "−1 dosis" (corregido en la parte 2). Verde: regresión.
 - test_aviso_del_tope_de_movimientos (m5): con monkeypatch sobre
   apps.conteos.views.MOVIMIENTOS_DEL_RENGLON (que vale 50), Metformina de María en el conteo 1
   (los Movimientos 15 y 5): con tope 2, los 2 y sin aviso; con tope 1, solo el 15, hay_mas,
@@ -64,13 +64,47 @@ test_detalle_sin_n_mas_1, que cambia en su sitio.
 - test_detalle_sin_n_mas_1 (m3): el sexto renglón ahora es un pendiente (una entrada de
   Ventolin al Hogar con apps.inventario.services.registrar_entrada, como app_user), no un
   capturado. Verde: regresión.
+
+TK-07, parte 2 (delta openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos):
+capturar (conteos:captura, /conteos/<id>/renglones/, solo POST), agregar (conteos:agregar,
+/conteos/<id>/renglones/nuevo/), cerrar (conteos:cierre, /conteos/<id>/cierre/) y resolver una
+diferencia desde el renglón (Fila.url_resolver, Fila.resuelto_con). Los tests nuevos están al
+final del archivo, uno por Scenario: "Iniciar muestra los pendientes a ciegas", "El campo trae
+lo contado", "Capturar un renglón que cuadra", "18 contra 20", "Recapturar un renglón",
+"Cantidad contada inválida", "Formato estricto de la cantidad contada", "La captura correcta
+después de un error", "Capturar en un conteo que otro cerró" (y "El mensaje del conteo
+cerrado", en rojo), "Un GET a la captura", "Sesión vencida durante la captura", "Captura sin
+JavaScript", "Agregar un medicamento que no está registrado", "Agregar con HTMX recarga el
+detalle", "Agregar en un conteo cerrado", "Cerrar el conteo", "Cerrar sin renglones", "Cerrar 2
+veces", "Resolver una diferencia", "Resolver un sobrante", "Ya registrado", "Dado de baja con
+saldo 0", "Usuario de solo lectura" (cada POST, 403) y "Permiso antes que el conteo". Las rutas
+se resuelven dentro de cada test (url_captura, url_agregar, url_cierre), y los datos de partida
+se registran con los servicios (conteos/services.py y inventario/services.py), como app_user.
+
+Rojo esperado (parte 2): cada test nuevo falla. Los que usan una ruta nueva antes de mirar el
+detalle, con NoReverseMatch ('captura', 'agregar' o 'cierre' is not a valid view function or
+pattern name); los que primero abren el detalle (test_iniciar_muestra_pendientes_a_ciegas,
+test_el_campo_trae_lo_contado, test_agregar_un_medicamento_no_registrado,
+test_resolver_una_diferencia, test_resolver_un_sobrante, test_ya_registrado_despues_de_resolver
+y test_dado_de_baja_con_saldo_0_sigue_pendiente), con KeyError del contexto (puede_capturar,
+form_agregar) o en sus aserciones: el renglón no tiene campo ni "Registrar baja", y Fila no trae
+form, url_resolver ni resuelto_con con valor. test_sin_javascript_en_linea_y_con_labels[iniciar]
+y [cierre] fallan con NoReverseMatch; sus otros 3 casos siguen en verde.
+
+Correcciones de 2 tests de la parte 1 (design de la parte 2, decisión 10; revisión acotada de
+0606cc1), que nacen en verde (regresión: la parte 1 ya cumple lo que piden):
+- test_detalle_sin_n_mas_1 conserva su sexto renglón pendiente (Ventolin) y agrega una tercera
+  respuesta con un séptimo renglón capturado (Hyzaar, sin Existencias, agregado con 1 contada
+  por conteos.services.capturar_renglon): las 3 respuestas, el mismo número de consultas.
+- test_movimientos_con_fecha_tipo_y_cantidad compara "#28 Baja" y "−1 dosis" en vez de "Baja"
+  y "−1" sueltos, que también coincidían con otro número o con "−10".
 """
 
 from collections import Counter
 from datetime import date
 from decimal import Decimal
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.conf import settings
@@ -83,13 +117,13 @@ from django.urls import reverse
 from apps.accounts.models import Usuario
 from apps.catalogo.models import Medicamento
 from apps.conteos import services
-from apps.conteos.models import ConteoFisico
+from apps.conteos.models import ConteoFisico, DetalleConteo
 from apps.conteos.selectors import Renglon
 from apps.entidades.models import Residente
 from apps.entidades.services import registrar_residente
 from apps.inventario import services as servicios_inventario
-from apps.inventario.models import Existencia
-from pruebas import ejecutar_sql
+from apps.inventario.models import Existencia, Movimiento
+from pruebas import ejecutar_sql, saldo
 
 pytestmark = [pytest.mark.django_db, pytest.mark.http]
 
@@ -501,8 +535,9 @@ def test_revisar_los_movimientos_del_periodo(operador, demo):
 
 
 def test_detalle_sin_n_mas_1(operador, demo, django_assert_num_queries):
-    # Scenario: El detalle sin N+1 (TK-07, criterios de calidad): 5 renglones y después 6, con
-    # un pendiente más (revisión de db36a5b, m3)
+    # Scenario: El detalle sin N+1 (TK-07, criterios de calidad): 5 renglones, después 6, con
+    # un pendiente más (revisión de db36a5b, m3), y después 7, con un capturado más (revisión
+    # acotada de 0606cc1; design de la parte 2, decisión 10)
     ventolin = demo.med["Ventolin"]
     v = ventolin.pk
     # Ventolin: activo, fuera del conteo 2 y sin Existencia del Hogar
@@ -538,6 +573,31 @@ def test_detalle_sin_n_mas_1(operador, demo, django_assert_num_queries):
     assert len(renglones(raiz)) == 6
     pendiente(raiz, v)
 
+    # Un séptimo renglón, capturado: Hyzaar (activo, sin Existencias en ninguna Entidad) se
+    # agrega al conteo 2 con 1 contada, con el servicio de TK-06 (como app_user). El conteo no
+    # escribe en el inventario, así que la conciliación sigue vacía
+    hyzaar = demo.med["Hyzaar"]
+    h = hyzaar.pk
+    assert hyzaar.activo
+    assert not Existencia.objects.filter(medicamento=hyzaar).exists()
+    services.capturar_renglon(
+        conteo=ConteoFisico.objects.get(pk=2), medicamento=hyzaar, cantidad_fisica=Decimal("1")
+    )
+    with django_assert_num_queries(len(con_5)):
+        respuesta_7 = operador.get(url_detalle(2))
+    # Control: los 7, Ventolin sigue pendiente y Hyzaar es un capturado (0 registradas, +1)
+    filas = respuesta_7.context["filas"]
+    assert len(filas) == 7
+    por_pk = {fila.renglon.medicamento.pk: fila.renglon for fila in filas}
+    assert por_pk[v].pendiente
+    assert not por_pk[h].pendiente
+    assert (por_pk[h].cantidad_sistema, por_pk[h].diferencia) == (Decimal("0"), Decimal("1"))
+    assert sum(not fila.renglon.pendiente for fila in filas) == 4  # uno más que los 3 del mock
+    raiz = arbol(respuesta_7)
+    assert len(renglones(raiz)) == 7
+    pendiente(raiz, v)
+    capturado(raiz, h, "0", "+1 · Sobrante", "text-bg-warning")
+
 
 def test_solo_lectura_ve_el_conteo(consulta, demo):
     # Scenario: Usuario de solo lectura (HU-03), parte 1: ve las diferencias, sin cambiar nada
@@ -572,13 +632,15 @@ def test_conteo_inexistente(client, como_app_user):
         assert client.get(url_movimientos(2, 999)).status_code == 404, usuario.username
 
 
-# La parte 2 agrega aquí iniciar y la confirmación del cierre
+# Las 3 de la parte 1, e iniciar y la confirmación del cierre del conteo 2 (parte 2)
 PANTALLAS_SIN_SCRIPTS = [
     ("conteos:lista", {}),
     ("conteos:detalle", {"pk": 2}),
     ("conteos:movimientos", {"pk": 2, "medicamento_id": 5}),
+    ("conteos:iniciar", {}),
+    ("conteos:cierre", {"pk": 2}),
 ]
-IDS_SIN_SCRIPTS = ["lista", "detalle", "movimientos-del-periodo"]
+IDS_SIN_SCRIPTS = ["lista", "detalle", "movimientos-del-periodo", "iniciar", "cierre"]
 NO_SON_CAMPOS = {"hidden", "submit", "button", "reset", "image"}
 
 
@@ -779,12 +841,14 @@ def test_movimientos_con_fecha_tipo_y_cantidad(operador, demo):
     assert respuesta.status_code == 200
     assert movimientos_de(respuesta) == [28]
     # La rotura 28, en la fila de la tabla y en la tarjeta: las 13:00 en la hora del hogar (19:00
-    # en UTC), "Baja" y la cantidad con el signo menos de la tipografía (U+2212)
+    # en UTC), el número con el tipo ("#28 Baja") y la cantidad con el signo menos de la
+    # tipografía (U+2212) y la unidad: "Baja" y "−1" sueltos también coincidían con otro número o
+    # con "−10" (revisión acotada de 0606cc1)
     encontrados = buscar(arbol(respuesta), data_movimiento="28")
     assert encontrados, texto(respuesta)
     for nodo in encontrados:
         visible = texto_de(nodo)
-        for esperado in ("05/10/2026 13:00", "Baja", f"{MENOS}1"):
+        for esperado in ("05/10/2026 13:00", "#28 Baja", f"{MENOS}1 dosis"):
             assert esperado in visible, (esperado, visible)
 
 
@@ -830,3 +894,741 @@ def test_aviso_del_tope_de_movimientos(operador, demo, monkeypatch):
     # La última, con HTMX, es el fragmento
     assert "<html" not in respuesta.content.decode()
     assert "conteos/_movimientos.html" in plantillas(respuesta)
+
+
+# ---------------------------------------------------------------------------------------------
+# TK-07, parte 2: capturar, agregar, resolver y cerrar
+# ---------------------------------------------------------------------------------------------
+
+MENSAJE_NEGATIVA = "La cantidad debe ser 0 o mayor."
+MENSAJE_FORMATO = "Escribe la cantidad con números y máximo 2 decimales (por ejemplo, 0.5)."
+CONTEO_2_CERRADO = "El conteo #2 está cerrado y ya no se puede modificar."
+CONTEO_1_CERRADO = "El conteo #1 está cerrado y ya no se puede modificar."
+CERRADO_2 = (
+    "Conteo #2 cerrado. Las Existencias no cambiaron: resuelve cada diferencia con una baja o una "
+    "entrada."
+)
+SIN_RENGLONES_AL_CERRAR = "Captura al menos un medicamento antes de cerrar el conteo."
+YA_CERRADO_2 = "El conteo #2 ya está cerrado."
+NOTA_CONTEO_2_RESOLUCION = "Diferencia del conteo #2"
+BAJA_DE_OMEPRAZOL = (
+    "/inventario/bajas/?origen=1&medicamento=5&cantidad=1"
+    "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F"
+)
+HISTORIAL_DEL_HOGAR = "/inventario/movimientos/?entidad=1"
+OCTUBRE = {"periodo_inicio": date(2026, 10, 1), "periodo_fin": date(2026, 10, 31)}
+
+
+def url_captura(pk: int) -> str:
+    return reverse("conteos:captura", kwargs={"pk": pk})
+
+
+def url_agregar(pk: int) -> str:
+    return reverse("conteos:agregar", kwargs={"pk": pk})
+
+
+def url_cierre(pk: int) -> str:
+    return reverse("conteos:cierre", kwargs={"pk": pk})
+
+
+def capturar(cliente, medicamento_id: int, cantidad: str, *, conteo: int = 2, htmx=True, **extra):
+    """El POST de la captura de un renglón, con HTMX salvo que se pida lo contrario."""
+    return cliente.post(
+        url_captura(conteo),
+        {"medicamento": medicamento_id, "cantidad_fisica": cantidad, **extra},
+        headers=HTMX if htmx else {},
+    )
+
+
+def elementos(respuesta) -> list[dict]:
+    """Los elementos de primer nivel de la respuesta (un fragmento de HTMX)."""
+    return [hijo for hijo in arbol(respuesta)["hijos"] if isinstance(hijo, dict)]
+
+
+def forma(respuesta) -> list[tuple]:
+    """La etiqueta y el id de cada elemento de primer nivel."""
+    return [(e["tag"], e["attrs"].get("id")) for e in elementos(respuesta)]
+
+
+def comprobar_resultado(nodo, registradas: str, diferencia: str, clase: str) -> None:
+    """Un #resultado-N suelto (de un fragmento): lo registrado y la diferencia con su color."""
+    assert dato(nodo, "registradas") == registradas, texto_de(nodo)
+    marca = uno_solo(buscar(nodo, data_test="diferencia"))
+    assert texto_de(marca) == diferencia, texto_de(nodo)
+    assert clase in clases(marca), marca["attrs"]
+    assert not buscar(nodo, data_test="pendiente"), texto_de(nodo)
+
+
+def campo(nodo, medicamento_id: int) -> dict:
+    """El <input> de la cantidad contada de ese renglón."""
+    return uno_solo(buscar(nodo, "input", id=f"renglon-{medicamento_id}-cantidad_fisica"))
+
+
+def describe(nodo) -> list[str]:
+    return (nodo["attrs"].get("aria-describedby") or "").split()
+
+
+def fila_de(respuesta, medicamento_id: int):
+    """La Fila del contexto de ese Medicamento."""
+    filas = [f for f in respuesta.context["filas"] if f.renglon.medicamento.pk == medicamento_id]
+    assert len(filas) == 1, [f.renglon.medicamento.pk for f in respuesta.context["filas"]]
+    return filas[0]
+
+
+def mensaje_de_error(raiz) -> dict:
+    """El único mensaje de error de base.html (en rojo y anunciado)."""
+    mensaje = uno_solo(buscar(raiz, data_test="mensaje-error"))
+    assert "alert-danger" in clases(mensaje), mensaje["attrs"]
+    assert mensaje["attrs"].get("role") == "alert", mensaje["attrs"]
+    return mensaje
+
+
+def aviso_con_foco(nodo) -> None:
+    """El nodo es un aviso que se anuncia y recibe el foco (como en test_views_historial.py)."""
+    atributos = nodo["attrs"]
+    assert atributos.get("role") == "alert", atributos
+    assert atributos.get("tabindex") == "-1", atributos
+    assert "autofocus" in atributos, atributos
+
+
+def siguiente(direccion):
+    """La ruta y el next (decodificado) de una URL de login."""
+    partes = urlsplit(direccion)
+    return partes.path, parse_qs(partes.query).get("next", [None])[0]
+
+
+def elegida(raiz, campo_id: str):
+    """El value de la opción elegida del <select id=campo_id> de un formulario de TK-04."""
+    lista = uno_solo(buscar(raiz, "select", id=campo_id))
+    for opcion in buscar(lista, "option"):
+        if "selected" in opcion["attrs"]:
+            return opcion["attrs"].get("value")
+    return None
+
+
+def valor_de(raiz, campo_id: str):
+    """El valor de un <input> o el texto de un <textarea>."""
+    control = uno_solo(buscar(raiz, id=campo_id))
+    return control["attrs"].get("value") if control["tag"] == "input" else texto_de(control)
+
+
+def href_de_cancelar(respuesta) -> str:
+    cancelar = [a for a in buscar(arbol(respuesta), "a") if texto_de(a) == "Cancelar"]
+    assert len(cancelar) == 1, texto(respuesta)
+    return cancelar[0]["attrs"].get("href")
+
+
+def textos(raiz, data_test: str) -> str:
+    """El texto de todos los elementos con ese data-test, juntos."""
+    return " ".join(texto_de(n) for n in buscar(raiz, data_test=data_test))
+
+
+def nombre_de(elemento) -> str:
+    """El nombre comercial de un renglón (Renglon o DetalleConteo) o de un Medicamento."""
+    return getattr(elemento, "medicamento", elemento).nombre_comercial
+
+
+def conteo_de_carmen(demo):
+    """Un conteo nuevo de Carmen (el #3), EN_PROCESO, con el servicio de TK-06."""
+    return services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+
+
+def renglon_guardado(conteo_id: int, medicamento) -> tuple | None:
+    """(contadas, registradas, diferencia) del DetalleConteo, o None si no existe."""
+    fila = DetalleConteo.objects.filter(conteo_id=conteo_id, medicamento=medicamento).first()
+    if fila is None:
+        return None
+    return fila.cantidad_fisica, fila.cantidad_sistema, fila.diferencia
+
+
+def foto_de_los_conteos() -> tuple:
+    """Los renglones y el estado de los conteos: lo que una petición rechazada no cambia."""
+    renglones_ = list(
+        DetalleConteo.objects.order_by("pk").values_list(
+            "pk", "conteo_id", "medicamento_id", "cantidad_fisica", "cantidad_sistema"
+        )
+    )
+    conteos = list(ConteoFisico.objects.order_by("pk").values_list("pk", "estado", "cerrado_en"))
+    return renglones_, conteos
+
+
+# Detalle con campos ---------------------------------------------------------------------------
+
+
+def test_iniciar_muestra_pendientes_a_ciegas(operador, demo):
+    # Scenario: Iniciar muestra los pendientes a ciegas (HU-03, "Iniciar un conteo")
+    conteo = conteo_de_carmen(demo)
+    respuesta = operador.get(url_detalle(conteo.pk))
+    assert respuesta.status_code == 200
+    assert respuesta.context["puede_capturar"] is True
+    filas = respuesta.context["filas"]
+    assert [nombre_de(f.renglon) for f in filas] == ["Eutirox", "Exelon", "Paracetamol"]
+    for fila in filas:
+        assert fila.renglon.pendiente, nombre_de(fila.renglon)
+        assert fila.renglon.cantidad_sistema is None, nombre_de(fila.renglon)
+        assert fila.renglon.diferencia is None, nombre_de(fila.renglon)
+        assert fila.form is not None, nombre_de(fila.renglon)
+    raiz = arbol(respuesta)
+    for nombre in ("Eutirox", "Exelon", "Paracetamol"):
+        medicamento = demo.med[nombre]
+        pk = medicamento.pk
+        # A ciegas: ni lo registrado ni la diferencia
+        pendiente(raiz, pk)
+        # Y su campo de captura, vacío, en su propio <form>
+        formulario = uno_solo(buscar(renglon(raiz, pk), "form", id=f"captura-{pk}"))
+        assert "captura" in clases(formulario), formulario["attrs"]
+        assert formulario["attrs"].get("data-medicamento") == str(medicamento)
+        assert formulario["attrs"].get("action") == f"/conteos/{conteo.pk}/renglones/"
+        assert not campo(formulario, pk)["attrs"].get("value"), nombre
+        oculto = uno_solo(buscar(formulario, "input", name="medicamento"))
+        assert oculto["attrs"].get("value") == str(pk), oculto["attrs"]
+        guardar = uno_solo(buscar(formulario, "button", id=f"renglon-{pk}-guardar"))
+        assert texto_de(guardar) == "Guardar"
+
+
+def test_el_campo_trae_lo_contado(operador, demo):
+    # Scenario: El campo trae lo contado (revisión de d63a608, menor 1)
+    respuesta = operador.get(url_detalle(2))
+    assert respuesta.status_code == 200
+    raiz = arbol(respuesta)
+    med = {nombre: demo.med[nombre].pk for nombre in demo.med}
+    assert campo(renglon(raiz, med["Omeprazol"]), med["Omeprazol"])["attrs"].get("value") == "58"
+    for nombre in ("Losartán", "Tempra"):
+        assert not campo(renglon(raiz, med[nombre]), med[nombre])["attrs"].get("value"), nombre
+    # Control: cada renglón tiene su Fila con formulario
+    assert all(fila.form is not None for fila in respuesta.context["filas"])
+
+
+# Captura --------------------------------------------------------------------------------------
+
+
+def test_capturar_un_renglon_que_cuadra(operador, demo):
+    # Scenario: Capturar un renglón que cuadra (HU-03)
+    losartan = demo.med["Losartán"]
+    l_ = losartan.pk
+    respuesta = capturar(operador, l_, "20")
+    assert respuesta.status_code == 200
+    assert "no-store" in respuesta.get("Cache-Control", ""), respuesta.get("Cache-Control")
+    html = respuesta.content.decode()
+    # Solo el resultado: el <form> del campo no se reemplaza (revisión de f064942, M1 y M2)
+    assert "<form" not in html and "<li" not in html and "<html" not in html, html[:300]
+    assert "HX-Retarget" not in respuesta.headers
+    assert forma(respuesta) == [("div", f"resultado-{l_}")], html[:300]
+    comprobar_resultado(elementos(respuesta)[0], "20", CUADRA, "text-bg-success")
+    assert renglon_guardado(2, losartan) == (Decimal("20"), Decimal("20"), Decimal("0"))
+
+
+def test_capturar_18_da_menos_2(operador, demo):
+    # Scenario: 18 contra 20 (sección 2.6)
+    losartan = demo.med["Losartán"]
+    respuesta = capturar(operador, losartan.pk, "18")
+    assert respuesta.status_code == 200
+    assert forma(respuesta) == [("div", f"resultado-{losartan.pk}")], texto(respuesta)[:300]
+    comprobar_resultado(elementos(respuesta)[0], "20", f"{MENOS}2 · Faltante", "text-bg-danger")
+    assert renglon_guardado(2, losartan) == (Decimal("18"), Decimal("20"), Decimal("-2"))
+
+
+def test_recapturar_un_renglon(operador, demo):
+    # Scenario: Recapturar un renglón (HU-03)
+    omeprazol = demo.med["Omeprazol"]
+    antes = DetalleConteo.objects.get(conteo_id=2, medicamento=omeprazol)
+    assert (antes.cantidad_fisica, antes.cantidad_sistema) == (Decimal("58"), Decimal("59"))
+    respuesta = capturar(operador, omeprazol.pk, "59")
+    assert respuesta.status_code == 200
+    assert forma(respuesta) == [("div", f"resultado-{omeprazol.pk}")], texto(respuesta)[:300]
+    comprobar_resultado(elementos(respuesta)[0], "59", CUADRA, "text-bg-success")
+    # El mismo renglón, con la foto del saldo de ahora (59)
+    renglones_ = DetalleConteo.objects.filter(conteo_id=2, medicamento=omeprazol)
+    assert [r.pk for r in renglones_] == [antes.pk]
+    assert renglon_guardado(2, omeprazol) == (Decimal("59"), Decimal("59"), Decimal("0"))
+
+
+def test_cantidad_contada_invalida(operador, demo):
+    # Scenario: Cantidad contada inválida (HU-03)
+    losartan = demo.med["Losartán"]
+    l_ = losartan.pk
+    antes = DetalleConteo.objects.count()
+    respuesta = capturar(operador, l_, "-1")
+    assert respuesta.status_code == 200
+    assert respuesta["HX-Retarget"] == f"#captura-{l_}"
+    assert respuesta["HX-Reswap"] == "outerHTML"
+    assert "<html" not in respuesta.content.decode()
+    # Solo el <form> del renglón, con el error en el campo y el foco
+    assert forma(respuesta) == [("form", f"captura-{l_}")], texto(respuesta)[:300]
+    formulario = elementos(respuesta)[0]
+    assert "captura" in clases(formulario), formulario["attrs"]
+    assert formulario["attrs"].get("data-medicamento") == str(losartan)
+    entrada = campo(formulario, l_)
+    assert entrada["attrs"].get("value") == "-1", entrada["attrs"]
+    assert entrada["attrs"].get("aria-invalid") == "true", entrada["attrs"]
+    assert "autofocus" in entrada["attrs"], entrada["attrs"]
+    assert f"error-renglon-{l_}-cantidad_fisica" in describe(entrada), entrada["attrs"]
+    error = uno_solo(buscar(formulario, id=f"error-renglon-{l_}-cantidad_fisica"))
+    assert texto_de(error) == MENSAJE_NEGATIVA
+    assert MENSAJE_NEGATIVA in textos(formulario, "error-cantidad_fisica")
+    assert len(buscar(formulario, "input", name="habia_error")) == 1
+    # Ningún renglón nuevo
+    assert DetalleConteo.objects.count() == antes
+    assert renglon_guardado(2, losartan) is None
+
+    # 0.5 sí se guarda
+    media = capturar(operador, l_, "0.5")
+    assert media.status_code == 200
+    assert renglon_guardado(2, losartan) == (Decimal("0.5"), Decimal("20"), Decimal("-19.5"))
+
+
+def test_formato_estricto_en_la_captura(operador, demo):
+    # Scenario: Formato estricto de la cantidad contada (TK-07, pendiente 8 de la guía), por HTTP
+    losartan = demo.med["Losartán"]
+    for escrito in ("1_0", "1e2", "١٠"):
+        respuesta = capturar(operador, losartan.pk, escrito)
+        assert respuesta.status_code == 200, escrito
+        assert respuesta["HX-Retarget"] == f"#captura-{losartan.pk}", escrito
+        error = uno_solo(
+            buscar(arbol(respuesta), id=f"error-renglon-{losartan.pk}-cantidad_fisica")
+        )
+        assert texto_de(error) == MENSAJE_FORMATO, escrito
+    assert renglon_guardado(2, losartan) is None
+
+
+def test_la_captura_correcta_despues_de_un_error(operador, demo):
+    # Scenario: La captura correcta después de un error (TK-07, guía 0.3)
+    losartan = demo.med["Losartán"]
+    l_ = losartan.pk
+    respuesta = capturar(operador, l_, "20", habia_error="1")
+    assert respuesta.status_code == 200
+    assert respuesta["HX-Retarget"] == f"#captura-{l_}"
+    assert respuesta["HX-Reswap"] == "outerHTML"
+    # El <form> limpio, con la cifra guardada, y el resultado fuera de banda
+    esperada = [("form", f"captura-{l_}"), ("div", f"resultado-{l_}")]
+    assert forma(respuesta) == esperada, texto(respuesta)[:300]
+    formulario, resultado_ = elementos(respuesta)
+    entrada = campo(formulario, l_)
+    assert entrada["attrs"].get("value") == "20", entrada["attrs"]
+    assert "aria-invalid" not in entrada["attrs"], entrada["attrs"]
+    assert not buscar(formulario, id=f"error-renglon-{l_}-cantidad_fisica")
+    assert MENSAJE_NEGATIVA not in texto_de(formulario)
+    con_error = [
+        i for i in buscar(formulario, "input", name="habia_error") if i["attrs"].get("value")
+    ]
+    assert con_error == [], con_error
+    assert resultado_["attrs"].get("hx-swap-oob") == "true", resultado_["attrs"]
+    comprobar_resultado(resultado_, "20", CUADRA, "text-bg-success")
+    assert renglon_guardado(2, losartan) == (Decimal("20"), Decimal("20"), Decimal("0"))
+
+
+def test_capturar_en_un_conteo_que_otro_cerro(operador, demo):
+    # Scenario: Capturar en un conteo que otro cerró (TK-07, descripción técnica 3)
+    # Scenario: El mensaje del conteo cerrado (inventario: mensajes de error en rojo)
+    losartan = demo.med["Losartán"]
+    services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    antes = foto_de_los_conteos()
+    respuesta = capturar(operador, losartan.pk, "20")
+    assert respuesta.status_code == 200
+    assert urlsplit(respuesta["HX-Redirect"]).path == "/conteos/2/", respuesta.headers
+    assert "HX-Retarget" not in respuesta.headers
+    detalle = operador.get(url_detalle(2))
+    assert detalle.status_code == 200
+    raiz = arbol(detalle)
+    assert texto_de(mensaje_de_error(raiz)) == CONTEO_2_CERRADO
+    assert 'name="cantidad_fisica"' not in detalle.content.decode()
+    # Un formato inválido en el conteo cerrado tampoco dibuja el campo (m10)
+    invalido = capturar(operador, losartan.pk, "abc")
+    assert invalido.status_code == 200
+    assert 'name="cantidad_fisica"' not in invalido.content.decode()
+    assert "HX-Retarget" not in invalido.headers
+    assert foto_de_los_conteos() == antes
+    assert renglon_guardado(2, losartan) is None
+
+
+def test_un_get_a_la_captura_va_al_detalle(operador):
+    # Scenario: Un GET a la captura (TK-07, descripción técnica 3)
+    antes = foto_de_los_conteos()
+    respuesta = operador.get(url_captura(2))
+    assert url_captura(2) == "/conteos/2/renglones/"
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == "/conteos/2/"
+    assert foto_de_los_conteos() == antes
+
+
+def test_sesion_vencida_durante_la_captura(client, como_app_user):
+    # Scenario: Sesión vencida durante la captura (ADR-0021; punto de integración 16)
+    demo = como_app_user
+    losartan = demo.med["Losartán"]
+    respuesta = capturar(client, losartan.pk, "20")
+    assert "HX-Redirect" in respuesta.headers, respuesta.headers
+    assert siguiente(respuesta["HX-Redirect"]) == ("/accounts/login/", "/conteos/2/renglones/")
+    assert "no-store" in respuesta.get("Cache-Control", ""), respuesta.get("Cache-Control")
+    assert renglon_guardado(2, losartan) is None
+    # Después del login, ese GET lleva al detalle del conteo
+    client.force_login(demo.operador)
+    despues = client.get("/conteos/2/renglones/")
+    assert despues.status_code == 302
+    assert despues["Location"] == "/conteos/2/"
+
+
+def test_captura_sin_htmx(operador, demo):
+    # Scenario: Captura sin JavaScript (TK-07, descripción técnica 3)
+    losartan, tempra = demo.med["Losartán"], demo.med["Tempra"]
+    respuesta = capturar(operador, losartan.pk, "20", htmx=False)
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == f"/conteos/2/#renglon-{losartan.pk}"
+    assert respuesta["Location"] == "/conteos/2/#renglon-2"
+    assert renglon_guardado(2, losartan) == (Decimal("20"), Decimal("20"), Decimal("0"))
+    # Con un error, la página completa con el renglón y el error
+    t = tempra.pk
+    con_error = capturar(operador, t, "-1", htmx=False)
+    assert con_error.status_code == 200
+    assert "<html" in con_error.content.decode()
+    assert "conteos/detalle.html" in plantillas(con_error)
+    raiz = arbol(con_error)
+    li = renglon(raiz, t)
+    error = uno_solo(buscar(li, id=f"error-renglon-{t}-cantidad_fisica"))
+    assert texto_de(error) == MENSAJE_NEGATIVA
+    assert campo(li, t)["attrs"].get("value") == "-1"
+    # Los demás renglones siguen en la página
+    assert len(renglones(raiz)) == 5
+    assert renglon_guardado(2, tempra) is None
+
+
+# Agregar --------------------------------------------------------------------------------------
+
+
+def test_agregar_un_medicamento_no_registrado(operador, demo):
+    # Scenario: Agregar un medicamento que no está registrado (HU-03)
+    conteo = conteo_de_carmen(demo)
+    n = conteo.pk
+    ventolin = demo.med["Ventolin"]
+    v = ventolin.pk
+    # El detalle ofrece agregar, con el action de la ruta (design, decisión 8)
+    detalle = operador.get(url_detalle(n))
+    assert detalle.status_code == 200
+    assert detalle.context["form_agregar"] is not None
+    agregar = uno_solo(buscar(arbol(detalle), "form", id="formulario-agregar"))
+    assert agregar["attrs"].get("action") == f"/conteos/{n}/renglones/nuevo/", agregar["attrs"]
+    # Y tiene su propia página
+    assert operador.get(url_agregar(n)).status_code == 200
+
+    respuesta = operador.post(url_agregar(n), {"medicamento": v, "cantidad_fisica": "2"})
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == f"/conteos/{n}/#renglon-{v}"
+    assert renglon_guardado(n, ventolin) == (Decimal("2"), Decimal("0"), Decimal("2"))
+    despues = operador.get(url_detalle(n))
+    assert despues.status_code == 200
+    raiz = arbol(despues)
+    capturado(raiz, v, "0", "+2 · Sobrante", "text-bg-warning")
+    assert f"{ventolin} agregado al conteo #{n}: 2 contadas, 0 registradas." in texto_de(raiz)
+
+
+def test_agregar_con_htmx_recarga_el_detalle(operador, demo):
+    # Scenario: Agregar con HTMX recarga el detalle (revisión de 5e7d800, M-A)
+    conteo = conteo_de_carmen(demo)
+    n = conteo.pk
+    ventolin = demo.med["Ventolin"]
+    # Un error responde solo el formulario de agregar
+    con_error = operador.post(
+        url_agregar(n), {"medicamento": ventolin.pk, "cantidad_fisica": "-1"}, headers=HTMX
+    )
+    assert con_error.status_code == 200
+    assert "<html" not in con_error.content.decode()
+    assert forma(con_error) == [("form", "formulario-agregar")], texto(con_error)[:300]
+    assert MENSAJE_NEGATIVA in texto_de(elementos(con_error)[0])
+    assert renglon_guardado(n, ventolin) is None
+    # Guardar: HX-Redirect exactamente al detalle, sin ancla, para que la página se recargue
+    respuesta = operador.post(
+        url_agregar(n), {"medicamento": ventolin.pk, "cantidad_fisica": "2"}, headers=HTMX
+    )
+    assert respuesta.status_code == 200  # sin 302: HTMX lo seguiría dentro del <form>
+    assert respuesta["HX-Redirect"] == f"/conteos/{n}/"
+    assert "#" not in respuesta["HX-Redirect"]
+    assert renglon_guardado(n, ventolin) == (Decimal("2"), Decimal("0"), Decimal("2"))
+
+
+def test_agregar_en_un_conteo_cerrado(operador, demo):
+    # Scenario: Agregar en un conteo cerrado (revisión de f064942, m10)
+    antes = foto_de_los_conteos()
+    respuesta = operador.get(url_agregar(1))
+    assert url_agregar(1) == "/conteos/1/renglones/nuevo/"
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == "/conteos/1/"
+    detalle = operador.get(url_detalle(1))
+    assert detalle.status_code == 200
+    assert texto_de(mensaje_de_error(arbol(detalle))) == CONTEO_1_CERRADO
+    assert foto_de_los_conteos() == antes
+
+
+# Cierre ---------------------------------------------------------------------------------------
+
+
+def test_cerrar_el_conteo(operador, demo):
+    # Scenario: Cerrar el conteo (HU-03)
+    existencias_del_hogar = list(
+        Existencia.objects.filter(entidad=demo.hogar).order_by("pk").values_list("pk", "saldo")
+    )
+    movimientos = Movimiento.objects.count()
+    confirmacion = operador.get(url_cierre(2))
+    assert confirmacion.status_code == 200
+    contexto = confirmacion.context
+    assert contexto["url_detalle"] == "/conteos/2/"
+    assert sorted(nombre_de(r) for r in contexto["capturados"]) == [
+        "Aspirina Protect",
+        "Omeprazol",
+        "Paracetamol",
+    ]
+    assert [nombre_de(r) for r in contexto["con_diferencia"]] == ["Omeprazol"]
+    assert [nombre_de(r) for r in contexto["pendientes"]] == ["Losartán", "Tempra"]
+    raiz = arbol(confirmacion)
+    cierre = uno_solo(buscar(raiz, "div", id="cierre"))
+    uno_solo(buscar(cierre, "form", action="/conteos/2/cierre/"))
+    # Lo contado con su cifra, y lo que queda sin contar
+    contados = textos(raiz, "contados")
+    assert "Omeprazol 20 mg: 58" in contados, contados
+    assert f"{demo.med['Paracetamol']}: 80" in contados, contados
+    assert f"{demo.med['Aspirina Protect']}: 58" in contados, contados
+    sin_contar = textos(raiz, "sin-contar")
+    for nombre in ("Losartán", "Tempra"):
+        assert str(demo.med[nombre]) in sin_contar, (nombre, sin_contar)
+        assert nombre not in contados, (nombre, contados)
+
+    respuesta = operador.post(url_cierre(2))
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == "/conteos/2/"
+    conteo = ConteoFisico.objects.get(pk=2)
+    assert conteo.estado == ConteoFisico.Estado.CERRADO
+    assert conteo.cerrado_en is not None
+    # Ya no se puede capturar ni modificar
+    detalle = operador.get(url_detalle(2))
+    assert detalle.status_code == 200
+    assert detalle.context["cerrado"] is True
+    assert detalle.context["puede_capturar"] is False
+    visible = texto_de(arbol(detalle))
+    assert CERRADO_2 in visible
+    assert "Cerrado" in visible
+    sin_edicion(detalle)
+    # Las Existencias del Hogar no cambian (ADR-0015)
+    assert (
+        list(
+            Existencia.objects.filter(entidad=demo.hogar).order_by("pk").values_list("pk", "saldo")
+        )
+        == existencias_del_hogar
+    )
+    assert Movimiento.objects.count() == movimientos
+
+
+def test_cerrar_sin_renglones(operador, demo):
+    # Scenario: Cerrar sin renglones (HU-03)
+    conteo = conteo_de_carmen(demo)
+    respuesta = operador.post(url_cierre(conteo.pk))
+    assert respuesta.status_code == 200
+    aviso = uno_solo(buscar(arbol(respuesta), data_test="error-formulario"))
+    assert SIN_RENGLONES_AL_CERRAR in texto_de(aviso), texto_de(aviso)
+    aviso_con_foco(aviso)
+    assert ConteoFisico.objects.get(pk=conteo.pk).estado == ConteoFisico.Estado.EN_PROCESO
+
+
+def test_cerrar_2_veces(operador):
+    # Scenario: Cerrar 2 veces (TK-07, descripción técnica 3)
+    services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    cerrado_en = ConteoFisico.objects.get(pk=2).cerrado_en
+    respuesta = operador.post(url_cierre(2), follow=True)
+    assert respuesta.status_code == 200
+    raiz = arbol(respuesta)
+    assert YA_CERRADO_2 in texto_de(raiz), texto(respuesta)
+    # Sin formulario de cierre
+    assert not buscar(raiz, "form", action="/conteos/2/cierre/")
+    assert ConteoFisico.objects.get(pk=2).cerrado_en == cerrado_en
+
+
+# Resolver una diferencia ----------------------------------------------------------------------
+
+
+def test_resolver_una_diferencia(operador, demo):
+    # Scenario: Resolver una diferencia (HU-03)
+    omeprazol = demo.med["Omeprazol"]
+    o = omeprazol.pk
+    detalle = operador.get(url_detalle(2))
+    assert detalle.status_code == 200
+    fila = fila_de(detalle, o)
+    assert fila.url_resolver == BAJA_DE_OMEPRAZOL
+    enlace = uno_solo(buscar(renglon(arbol(detalle), o), "a", data_test="resolver"))
+    assert texto_de(enlace) == "Registrar baja"
+    assert enlace["attrs"].get("href") == BAJA_DE_OMEPRAZOL
+    # Los que cuadran y los pendientes no ofrecen nada
+    for nombre in ("Aspirina Protect", "Paracetamol", "Losartán", "Tempra"):
+        assert fila_de(detalle, demo.med[nombre].pk).url_resolver == "", nombre
+        assert not buscar(renglon(arbol(detalle), demo.med[nombre].pk), data_test="resolver")
+
+    # El formulario de baja de HU-01, ya llenado, y "Cancelar" vuelve al conteo
+    formulario = operador.get(fila.url_resolver)
+    assert formulario.status_code == 200
+    raiz = arbol(formulario)
+    assert elegida(raiz, "id_origen") == str(demo.hogar.pk)
+    assert elegida(raiz, "id_medicamento") == str(o)
+    assert valor_de(raiz, "id_cantidad") == "1"
+    assert valor_de(raiz, "id_nota") == NOTA_CONTEO_2_RESOLUCION
+    assert formulario.context["url_cancelar"] == "/conteos/2/"
+    assert href_de_cancelar(formulario) == "/conteos/2/"
+
+    respuesta = operador.post(
+        fila.url_resolver,
+        {
+            "origen": demo.hogar.pk,
+            "medicamento": o,
+            "cantidad": "1",
+            "motivo_baja": demo.motivo["MERMA"].pk,
+            "nota": NOTA_CONTEO_2_RESOLUCION,
+        },
+    )
+    # Guardar lleva al historial de la Entidad (decisión 1: el punto 15 no cambia)
+    assert respuesta.status_code == 302
+    assert respuesta["Location"] == HISTORIAL_DEL_HOGAR
+    assert saldo(demo.hogar, omeprazol) == Decimal("58")
+    baja = Movimiento.objects.latest("id")
+    assert (baja.pk, baja.tipo, baja.nota) == (29, Movimiento.Tipo.BAJA, NOTA_CONTEO_2_RESOLUCION)
+    assert baja.motivo_baja.clave == "MERMA"
+    # El renglón conserva su foto y su diferencia
+    assert renglon_guardado(2, omeprazol) == (Decimal("58"), Decimal("59"), Decimal("-1"))
+
+
+def test_resolver_un_sobrante(operador, demo):
+    # Scenario: Resolver un sobrante (HU-03, mecánica, paso 4)
+    conteo = conteo_de_carmen(demo)
+    n = conteo.pk
+    ventolin = demo.med["Ventolin"]
+    v = ventolin.pk
+    services.capturar_renglon(conteo=conteo, medicamento=ventolin, cantidad_fisica=Decimal("2"))
+    detalle = operador.get(url_detalle(n))
+    assert detalle.status_code == 200
+    fila = fila_de(detalle, v)
+    partes = urlsplit(fila.url_resolver)
+    assert partes.path == "/inventario/entradas/", fila.url_resolver
+    parametros = parse_qs(partes.query)
+    assert parametros["destino"] == [str(demo.carmen.pk)]
+    assert parametros["medicamento"] == [str(v)]
+    assert parametros["cantidad"] == ["2"]
+    assert parametros["origen_entrada"] == ["OTRO"]
+    assert parametros["entregado_por"] == [f"Conteo físico #{n}"]
+    assert parametros["volver"] == [f"/conteos/{n}/"]
+    li = renglon(arbol(detalle), v)
+    capturado(arbol(detalle), v, "0", "+2 · Sobrante", "text-bg-warning")
+    enlace = uno_solo(buscar(li, "a", data_test="resolver"))
+    assert texto_de(enlace) == "Registrar entrada"
+    assert enlace["attrs"].get("href") == fila.url_resolver
+    # El formulario de Entrada, ya llenado
+    formulario = operador.get(fila.url_resolver)
+    assert formulario.status_code == 200
+    raiz = arbol(formulario)
+    assert elegida(raiz, "id_destino") == str(demo.carmen.pk)
+    assert valor_de(raiz, "id_entregado_por") == f"Conteo físico #{n}"
+    assert formulario.context["url_cancelar"] == f"/conteos/{n}/"
+
+    # Para una residente egresada, no se ofrece
+    ejecutar_sql(
+        "UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' "
+        "WHERE entidad_id = 103",
+        rol="app_owner",
+    )
+    egresada = operador.get(url_detalle(n))
+    assert egresada.status_code == 200
+    assert fila_de(egresada, v).url_resolver == ""
+    raiz = arbol(egresada)
+    # Control: el renglón sigue con su sobrante
+    capturado(raiz, v, "0", "+2 · Sobrante", "text-bg-warning")
+    assert not buscar(renglon(raiz, v), data_test="resolver")
+    assert "Registrar entrada" not in texto_de(renglon(raiz, v))
+
+
+def test_ya_registrado_despues_de_resolver(operador, demo):
+    # Scenario: Ya registrado (revisiones de f064942, m7, y de 5e7d800, m4)
+    omeprazol = demo.med["Omeprazol"]
+    o = omeprazol.pk
+    baja = servicios_inventario.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        medicamento=omeprazol,
+        cantidad=Decimal("1"),
+        motivo=demo.motivo["MERMA"],
+        nota=NOTA_CONTEO_2_RESOLUCION,
+    )
+    assert baja.pk == 29  # control: el siguiente Movimiento del mock
+    detalle = operador.get(url_detalle(2))
+    assert detalle.status_code == 200
+    assert list(fila_de(detalle, o).resuelto_con) == [29]
+    li = renglon(arbol(detalle), o)
+    assert "Ya registrado: #29" in dato(li, "resuelto-con"), texto_de(li)
+    # Sigue ofreciendo "Registrar baja" (podría faltar más)
+    assert texto_de(uno_solo(buscar(li, "a", data_test="resolver"))) == "Registrar baja"
+    # Solo en Omeprazol
+    assert len(buscar(arbol(detalle), data_test="resuelto-con")) == 1
+
+    # Después de corregir la 29, ya no
+    servicios_inventario.corregir(usuario=demo.operador, movimiento=baja)
+    corregido = operador.get(url_detalle(2))
+    assert corregido.status_code == 200
+    assert not fila_de(corregido, o).resuelto_con
+    li = renglon(arbol(corregido), o)
+    assert not buscar(li, data_test="resuelto-con"), texto_de(li)
+    assert "Ya registrado" not in texto_de(li)
+    assert texto_de(uno_solo(buscar(li, "a", data_test="resolver"))) == "Registrar baja"
+
+
+def test_dado_de_baja_con_saldo_0_sigue_pendiente(operador, demo):
+    # Scenario: Dado de baja con saldo 0 (TK-07, decisión 2)
+    tempra = demo.med["Tempra"]
+    t = tempra.pk
+    assert saldo(demo.hogar, tempra) == Decimal("0")
+    ejecutar_sql("UPDATE medicamento SET activo = false WHERE id = %s", [t], rol="app_owner")
+    detalle = operador.get(url_detalle(2))
+    assert detalle.status_code == 200
+    raiz = arbol(detalle)
+    assert dato(resultado(raiz, t), "pendiente") == PENDIENTE
+    li = renglon(raiz, t)
+    assert texto_de(uno_solo(buscar(li, data_test="dado-de-baja"))) == "Dado de baja"
+    assert not campo(li, t)["attrs"].get("value")
+    # Se captura con 0
+    respuesta = capturar(operador, t, "0")
+    assert respuesta.status_code == 200
+    assert forma(respuesta) == [("div", f"resultado-{t}")], texto(respuesta)[:300]
+    comprobar_resultado(elementos(respuesta)[0], "0", CUADRA, "text-bg-success")
+    assert renglon_guardado(2, tempra) == (Decimal("0"), Decimal("0"), Decimal("0"))
+
+
+# Permisos -------------------------------------------------------------------------------------
+
+
+def test_solo_lectura_no_cambia(consulta, demo):
+    # Scenario: Usuario de solo lectura (HU-03), parte 2: cada POST, 403 y sin cambios
+    # Control: con sesión, el detalle sí responde
+    assert consulta.get(url_detalle(2)).status_code == 200
+    antes = foto_de_los_conteos()
+    losartan, ventolin = demo.med["Losartán"].pk, demo.med["Ventolin"].pk
+    assert capturar(consulta, losartan, "20", htmx=False).status_code == 403
+    con_htmx = capturar(consulta, losartan, "20")
+    assert con_htmx.status_code == 403
+    assert "HX-Redirect" not in con_htmx.headers
+    assert consulta.get(url_agregar(2)).status_code == 403
+    agregar = {"medicamento": ventolin, "cantidad_fisica": "2"}
+    assert consulta.post(url_agregar(2), agregar).status_code == 403
+    assert consulta.get(url_cierre(2)).status_code == 403
+    assert consulta.post(url_cierre(2)).status_code == 403
+    assert foto_de_los_conteos() == antes
+    assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.EN_PROCESO
+
+
+def test_permisos_y_404(client, como_app_user):
+    # Scenario: Permiso antes que el conteo (ADR-0021)
+    demo = como_app_user
+    assert not ConteoFisico.objects.filter(pk=999).exists()
+    # consulta.demo: el permiso se comprueba antes de buscar el conteo
+    client.force_login(Usuario.objects.get(username="consulta.demo"))
+    assert client.get(url_cierre(999)).status_code == 403
+    assert client.post(url_cierre(999)).status_code == 403
+    # operador.demo: con permiso, el conteo inexistente da 404
+    client.force_login(demo.operador)
+    assert client.get(url_cierre(2)).status_code == 200  # control: la ruta existe
+    agregar = {"medicamento": demo.med["Ventolin"].pk, "cantidad_fisica": "2"}
+    assert capturar(client, demo.med["Losartán"].pk, "20", conteo=999).status_code == 404
+    assert client.get(url_agregar(999)).status_code == 404
+    assert client.post(url_agregar(999), agregar).status_code == 404
+    assert client.get(url_cierre(999)).status_code == 404
+    assert client.post(url_cierre(999)).status_code == 404

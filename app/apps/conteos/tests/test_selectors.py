@@ -2,7 +2,8 @@
 
 Capa de servicio y base de datos, contra PostgreSQL real y como app_user (como_app_user), igual
 que la pantalla de TK-07. Un test por Scenario de los requisitos "Renglones del conteo a ciegas"
-y "Lista de conteos" del delta openspec/changes/tk-06-servicio-conteos/specs/conteos/spec.md.
+y "Lista de conteos" del delta
+openspec/changes/archive/2026-11-30-tk-06-servicio-conteos/specs/conteos/spec.md.
 
 Datos del mock (sección 3.4): el conteo 1 es de María (101), CERRADO, de septiembre de 2026, con
 Metformina 2/2 y Atorvastatina 0/1 (aunque hoy María tiene 62 Metformina); el conteo 2 es del
@@ -26,6 +27,14 @@ Ajustes de la revisión de TK-06 (410c1cb):
   CaptureQueriesContext), no una copia escrita en el test. Nace en verde: es la regresión de un
   test de plan (la consulta del selector ya puede usar uq_detalle_conteo).
 - test_los_renglones_sin_n_mas_1 no cambia: siguen siendo 2 consultas.
+
+TK-07, parte 2 (al final del archivo; Scenario "Ya registrado" del delta
+openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos): movimientos_del_conteo(conteo=)
+devuelve {medicamento_id: [ids]} con los Movimientos de la Entidad del conteo que llevan su nota
+("Diferencia del conteo #N") y no están corregidos, en una sola consulta. Las bajas se registran
+con apps.inventario.services (TK-02), como app_user. Rojo esperado: AttributeError (module
+'apps.conteos.selectors' has no attribute 'movimientos_del_conteo') solo en esos 2 tests; los
+demás siguen en verde.
 """
 
 import dataclasses
@@ -39,6 +48,8 @@ from django.test.utils import CaptureQueriesContext
 from apps.conteos import selectors, services
 from apps.conteos.models import ConteoFisico
 from apps.entidades.models import Entidad
+from apps.inventario import services as inventario
+from apps.inventario.models import Movimiento
 from pruebas import ejecutar_sql
 
 pytestmark = pytest.mark.usefixtures("como_app_user")
@@ -271,3 +282,59 @@ def test_los_renglones_usan_uq_detalle_conteo(demo):
     _preparar_plan()
     plan = "\n".join(fila[0] for fila in ejecutar_sql("EXPLAIN " + capturados[0]))
     assert "uq_detalle_conteo" in plan, (capturados[0], plan)
+
+
+# ---------------------------------------------------------------------------------------------
+# TK-07, parte 2: los Movimientos que ya resolvieron una diferencia ("Ya registrado")
+# ---------------------------------------------------------------------------------------------
+
+NOTA_CONTEO_2 = "Diferencia del conteo #2"
+
+
+def baja(demo, origen, nombre: str, nota: str):
+    """Una baja de 1 dosis por merma, con el servicio de TK-02 (como app_user)."""
+    return inventario.dar_de_baja(
+        usuario=demo.operador,
+        origen=origen,
+        medicamento=demo.med[nombre],
+        cantidad=Decimal("1"),
+        motivo=demo.motivo["MERMA"],
+        nota=nota,
+    )
+
+
+def test_movimientos_del_conteo(demo):
+    # Scenario: Ya registrado (revisiones de f064942, m7, y de 5e7d800, m4)
+    conteo = ConteoFisico.objects.get(pk=2)
+    # Sin Movimientos con la nota del conteo: nada (la rotura 28 tiene otra nota)
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {}
+
+    # La baja que resuelve el −1 de Omeprazol del Hogar, con la nota del conteo: la 29
+    resuelve = baja(demo, demo.hogar, "Omeprazol", NOTA_CONTEO_2)
+    assert resuelve.pk == 29  # control: el siguiente Movimiento del mock
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {demo.med["Omeprazol"].pk: [29]}
+
+    # No cuentan: la misma nota en otra Entidad, la nota de otro conteo (#20 empieza como #2) ni
+    # una nota distinta
+    baja(demo, demo.maria, "Metformina", NOTA_CONTEO_2)
+    baja(demo, demo.hogar, "Paracetamol", "Diferencia del conteo #20")
+    baja(demo, demo.hogar, "Aspirina Protect", "Diferencia del conteo #1")
+    baja(demo, demo.hogar, "Omeprazol", "Cápsula rota")
+    assert Movimiento.objects.count() == 33  # control: las 5 bajas se registraron
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {demo.med["Omeprazol"].pk: [29]}
+
+    # Corregir la 29 la anula: su corrección no lleva la nota del conteo y ya no cuenta
+    inventario.corregir(usuario=demo.operador, movimiento=Movimiento.objects.get(pk=29))
+    assert Movimiento.objects.filter(corrige_a_id=29).count() == 1  # control
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {}
+
+
+def test_movimientos_del_conteo_en_una_consulta(demo, django_assert_num_queries):
+    # Scenario: Ya registrado (sin N+1: una consulta para todos los renglones del conteo)
+    conteo = ConteoFisico.objects.get(pk=2)
+    baja(demo, demo.hogar, "Omeprazol", NOTA_CONTEO_2)
+    baja(demo, demo.hogar, "Paracetamol", NOTA_CONTEO_2)
+    with django_assert_num_queries(1):
+        resueltos = selectors.movimientos_del_conteo(conteo=conteo)
+    # Control: los 2 Movimientos, cada uno en su Medicamento
+    assert resueltos == {demo.med["Omeprazol"].pk: [29], demo.med["Paracetamol"].pk: [30]}

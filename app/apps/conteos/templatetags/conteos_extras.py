@@ -1,10 +1,14 @@
 """Filtros de plantilla del conteo físico (TK-07; los reutiliza TK-11, punto 19).
 
 Solo dan formato. Las palabras "Faltante", "Sobrante" y "Cuadra" las reutiliza el conteo
-impreso de TK-11: en blanco y negro el color no se ve.
+impreso de TK-11: en blanco y negro el color no se ve. url_para_resolver y nota_de_resolucion
+(parte 2) arman el enlace al formulario de TK-04 que resuelve una diferencia (punto 15).
 """
 
+from urllib.parse import urlencode
+
 from django import template
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.inventario.templatetags.inventario_extras import dosis
@@ -88,3 +92,57 @@ def clase_diferencia(diferencia) -> str:
     if diferencia < 0:
         return "text-bg-danger"
     return "text-bg-warning" if diferencia > 0 else "text-bg-success"
+
+
+def url_para_resolver(*, renglon, conteo, volver: str) -> str:
+    """El formulario de TK-04 que resuelve la diferencia, prellenado por la URL (punto 15).
+
+    Es presentación, como las acciones de cada renglón de Existencias (TK-04): arma un enlace
+    con lo que HU-03 (mecánica, paso 4) dice que se llena, y no decide nada. El servicio de
+    inventario vuelve a validar todo al guardar. Vive aquí, y no en views.py, para probarlo sin
+    HTTP en test_templatetags.py (revisión de f064942, m3).
+
+    Faltante: una Baja de la diferencia, con el motivo por elegir (merma, rotura, consumo no
+    registrado...). Sobrante: una Entrada con origen OTRO y "Conteo físico #N" como quien la
+    entregó, solo si la Entidad y el Medicamento están activos (como "Entrada" en Existencias:
+    si no, el servicio la rechazaría). Las 2 llevan la nota "Diferencia del conteo #N" y volver,
+    para que "Cancelar" regrese al conteo. Sin diferencia, o pendiente, "".
+
+    Ejemplo, con el mock (conteo 2, Omeprazol 58 contra 59):
+        "/inventario/bajas/?origen=1&medicamento=5&cantidad=1"
+        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F"
+    """
+    diferencia = renglon.diferencia
+    if not diferencia:  # None (pendiente) o 0 (cuadra)
+        return ""
+    nota = nota_de_resolucion(conteo)
+    if diferencia < 0:
+        ruta = reverse("inventario:baja")
+        datos = {
+            "origen": conteo.entidad_id,
+            "medicamento": renglon.medicamento.pk,
+            "cantidad": dosis(-diferencia),
+            "nota": nota,
+        }
+    else:
+        if not (conteo.entidad.activa and renglon.medicamento.activo):
+            return ""
+        ruta = reverse("inventario:entrada")
+        datos = {
+            "destino": conteo.entidad_id,
+            "medicamento": renglon.medicamento.pk,
+            "cantidad": dosis(diferencia),
+            "origen_entrada": "OTRO",
+            "entregado_por": f"Conteo físico #{conteo.pk}",
+            "nota": nota,
+        }
+    return f"{ruta}?{urlencode({**datos, 'volver': volver})}"
+
+
+def nota_de_resolucion(conteo) -> str:
+    """La nota de los Movimientos que resuelven sus diferencias: "Diferencia del conteo #2".
+
+    movimientos_del_conteo (selectors.py) busca este mismo texto: si cambia uno sin el otro,
+    test_movimientos_del_conteo falla.
+    """
+    return f"Diferencia del conteo #{conteo.pk}"

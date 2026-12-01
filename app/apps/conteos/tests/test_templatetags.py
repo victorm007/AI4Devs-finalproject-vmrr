@@ -15,16 +15,31 @@ SimpleNamespace con esos 2 atributos.
 
 Rojo esperado: apps.conteos.templatetags no existe, así que falla la importación del módulo
 (ModuleNotFoundError) y ningún test llega a correr.
+
+TK-07, parte 2 (al final del archivo): url_para_resolver(*, renglon, conteo, volver) y
+nota_de_resolucion(conteo), que amplían el punto de integración 19. Cubren el Scenario "Resolver
+una diferencia" y "Resolver un sobrante" del delta
+openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos:
+- test_url_para_resolver_un_faltante: Omeprazol del conteo 2 (−1) da exactamente la baja
+  prellenada de TK-04 (punto de integración 15), con la nota y volver.
+- test_url_para_resolver_un_sobrante: Ventolin agregado con 2 a un conteo de Carmen (+2) da la
+  entrada con origen OTRO y "Conteo físico #N"; nada si Carmen egresó o Ventolin se dio de baja.
+- test_url_para_resolver_sin_diferencia: un pendiente (None) y un 0, nada.
+Los nombres nuevos se importan dentro de cada test, para que los de la parte 1 sigan en verde.
+Rojo esperado: ImportError (cannot import name 'url_para_resolver') en esos 3 tests.
 """
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from types import SimpleNamespace
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.template import Context, Template
 from django.utils import translation
 
+from apps.conteos import selectors
+from apps.conteos import services as conteos
 from apps.conteos.models import ConteoFisico
 from apps.conteos.templatetags.conteos_extras import (
     clase_diferencia,
@@ -33,6 +48,7 @@ from apps.conteos.templatetags.conteos_extras import (
     periodo,
     resultado,
 )
+from pruebas import ejecutar_sql
 
 MENOS = "−"  # el signo menos de la tipografía, no el guion
 
@@ -133,3 +149,105 @@ def test_los_filtros_se_usan_desde_la_plantilla():
         f"[{MENOS}1 · Faltante|text-bg-danger]"
         "[del 1 al 15 de octubre de 2026][30 de septiembre de 2026 a las 21:30]"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# TK-07, parte 2: el enlace que resuelve una diferencia (punto de integración 19)
+# ---------------------------------------------------------------------------------------------
+
+
+def renglon_de(conteo_id: int, nombre: str):
+    """El Renglon de ese Medicamento, leído de nuevo (con la Entidad y el Medicamento al día)."""
+    conteo = ConteoFisico.objects.select_related("entidad").get(pk=conteo_id)
+    renglones = selectors.renglones_del_conteo(conteo=conteo)
+    encontrados = [r for r in renglones if r.medicamento.nombre_comercial == nombre]
+    assert len(encontrados) == 1, [r.medicamento.nombre_comercial for r in renglones]
+    return conteo, encontrados[0]
+
+
+def test_url_para_resolver_un_faltante(como_app_user):
+    # Scenario: Resolver una diferencia (HU-03): la baja de TK-04 ya llenada
+    from apps.conteos.templatetags.conteos_extras import nota_de_resolucion, url_para_resolver
+
+    conteo, omeprazol = renglon_de(2, "Omeprazol")
+    # Control: el renglón del mock, con −1
+    assert omeprazol.diferencia == Decimal("-1")
+    assert nota_de_resolucion(conteo) == "Diferencia del conteo #2"
+    assert url_para_resolver(renglon=omeprazol, conteo=conteo, volver="/conteos/2/") == (
+        "/inventario/bajas/?origen=1&medicamento=5&cantidad=1"
+        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F"
+    )
+
+
+def test_url_para_resolver_un_sobrante(como_app_user):
+    # Scenario: Resolver un sobrante (HU-03, mecánica, paso 4)
+    from apps.conteos.templatetags.conteos_extras import nota_de_resolucion, url_para_resolver
+
+    demo = como_app_user
+    ventolin = demo.med["Ventolin"]
+    nuevo = conteos.iniciar_conteo(
+        usuario=demo.operador,
+        entidad=demo.carmen,
+        periodo_inicio=date(2026, 10, 1),
+        periodo_fin=date(2026, 10, 31),
+    )
+    n = nuevo.pk
+    conteos.capturar_renglon(conteo=nuevo, medicamento=ventolin, cantidad_fisica=Decimal("2"))
+    volver = f"/conteos/{n}/"
+    conteo, renglon = renglon_de(n, "Ventolin")
+    # Control: Carmen no tenía Ventolin, así que lo registrado es 0 y sobran 2
+    assert (renglon.cantidad_sistema, renglon.diferencia) == (Decimal("0"), Decimal("2"))
+    assert nota_de_resolucion(conteo) == f"Diferencia del conteo #{n}"
+
+    url = url_para_resolver(renglon=renglon, conteo=conteo, volver=volver)
+    partes = urlsplit(url)
+    assert partes.path == "/inventario/entradas/", url
+    assert parse_qs(partes.query) == {
+        "destino": [str(demo.carmen.pk)],
+        "medicamento": [str(ventolin.pk)],
+        "cantidad": ["2"],
+        "origen_entrada": ["OTRO"],
+        "entregado_por": [f"Conteo físico #{n}"],
+        "nota": [f"Diferencia del conteo #{n}"],
+        "volver": [volver],
+    }, url
+    assert f"entregado_por=Conteo+f%C3%ADsico+%23{n}" in partes.query, url
+
+    # Carmen egresa: una entrada para ella no se puede registrar, así que no se ofrece
+    ejecutar_sql(
+        "UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' "
+        "WHERE entidad_id = 103",
+        rol="app_owner",
+    )
+    conteo, renglon = renglon_de(n, "Ventolin")
+    assert not conteo.entidad.activa  # control
+    assert url_para_resolver(renglon=renglon, conteo=conteo, volver=volver) == ""
+
+    # De vuelta activa, se ofrece otra vez; con Ventolin dado de baja del catálogo, no
+    ejecutar_sql(
+        "UPDATE residente SET estado = 'ACTIVO', fecha_baja = NULL WHERE entidad_id = 103",
+        rol="app_owner",
+    )
+    conteo, renglon = renglon_de(n, "Ventolin")
+    assert url_para_resolver(renglon=renglon, conteo=conteo, volver=volver) == url
+    ejecutar_sql(
+        "UPDATE medicamento SET activo = false WHERE id = %s", [ventolin.pk], rol="app_owner"
+    )
+    conteo, renglon = renglon_de(n, "Ventolin")
+    assert not renglon.medicamento.activo  # control
+    assert url_para_resolver(renglon=renglon, conteo=conteo, volver=volver) == ""
+
+
+def test_url_para_resolver_sin_diferencia(como_app_user):
+    # Requirement: Resolver una diferencia desde el renglón (solo un faltante o un sobrante)
+    from apps.conteos.templatetags.conteos_extras import url_para_resolver
+
+    conteo, losartan = renglon_de(2, "Losartán")
+    assert losartan.diferencia is None  # pendiente
+    assert url_para_resolver(renglon=losartan, conteo=conteo, volver="/conteos/2/") == ""
+    conteo, paracetamol = renglon_de(2, "Paracetamol")
+    assert paracetamol.diferencia == Decimal("0")  # cuadra
+    assert url_para_resolver(renglon=paracetamol, conteo=conteo, volver="/conteos/2/") == ""
+    # Control: en el mismo conteo, el faltante sí tiene enlace
+    conteo, omeprazol = renglon_de(2, "Omeprazol")
+    assert url_para_resolver(renglon=omeprazol, conteo=conteo, volver="/conteos/2/")

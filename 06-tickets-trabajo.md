@@ -3017,6 +3017,48 @@ La tarea 9.4 del cambio archivado de la parte 1 decía que el readme actualizaba
 
 ---
 
+## Prompt 104 — Usuario
+
+Implementar TK-07 parte 2. (Tras las 3 preguntas del plan:) Una sola parte 2; "Ampliación de TK-07" en `integracion.md`; sí, con el párrafo del escenario 9 en el *docstring*. (Tras el plan:) Apruebo con `make reset`. (Tras la disputa del e2e:) Aceptar el arreglo. (Tras el falso positivo del hook de secretos:) Marcar con `secreto-ok`.
+
+---
+
+## Respuesta 104 — Claude
+
+**Implementé la parte 2 de TK-07** con el cambio de OpenSpec `tk-07-pantallas-conteo-captura` y la skill `implementar-ticket`. Incluye iniciar un conteo, la captura a ciegas al salir del campo, agregar un Medicamento, "Registrar baja/entrada" con "Ya registrado", la confirmación del cierre, el aviso de conexión (`static/js/avisos.js`), los mensajes de error en rojo y el menú de 44 px a 390 px.
+
+**Las 3 decisiones del plan, como las recomendé:**
+1. Una sola parte 2, sin partirla en 2a y 2b. Se estimó en ≈ 440 líneas de Python y quedó en unas 540.
+2. El escenario 9 tiene su "Ampliación de TK-07" en `integracion.md`, y el ancla de TK-05 pasa a ella.
+3. El *docstring* de `test_integracion.py` lleva el párrafo del escenario 9.
+
+**Los tests.** `test-writer` escribió los de la parte 2, entre ellos `test_views_csrf.py` con los 8 `POST`, el escenario 9 y 2 e2e nuevos del menú. También corrigió los 2 tests de la parte 1 que pidió la revisión acotada de `0606cc1`. Cada test nuevo falló por su motivo, y `test_menu_con_un_nombre_largo` nació en verde, como se declaró.
+
+**La disputa.** `test_agregar_un_medicamento` esperaba la recarga con `wait_for_function` y una expresión suelta. Playwright la evalúa con `eval`, y la CSP sin `'unsafe-eval'` la bloquea. Como decidiste, ahora recibe una función.
+
+**Desviaciones de la guía** (anotadas en su sección 0.6):
+- El `action` de cada `<form>` se arma con `{% url %}`.
+- La captura sin HTMX con un error responde el detalle completo.
+- `con_diferencia` del cierre es una lista.
+- "Iniciar conteo" va en el fragmento de la lista.
+
+**Verificación:**
+- La huella de los 9 archivos congelados está intacta.
+- La suite del CI pasó con 98.63 % de cobertura. La cobertura del ticket es 96.66 %. Pasaron los 11 tests `lento` y los 44 e2e.
+- Quitar un `{% csrf_token %}` hace fallar `test_views_csrf.py`.
+- Con `make reset` y `make mock`, los comandos 4 a 6 de la sección 5 dieron "−2 · Faltante", el error de la cantidad, `403`, `no-store`, 20.00 y 0.
+- En la corrida del CI falló una vez `test_el_movimiento_y_el_saldo_llevan_la_hora_de_la_operacion` (TK-02). Pasó 3 de 3 veces al repetirlo solo. Es el salto de reloj ya anotado en "Al tocar el archivo", y ahí quedó también este test.
+
+**El hook de secretos** tomó `password=CONSTANTE` como un valor. Como decidiste, la línea lleva `secreto-ok` y el caso quedó en `hook-secretos.md`. El ajuste del hook va en un commit aparte.
+
+**Documentación:**
+- `pendientes.md` deja TK-07 sin pendientes, y el *docstring* de `services.py` pasa a "Al tocar el archivo".
+- La ficha del readme marca los 13 criterios.
+- `CLAUDE.md` describe las pantallas del conteo.
+- Quedan sin marcar la revisión manual, Lighthouse, la revisión adversarial, el aviso del PR y las capturas.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4018,7 +4060,7 @@ No hay dependencias nuevas.
 
 **Guía paso a paso:** [`docs/tickets/TK-07-pantallas-conteo.md`](docs/tickets/TK-07-pantallas-conteo.md). Se escribió antes de que cerrara TK-06 y quedó reconciliada con su cierre (`24c6695`, `231fdb1` y `e805caf`; sección 0.5 de la guía). Después atendió la revisión adversarial de `f064942`: la captura sin reemplazar el campo, ADR-0028, el CSRF y el `EXPLAIN` del período, el menú medido y la entrega en 2 partes. Y la revisión acotada de `5e7d800`: agregar con HTMX redirige sin el ancla del renglón, iniciar pasa a la parte de captura (la de lectura no escribe en los conteos), el aviso de conexión se limita a la captura y "Ya registrado" no cuenta los Movimientos corregidos. Y la de `77be9b3`: la marca de pendiente va en el resultado del renglón (igual en las 2 partes), el aviso reconoce la captura aunque la respuesta reemplace el `<form>`, y la parte 1 tiene su propio código de partida.
 
-**Avance:** la parte 1 (`tk-07-pantallas-conteo-lectura`, 1 de diciembre de 2026) está hecha. Incluye la lista, el detalle de solo lectura, los Movimientos del período, `desde` y `hasta` en `historial_movimientos`, el foco del error general en TK-04 y el menú con "Registrar" y "Conteos". Sus 4 criterios de aceptación están marcados. Los que también dependen de la parte 2 (solo lectura, sin sesión, 390 px, `no-store` y CSRF, N+1) se marcan al cerrarla. Los mensajes de error en rojo pasaron a la parte 2 (guía, sección 0.6).
+**Avance:** las 2 partes están hechas (1 de diciembre de 2026). La parte 1 (`tk-07-pantallas-conteo-lectura`) trajo la lista, el detalle de solo lectura, los Movimientos del período, `desde` y `hasta` en `historial_movimientos`, el foco del error general en TK-04 y el menú con "Registrar" y "Conteos". La parte 2 (`tk-07-pantallas-conteo-captura`) trajo iniciar, la captura a ciegas, agregar, "Registrar baja/entrada" con "Ya registrado", el cierre, el aviso de conexión, los mensajes de error en rojo, los 8 `POST` con CSRF real y el escenario 9. Se entregó en una sola parte, aunque pasó de ≈ 440 a unas 540 líneas de Python, por decisión del dueño del producto. Sus desviaciones de la guía están en la sección 0.6 de la guía.
 
 **Contexto.** TK-06 dejó listo el servicio del conteo, pero solo el mock y los tests lo usan. Este ticket le pone pantallas, para que el operador cuente frente al anaquel con el celular en la mano. La regla que más cuida es el conteo a ciegas: un pendiente nunca muestra lo registrado, así el número contado no se acomoda a lo que dice el sistema. Además, cada renglón se guarda al salir del campo, para no perder lo capturado si el operador se interrumpe.
 
@@ -4097,23 +4139,23 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Las reglas de formato de la cantidad dentro de `conteos/services.py`, que esperan a la API V2 (pendiente de TK-05).
 
 **Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-03 que dependen de la pantalla)
-- [ ] Como `operador.demo`, iniciar un conteo de Carmen del 1 al 31 de octubre de 2026 lleva a su detalle `EN_PROCESO`, con Eutirox, Exelon y Paracetamol pendientes y sin lo registrado.
-- [ ] Iniciar otro conteo del Hogar muestra "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro.", con el enlace al conteo 2, y no crea nada.
-- [ ] Del 31 al 1 de octubre, "La fecha de fin no puede ser anterior a la de inicio." en "Hasta", sin conteo nuevo. Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
+- [x] Como `operador.demo`, iniciar un conteo de Carmen del 1 al 31 de octubre de 2026 lleva a su detalle `EN_PROCESO`, con Eutirox, Exelon y Paracetamol pendientes y sin lo registrado.
+- [x] Iniciar otro conteo del Hogar muestra "Ya hay un conteo en proceso del Hogar (conteo #2). Ciérralo antes de iniciar otro.", con el enlace al conteo 2, y no crea nada.
+- [x] Del 31 al 1 de octubre, "La fecha de fin no puede ser anterior a la de inicio." en "Hasta", sin conteo nuevo. Con José Luis egresado, su conteo se crea y lista Cozaar, Donepezilo y Losartán como pendientes.
 - [x] El conteo 2 muestra Aspirina Protect y Paracetamol "0 · Cuadra", Omeprazol 58 contadas, 59 registradas y "−1 · Faltante" en rojo, y Losartán y Tempra pendientes.
-- [ ] Capturar 20 Losartán al salir del campo, sin recargar la página, muestra 20 registradas y "0 · Cuadra", y el foco no se pierde; 18 da "−2 · Faltante". Recapturar Omeprazol con 59 da "0 · Cuadra" en el mismo renglón. 2 cambios rápidos guardan el último.
-- [ ] Agregar Ventolin con 2 al conteo de Carmen muestra 0 registradas y "+2 · Sobrante", también con HTMX (la página se recarga con el renglón nuevo y el mensaje).
-- [ ] −1 muestra "La cantidad debe ser 0 o mayor." en el renglón, con el foco en el campo, y no guarda nada; 0.5 y 0 se guardan; "1_0" y "1e2" se rechazan. Si la captura falla por la red o el servidor, aparece el aviso de conexión.
-- [ ] Cerrar el conteo 2 pide confirmación, lo deja "Cerrado" con la fecha y hora de cierre, sin campos ni botones de cambio, y las Existencias del Hogar no cambian. Cerrar un conteo sin renglones muestra "Captura al menos un medicamento antes de cerrar el conteo." con el foco en el aviso.
-- [ ] "Registrar baja" en Omeprazol abre la baja con el Hogar, Omeprazol, 1 y "Diferencia del conteo #2"; "Cancelar" vuelve al conteo. Con motivo `MERMA`, el saldo queda en 58, el renglón conserva 59 registradas y −1 y dice "Ya registrado" con el Movimiento nuevo.
+- [x] Capturar 20 Losartán al salir del campo, sin recargar la página, muestra 20 registradas y "0 · Cuadra", y el foco no se pierde; 18 da "−2 · Faltante". Recapturar Omeprazol con 59 da "0 · Cuadra" en el mismo renglón. 2 cambios rápidos guardan el último.
+- [x] Agregar Ventolin con 2 al conteo de Carmen muestra 0 registradas y "+2 · Sobrante", también con HTMX (la página se recarga con el renglón nuevo y el mensaje).
+- [x] −1 muestra "La cantidad debe ser 0 o mayor." en el renglón, con el foco en el campo, y no guarda nada; 0.5 y 0 se guardan; "1_0" y "1e2" se rechazan. Si la captura falla por la red o el servidor, aparece el aviso de conexión.
+- [x] Cerrar el conteo 2 pide confirmación, lo deja "Cerrado" con la fecha y hora de cierre, sin campos ni botones de cambio, y las Existencias del Hogar no cambian. Cerrar un conteo sin renglones muestra "Captura al menos un medicamento antes de cerrar el conteo." con el foco en el aviso.
+- [x] "Registrar baja" en Omeprazol abre la baja con el Hogar, Omeprazol, 1 y "Diferencia del conteo #2"; "Cancelar" vuelve al conteo. Con motivo `MERMA`, el saldo queda en 58, el renglón conserva 59 registradas y −1 y dice "Ya registrado" con el Movimiento nuevo.
 - [x] "Movimientos del período" en Omeprazol muestra solo la rotura del 5 de octubre de 2026.
 - [x] El conteo 1 de María muestra Metformina "0 · Cuadra" y Atorvastatina 0 contadas, 1 registrada y "−1 · Faltante", su nota y "cerrado el 30 de septiembre de 2026 a las 21:30", sin opciones para editarlo.
 - [x] La lista trae primero el conteo 2 del Hogar ("En proceso", del 1 al 15 de octubre de 2026) y después el conteo 1 de María ("Cerrado", del 1 al 30 de septiembre de 2026), y se filtra en vivo por Entidad y por estado.
-- [ ] `consulta.demo` ve la lista y los conteos con sus diferencias, sin campos ni botones de cambio; un `POST` directo a iniciar, capturar, agregar o cerrar responde `403` y no cambia nada.
-- [ ] Sin sesión, cada pantalla lleva al login; si la sesión vence durante una captura con HTMX, la página entera va al login y después vuelve al conteo.
-- [ ] A 390 × 844 no hay desplazamiento horizontal, cada control mide al menos 44 px (también los botones fuera de un formulario), ningún `id` se repite, y el menú queda colapsado por debajo de 1200 px y en una línea desde ahí.
-- [ ] Ninguna pantalla del ticket se guarda en el navegador (`no-store`), y los 8 `POST` de TK-04 y TK-07 rechazan una petición sin token CSRF.
-- [ ] Sin N+1 en la lista, el detalle y los movimientos del período, y `v_conciliacion_existencia` vacía después de cada test.
+- [x] `consulta.demo` ve la lista y los conteos con sus diferencias, sin campos ni botones de cambio; un `POST` directo a iniciar, capturar, agregar o cerrar responde `403` y no cambia nada.
+- [x] Sin sesión, cada pantalla lleva al login; si la sesión vence durante una captura con HTMX, la página entera va al login y después vuelve al conteo.
+- [x] A 390 × 844 no hay desplazamiento horizontal, cada control mide al menos 44 px (también los botones fuera de un formulario), ningún `id` se repite, y el menú queda colapsado por debajo de 1200 px y en una línea desde ahí.
+- [x] Ninguna pantalla del ticket se guarda en el navegador (`no-store`), y los 8 `POST` de TK-04 y TK-07 rechazan una petición sin token CSRF.
+- [x] Sin N+1 en la lista, el detalle y los movimientos del período, y `v_conciliacion_existencia` vacía después de cada test.
 
 **Pruebas**
 - `apps/inventario/tests/test_selectors.py`: `desde` y `hasta`, la frontera de la hora del hogar, el N+1 y el `EXPLAIN` `lento` por el ORM. `apps/conteos/tests/test_selectors.py`: `movimientos_del_conteo`.
@@ -4124,14 +4166,14 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `app/e2e/test_conteos.py`: el paso 6 del guion de demo, la captura al salir del campo sin recargar y sin perder el foco, 2 cambios rápidos, el error que vuelve al campo, la pantalla que coincide con la base después de un error, agregar un Medicamento, cerrar sin salir del campo, el aviso de conexión, lo capturado que no se pierde, resolver una diferencia, los movimientos del período, el foco del error general, el celular y el menú en 6 anchos.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Los tests de TK-03, TK-04 y TK-06 siguen en verde (salvo los del aviso de la corrección, que cambian a propósito).
-- [ ] Cobertura ≥ 90 % de `views.py`, `forms.py` y `templatetags/conteos_extras.py` de `conteos`.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Los tests de TK-03, TK-04 y TK-06 siguen en verde (salvo los del aviso de la corrección, que cambian a propósito).
+- [x] Cobertura ≥ 90 % de `views.py`, `forms.py` y `templatetags/conteos_extras.py` de `conteos`.
 - [ ] Revisado en Chrome y Firefox de escritorio y en Chrome de Android (o su emulación) a 390 px, con el teclado numérico.
 - [ ] Sin errores en la consola ni violaciones de la CSP; Lighthouse: Accesibilidad ≥ 90 en el detalle del conteo y en iniciar con un error.
-- [ ] Las specs de `conteos` e `inventario` actualizadas en los 2 cambios de OpenSpec, con nombres de requisito que no choquen con los de TK-06, y nada que contradiga ADR-0002 fuera de lo que supersede ADR-0028.
+- [x] Las specs de `conteos` e `inventario` actualizadas en los 2 cambios de OpenSpec, con nombres de requisito que no choquen con los de TK-06, y nada que contradiga ADR-0002 fuera de lo que supersede ADR-0028.
 - [ ] Cada parte con su commit y su revisión adversarial, sin pasar de ~400 líneas de Python.
-- [ ] Los 12 pendientes de TK-07 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
+- [x] Los 12 pendientes de TK-07 de `docs/tickets/pendientes.md` atendidos y quitados; los que deja, con su destino.
 - [ ] El PR avisa a TK-11 del punto 19 y describe la ampliación de los puntos 16 y 17.
 - [ ] Capturas de la lista, de la captura con diferencias, del conteo cerrado y de iniciar con el error, en escritorio y celular, en el PR.
 

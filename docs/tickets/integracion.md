@@ -166,6 +166,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > **Ampliación de TK-06 (del conteo a la baja):** el servicio del conteo agregó el escenario 8 (readme, sección 6, prueba de integración), `test_una_diferencia_del_conteo_se_resuelve_con_una_baja`: `conteos/services.py` → base (*triggers* del conteo y columna generada) → `inventario/services.py` → pantalla de Existencias → `v_conciliacion_existencia`. En el conteo 2 se capturan 18 Losartán contra 20 registradas y se cierra: la pantalla sigue mostrando 20 en el Hogar, porque el conteo no ajusta (ADR-0015). Una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" la deja en 18, y el renglón conserva 20 registradas y diferencia −2 como evidencia. Importa `apps.conteos.services` dentro del test, para que el rojo de TK-06 no tumbe los 7 escenarios anteriores. El código está en la [guía de TK-06](TK-06-servicio-conteos.md), sección 3.5.
 
+> **Ampliación de TK-07 (las pantallas del conteo):** las pantallas que escriben en el conteo agregaron el escenario 9 (readme, sección 6, prueba de integración), `test_el_conteo_se_resuelve_desde_sus_pantallas`: pantallas del conteo → `conteos/services.py` → base → formulario de baja de TK-04 → `inventario/services.py` → pantalla de Existencias → `v_conciliacion_existencia`. Como `operador.demo` y `app_user`, y sin HTMX (*Post/Redirect/Get*), captura 18 Losartán en el conteo 2 desde `conteos:captura` y lo cierra desde `conteos:cierre`: la pantalla sigue mostrando 20 en el Hogar, porque el conteo no ajusta (ADR-0015). Después abre la baja que ofrece el renglón (`Fila.url_resolver`: el formulario de TK-04 ya llenado, punto de integración 15) y la guarda con motivo `MERMA` y la nota "Diferencia del conteo #2": la pantalla muestra 18, y el renglón conserva 20 registradas y diferencia −2 como evidencia. Resuelve las rutas del conteo e importa sus modelos dentro del test, para que el rojo de TK-07 no tumbe los 8 escenarios anteriores. El código está en la [guía de TK-07](TK-07-pantallas-conteo.md), sección 3.8.
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -183,7 +185,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 8 escenarios en PASSED (5 de TK-03, 2 de TK-04 y 1 de TK-06)
+dtest apps/inventario/tests/test_integracion.py -v           # los 9 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06 y 1 de TK-07)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE
