@@ -170,10 +170,22 @@ El ticket es uno (5 puntos, una ficha), pero se implementa en **2 cambios de Ope
 
 La parte 1 no se despliega sola en el servidor del hogar (HB-10, parte B): sin la parte 2, no hay forma de crear conteos para consultarlos. Se revisa con los conteos 1 y 2 del mock.
 
-**La parte 1 está hecha** (`tk-07-pantallas-conteo-lectura`, 1 de diciembre de 2026). Se desvió de esta guía en 3 puntos, ya corregidos aquí:
+**La parte 1 está hecha** (`tk-07-pantallas-conteo-lectura`, 1 de diciembre de 2026, más los ajustes de su revisión en `tk-07-ajustes-revision`). Se desvió de esta guía en 4 puntos, los 3 primeros ya corregidos aquí:
 - Los mensajes de error en rojo de `base.html` pasaron a la parte 2 (paso 7 de la tabla de arriba).
 - `test_el_periodo_usa_los_indices_de_movimiento` quita `ix_movimiento_med_fecha` y `brin_movimiento_fecha` antes del `EXPLAIN` (sección 3.1). Con un Medicamento, PostgreSQL prefiere `ix_movimiento_med_fecha`, como en el test de TK-01.
 - El detalle dice "Período: del 1 al 15 de octubre de 2026", sin `capfirst` (sección 6.2): los tests buscan el período en minúscula, igual que en la lista.
+- La fila de encabezados del detalle tiene 3 columnas y no 4 (sección 6.2): Medicamento, Contadas y "Registradas y diferencia". `_resultado.html` junta lo registrado y la diferencia en una sola columna (`col-md-5`), así que una cuarta no tendría con qué alinearse (revisión de `db36a5b`, m6). Además, la fila solo se dibuja si hay renglones.
+
+Los ajustes de la revisión de `db36a5b` agregaron:
+- Atributos `data-test`: `capturados` y `con-diferencia` en la lista, `dado-de-baja` en el renglón y `encabezados` en el detalle.
+- La variable `cerrado` en el contexto del detalle.
+- En los Movimientos del período, el aviso `tope-movimientos` cuando hay más de `MOVIMIENTOS_DEL_RENGLON` (50), con `hay_mas` y `tope` en el contexto.
+
+La parte 2 los conserva.
+
+**Para la parte 2, del menú** (revisión de `db36a5b`, *nits* 3 y 4; también en `pendientes.md`, sección TK-07):
+- Medir a 390 px el desplegable "Registrar" y sus entradas (hoy unos 32 y 40 px), junto con `test_conteo_en_el_celular`.
+- Medir el menú en una línea con un nombre de usuario largo.
 
 ---
 

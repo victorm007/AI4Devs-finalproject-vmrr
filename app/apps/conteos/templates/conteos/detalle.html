@@ -5,7 +5,7 @@
   <h1 class="h3 mb-1">Conteo #{{ conteo.pk }} · {{ conteo.entidad }}</h1>
   <p class="mb-1">
     Período: {{ conteo|periodo }}
-    {% if conteo.estado == "CERRADO" %}
+    {% if cerrado %}
       <span class="badge text-bg-secondary">{{ conteo.get_estado_display }}</span>
     {% else %}
       <span class="badge text-bg-primary">{{ conteo.get_estado_display }}</span>
@@ -16,14 +16,16 @@
     {% if conteo.cerrado_en %}· cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}{% endif %}
   </p>
   {% if conteo.nota %}<p class="text-break" data-test="nota">{{ conteo.nota }}</p>{% endif %}
-  {# Encabezados de la cuadrícula, solo desde 768 px; en el celular cada celda lleva su etiqueta #}
-  <div class="row g-2 px-3 fw-semibold small text-body-secondary d-none d-md-flex"
-       aria-hidden="true">
-    <div class="col-md-4">Medicamento</div>
-    <div class="col-md-3">Contadas</div>
-    <div class="col-md-5">Registradas y diferencia</div>
-  </div>
   {% if filas %}
+    {# Encabezados de la cuadrícula, solo desde 768 px y solo si hay renglones; en el celular #}
+    {# cada celda lleva su etiqueta #}
+    <div class="row g-2 px-3 fw-semibold small text-body-secondary d-none d-md-flex"
+         data-test="encabezados"
+         aria-hidden="true">
+      <div class="col-md-4">Medicamento</div>
+      <div class="col-md-3">Contadas</div>
+      <div class="col-md-5">Registradas y diferencia</div>
+    </div>
     <ul class="list-group mb-3" id="renglones">
       {% for fila in filas %}
         {% include "conteos/_renglon.html" %}

@@ -57,6 +57,11 @@
     {% endfor %}
   </ul>
 {% endif %}
+{% if hay_mas %}
+  <p class="small text-body-secondary" data-test="tope-movimientos">
+    Se muestran los {{ tope }} movimientos más recientes del período; los demás están en el historial completo.
+  </p>
+{% endif %}
 <div class="acciones-conteo d-flex flex-wrap gap-2 mb-2">
   <a class="btn btn-sm btn-outline-secondary" href="{{ url_historial }}">Ver el historial completo</a>
 </div>

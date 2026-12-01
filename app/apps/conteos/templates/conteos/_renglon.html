@@ -11,7 +11,9 @@
     <div class="row g-2 align-items-center">
       <div class="col-12 col-md-4 text-break">
         <span class="fw-semibold">{{ m }}</span> <span class="text-body-secondary">{{ m.presentacion }}</span>
-        {% if not m.activo %}<span class="badge text-bg-secondary">Dado de baja</span>{% endif %}
+        {% if not m.activo %}
+          <span class="badge text-bg-secondary" data-test="dado-de-baja">Dado de baja</span>
+        {% endif %}
       </div>
       <div class="col-12 col-md-3">
         {% if fila.form %}

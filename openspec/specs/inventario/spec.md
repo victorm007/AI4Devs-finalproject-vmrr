@@ -1692,6 +1692,7 @@ El historial de una Entidad DEBE (MUST) aceptar `desde` y `hasta` opcionales, fe
 #### Scenario: El período usa los índices de la consulta c (revisión adversarial de `f064942`, M4)
 
 - **GIVEN** los recorridos secuenciales y los `Index Scan` desalentados
+- **AND** sin `ix_movimiento_med_fecha` ni `brin_movimiento_fecha`, que también sirven para Medicamento y fecha (con un solo Medicamento, PostgreSQL los prefiere)
 - **WHEN** se explica el historial del Hogar con Omeprazol del 1 al 15 de octubre de 2026
 - **THEN** el plan usa `ix_movimiento_origen_med_fecha` e `ix_movimiento_dest_med_fecha`
 - **AND** no convierte la fecha y hora a fecha (`::date` ni `AT TIME ZONE`)

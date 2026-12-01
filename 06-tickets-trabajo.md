@@ -2972,6 +2972,27 @@ Implementar TK-07. (Tras el plan de la parte 1, `tk-07-pantallas-conteo-lectura`
 
 ---
 
+## Prompt 102 — Usuario
+
+(Tras `/commit` y `/push` de `db36a5b` y su revisión adversarial, aprobable, con 6 menores y 6 *nits*:) Resumen de hallazgos. (Tras la recomendación de un cambio pequeño de ajustes, documentación en el mismo commit y 3 *nits* a `pendientes.md`:) Hazlo así. (Tras el plan:) Apruebo.
+
+---
+
+## Respuesta 102 — Claude
+
+**Atendí la revisión de `db36a5b`** con el cambio de OpenSpec `tk-07-ajustes-revision`, con la skill `implementar-ticket`:
+- **m1.** Tests de permisos parciales: sin `inventario.view_movimiento`, el detalle no muestra "Movimientos del período" y esa pantalla responde `403`. Y sin grupo, `403`, también para un conteo que no existe.
+- **m2.** Tests que fallan si se rompe un requisito: las columnas "Capturados" y "Con diferencia" (con `data-test`), la paginación de 20, la marca "Dado de baja" (con `data-test`) y la fecha, el tipo y la cantidad de cada Movimiento del período.
+- **m3.** El test de N+1 del detalle agrega un pendiente en vez de un capturado.
+- **m5.** Los Movimientos del período avisan cuando hay más de 50. Se pide uno de más, sin un `count()` aparte.
+- **n1 y n2.** La fila de encabezados solo aparece si hay renglones, y el detalle recibe `cerrado` de la vista.
+- **m4, m6 y n6.** El escenario del `EXPLAIN` dice que se quitan los 2 índices rivales; la guía anota las 3 columnas del encabezado; `CLAUDE.md` ya no dice que `conteos` no tiene pantallas y cuenta las 9 de `test_views_sin_cache.py`.
+- **A `pendientes.md`:** n3 y n4, los 44 px del desplegable y los nombres largos en el menú, a la parte 2 de TK-07 (también en su guía). n5, el *parser* HTML repetido, a "Al tocar el archivo". La cabecera de TK-07 ya no depende de los números de la tabla de la guía.
+
+La tarea 9.4 del cambio archivado de la parte 1 decía que el readme actualizaba los puntos 16, 17 y 19. No los cambió, porque ya estaban escritos así desde la guía. El archivo no se reescribe, porque es historia.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

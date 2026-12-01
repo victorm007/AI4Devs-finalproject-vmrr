@@ -109,7 +109,11 @@ class DetalleConteoView(
     def get_context_data(self, **kwargs):
         filas = [self.fila(r) for r in renglones_del_conteo(conteo=self.conteo)]
         return super().get_context_data(
-            conteo=self.conteo, filas=filas, url_detalle=self.url_detalle(), **kwargs
+            conteo=self.conteo,
+            cerrado=self.conteo.estado == ConteoFisico.Estado.CERRADO,  # presentación
+            filas=filas,
+            url_detalle=self.url_detalle(),
+            **kwargs,
         )
 
 
@@ -136,17 +140,24 @@ class MovimientosDelPeriodoView(
             Medicamento.objects.select_related("presentacion"), pk=self.kwargs["medicamento_id"]
         )
         entidad = self.conteo.entidad
-        movimientos = historial_movimientos(
-            entidad=entidad,
-            medicamento=medicamento,
-            desde=self.conteo.periodo_inicio,
-            hasta=self.conteo.periodo_fin,
+        # El global del módulo, leído en cada petición. Se pide uno de más para saber si hay más
+        # sin un count() aparte: sigue siendo una sola consulta (revisión de db36a5b, m5)
+        tope = MOVIMIENTOS_DEL_RENGLON
+        movimientos = list(
+            historial_movimientos(
+                entidad=entidad,
+                medicamento=medicamento,
+                desde=self.conteo.periodo_inicio,
+                hasta=self.conteo.periodo_fin,
+            )[: tope + 1]
         )
         return super().get_context_data(
             conteo=self.conteo,
             entidad=entidad,  # _detalle_movimiento.html lo usa para "De" o "Para"
             medicamento=medicamento,
-            movimientos=movimientos[:MOVIMIENTOS_DEL_RENGLON],
+            movimientos=movimientos[:tope],
+            hay_mas=len(movimientos) > tope,
+            tope=tope,
             url_historial=f"{reverse('inventario:historial')}?"
             f"{urlencode({'entidad': entidad.pk, 'medicamento': medicamento.pk})}",
             url_detalle=self.url_detalle(),

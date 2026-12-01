@@ -22,9 +22,20 @@ texto(), que reduce los espacios a uno (djLint parte las líneas largas).
 
 Rojo esperado: NoReverseMatch ('conteos' is not a registered namespace) en cada test, porque
 las rutas se resuelven dentro de los tests.
+
+Ajustes de la revisión de db36a5b (tk-07-ajustes-revision, m2): al final del archivo.
+- test_lista_capturados_y_con_diferencia: las columnas "Capturados" y "Con diferencia", con
+  data-test="capturados" y data-test="con-diferencia" dentro de cada data-conteo, en la tabla y
+  en la tarjeta (el conteo 2, 3 y 1; el conteo 1, 2 y 1). Rojo esperado: AssertionError de
+  uno_solo (0 elementos), porque todavía no existe data-test="capturados".
+- test_lista_paginada_de_20: con 21 conteos (los 2 del mock y 19 cerrados de Carmen, uno por mes
+  de agosto de 2026 a febrero de 2025), la primera página tiene 20 y ?page=2, el más antiguo.
+  Nace en verde: es de regresión (la vista ya pagina de 20).
 """
 
+import calendar
 from datetime import date
+from decimal import Decimal
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
@@ -37,6 +48,7 @@ from django.urls import reverse
 
 from apps.accounts.models import Usuario
 from apps.conteos import services
+from apps.conteos.models import ConteoFisico
 from pruebas import ejecutar_sql
 
 pytestmark = [pytest.mark.django_db, pytest.mark.http]
@@ -355,3 +367,74 @@ def test_permisos_de_la_lista(client, como_app_user):
         f"{url_lista()}?estado=CERRADO",
     )
     assert 'data-test="conteo"' not in respuesta.content.decode()
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión de db36a5b (tk-07-ajustes-revision)
+# ---------------------------------------------------------------------------------------------
+
+
+def uno_solo(encontrados: list[dict]) -> dict:
+    assert len(encontrados) == 1, len(encontrados)
+    return encontrados[0]
+
+
+def dato(nodo, data_test: str) -> str:
+    """El texto del único elemento con ese data-test dentro del nodo."""
+    return texto_de(uno_solo(buscar(nodo, data_test=data_test)))
+
+
+def test_lista_capturados_y_con_diferencia(operador):
+    # Scenario: Capturados y con diferencia (revisión de db36a5b, m2)
+    respuesta = operador.get(url_lista())
+    assert respuesta.status_code == 200
+    # Control: las anotaciones de listar_conteos que la plantilla debe mostrar
+    anotaciones = {c.pk: (c.renglones, c.con_diferencia) for c in respuesta.context["conteos"]}
+    assert anotaciones == {2: (3, 1), 1: (2, 1)}
+    por_id = conteos_de(respuesta)
+    assert list(por_id) == [2, 1], texto(respuesta)
+    # El conteo 2: Paracetamol, Omeprazol (-1) y Aspirina Protect; el conteo 1: Metformina y
+    # Atorvastatina (-1)
+    esperados = {2: ("3", "1"), 1: ("2", "1")}
+    for pk, (capturados, con_diferencia) in esperados.items():
+        # La fila de la tabla y la tarjeta, y en las 2 dice lo mismo
+        assert len(por_id[pk]) == 2, (pk, len(por_id[pk]))
+        for nodo in por_id[pk]:
+            assert dato(nodo, "capturados") == capturados, (pk, texto_de(nodo))
+            assert dato(nodo, "con-diferencia") == con_diferencia, (pk, texto_de(nodo))
+
+
+def test_lista_paginada_de_20(operador, demo):
+    # Scenario: Paginación de 20 (revisión de db36a5b, m2)
+    # Regresión: la vista ya pagina de 20; el test fija el requisito
+    # 19 conteos más, todos de Carmen (uq_conteo_en_proceso: se cierra cada uno antes del
+    # siguiente), uno por mes de agosto de 2026 hacia atrás, hasta febrero de 2025. Cada uno
+    # cuenta su Eutirox (33, lo registrado: cuadra), porque un conteo sin renglones no se cierra
+    eutirox = demo.med["Eutirox"]
+    creados = []
+    for atras in range(19):
+        anio, mes = divmod(2026 * 12 + 7 - atras, 12)
+        mes += 1
+        conteo = services.iniciar_conteo(
+            usuario=demo.operador,
+            entidad=demo.carmen,
+            periodo_inicio=date(anio, mes, 1),
+            periodo_fin=date(anio, mes, calendar.monthrange(anio, mes)[1]),
+        )
+        services.capturar_renglon(conteo=conteo, medicamento=eutirox, cantidad_fisica=Decimal("33"))
+        services.cerrar_conteo(conteo=conteo)
+        creados.append(conteo.pk)
+    # Control: 21 conteos, y el último creado es el de febrero de 2025 (el más antiguo)
+    assert ConteoFisico.objects.count() == 21
+    assert ConteoFisico.objects.get(pk=creados[-1]).periodo_inicio == date(2025, 2, 1)
+
+    # La primera página: 20, del período más reciente al más antiguo
+    primera = operador.get(url_lista())
+    assert primera.status_code == 200
+    assert del_contexto(primera) == [2, 1, *creados[:18]]
+    assert ids(primera) == [2, 1, *creados[:18]]
+    # La segunda: el que sobra, el más antiguo
+    segunda = operador.get(url_lista(), {"page": 2})
+    assert segunda.status_code == 200
+    assert del_contexto(segunda) == [creados[18]]
+    assert ids(segunda) == [creados[18]]

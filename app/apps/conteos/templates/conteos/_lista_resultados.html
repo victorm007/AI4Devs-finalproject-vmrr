@@ -27,8 +27,8 @@
           <td class="text-break">{{ c.entidad }}</td>
           <td>{{ c|periodo }}</td>
           <td>{{ c.get_estado_display }}</td>
-          <td class="text-end">{{ c.renglones }}</td>
-          <td class="text-end">{{ c.con_diferencia }}</td>
+          <td class="text-end" data-test="capturados">{{ c.renglones }}</td>
+          <td class="text-end" data-test="con-diferencia">{{ c.con_diferencia }}</td>
           <td>{{ c.usuario.get_full_name|default:c.usuario.username }}</td>
         </tr>
       {% endfor %}
@@ -46,7 +46,9 @@
           <span class="text-nowrap">{{ c.get_estado_display }}</span>
         </div>
         <div class="small text-body-secondary">
-          {{ c.renglones }} capturado{{ c.renglones|pluralize }} · {{ c.con_diferencia }} con diferencia · {{ c.usuario.get_full_name|default:c.usuario.username }}
+          <span data-test="capturados">{{ c.renglones }}</span> capturado{{ c.renglones|pluralize }} ·
+          <span data-test="con-diferencia">{{ c.con_diferencia }}</span> con diferencia ·
+          {{ c.usuario.get_full_name|default:c.usuario.username }}
         </div>
       </li>
     {% endfor %}
