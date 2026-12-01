@@ -2753,6 +2753,32 @@ Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como est�
 
 ---
 
+## Prompt 93 — Usuario
+
+(Tras `/commit` y `/push` de `9dbf793` y su revisión adversarial acotada, no aprobable todavía por 1 mayor de documentación, con 6 menores, y la recomendación de corregir ahora la documentación y hacer un segundo cambio antes de la parte B:) Hazlo así.
+
+---
+
+## Respuesta 93 — Claude
+
+**La revisión acotada de `9dbf793`** no encontró bloqueantes y confirmó nginx, Gunicorn y `LOGGING`. Su mayor era de documentación: el readme decía que los registros de los contenedores no llevan datos personales, y quedan 3 fugas que el cambio no cubría:
+- el registro de PostgreSQL, con el `DETAIL` y la consulta de cada error, y los valores literales;
+- el de errores de nginx, con la *query string* y el `Referer` en cualquier error, no solo con `web` caído;
+- el de errores de Gunicorn.
+
+**Lo corregido ahora, solo en la documentación:**
+- La frase del readme y su anexo dice lo que de verdad cubre y remite a lo que falta.
+- `pendientes.md` corrige la causa del registro de errores de nginx. Además anota PostgreSQL, Gunicorn, las excepciones de `apps` (m1, también en la sección de TK-05), los avisos de las bibliotecas (m4) y los tests que faltan (m2 y m6), todo para el cambio `hb-10-registro-db-y-errores`, antes de la parte B. m5 (una ruta con `%0a`) queda como riesgo aceptado.
+- La spec de `infraestructura` dice que en producción no queda rastro de los `403` de CSRF ni de `DisallowedHost`, como decisión aceptada (m3).
+- La sección 0.5 de la guía de HB-10 remite al segundo cambio.
+
+**Los *nits*:**
+- Las notas de las guías de TK-02 y HB-04 son historia de tickets cerrados.
+- La fila de `config/settings/base.py` del readme sigue siendo cierta.
+- La pila de las excepciones encadenadas entra en el segundo cambio.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

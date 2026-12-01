@@ -1075,6 +1075,7 @@ En producción, un error de `django.request` DEBE (MUST) salir una sola vez en l
 - **GIVEN** la configuración de producción
 - **WHEN** `django.security` registra un `ERROR` y `django.request` un `WARNING` (un `404`)
 - **THEN** ninguno de los 2 mensajes aparece en la salida estándar ni en la de errores
+- **AND** en producción no queda rastro de los `403` de CSRF ni de los intentos con un `Host` falso: es una decisión aceptada (revisión acotada de `9dbf793`, m3)
 
 #### Scenario: Con DEBUG, un error de Django sale una sola vez (revisión acotada de 80a0702, menor 1)
 
