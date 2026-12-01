@@ -36,4 +36,7 @@ COPY --chown=django . .
 USER django
 
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-"]
+# El registro de acceso va a la salida del contenedor con el método y la ruta (%(U)s), sin la
+# query string ni el Referer, que el formato por omisión sí anota (%(r)s y %(f)s): el buscador
+# de Residentes del panel lleva el nombre en ?q= (LFPDPPP; HB-10, antes de la parte B)
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--access-logfile", "-", "--access-logformat", "%(h)s %(l)s %(u)s %(t)s \"%(m)s %(U)s %(H)s\" %(s)s %(b)s \"%(a)s\""]

@@ -162,24 +162,41 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# Registro de eventos (revisión de TK-02, m2, y de fc747a9, menor 3): los INFO de las apps del
-# proyecto (por ejemplo, "movimiento_registrado" de apps.inventario.services) van a la salida
-# estándar, que es la salida del contenedor (docker compose logs web).
-# - El manejador "consola" cuelga de la raíz, en WARNING: de las demás bibliotecas solo salen
-#   los avisos y errores.
-# - El logger "apps" queda en INFO y propaga, sin manejador propio (así no se duplica). Python
-#   pasa lo propagado a los manejadores de la raíz sin mirar el nivel de la raíz, así que los
-#   INFO de apps sí salen, y caplog, que cuelga de la raíz, los ve en los tests.
-# - FormatoConDatos (config/registro.py) agrega los extra del registro como clave=valor: los
-#   identificadores del evento, nunca nombres de Residentes.
+# Registro (revisión de TK-02, m2; de fc747a9, menor 3, y revisión acotada de 80a0702, menor 1,
+# en HB-10): la salida de los contenedores no debe llevar datos de Residentes (LFPDPPP).
+# - Los INFO de las apps del proyecto (por ejemplo, "movimiento_registrado" de
+#   apps.inventario.services) van a la salida estándar, que es la salida del contenedor (docker
+#   compose logs web), por el manejador "consola" del logger "apps". FormatoConDatos
+#   (config/registro.py) agrega los extra del registro como clave=valor: los identificadores del
+#   evento, nunca nombres de Residentes.
+# - "apps" sigue propagando: caplog, que cuelga de la raíz, ve sus registros en los tests. La
+#   raíz queda en WARNING y sin manejadores, así que cada registro de apps sale una sola vez, y
+#   los avisos de las bibliotecas sin configuración propia salen por la salida de errores
+#   (logging.lastResort de Python). Antes, "consola" colgaba de la raíz, y por ahí salían en
+#   producción los errores de Django con su traza completa (con DEBUG, 2 veces).
+# - En producción, django.request escribe sus errores (los 500) en la salida de errores con
+#   FormatoSinDatos: la ruta, el tipo de cada excepción y su pila, sin el mensaje de las
+#   excepciones (el DETAIL de psycopg trae los valores de la fila) ni el objeto request de extra
+#   (su repr lleva la query string). Sus WARNING (los 4xx) no llegan a ese manejador, en ERROR.
+# - Con DEBUG, el filtro sin_debug apaga ese manejador: django.request propaga al logger
+#   "django", cuyo manejador "console" (solo con DEBUG) escribe el error completo una sola vez.
+#   Sin DEBUG, los demás registros de Django (django.security, por ejemplo) no salen: "django"
+#   solo tiene "console" y mail_admins, que sin ADMINS no envía nada.
 # Los loggers de Django conservan su configuración (disable_existing_loggers=False). local.py
 # y prod.py lo heredan.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "sin_debug": {"()": "django.utils.log.RequireDebugFalse"},
+    },
     "formatters": {
         "con_datos": {
             "()": "config.registro.FormatoConDatos",
+            "format": "%(levelname)s %(name)s %(message)s",
+        },
+        "sin_datos": {
+            "()": "config.registro.FormatoSinDatos",
             "format": "%(levelname)s %(name)s %(message)s",
         },
     },
@@ -189,10 +206,18 @@ LOGGING = {
             "stream": "ext://sys.stdout",
             "formatter": "con_datos",
         },
+        "errores_sin_datos": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stderr",
+            "level": "ERROR",
+            "filters": ["sin_debug"],
+            "formatter": "sin_datos",
+        },
     },
-    "root": {"handlers": ["consola"], "level": "WARNING"},
+    "root": {"level": "WARNING"},
     "loggers": {
-        "apps": {"level": "INFO", "propagate": True},
+        "apps": {"handlers": ["consola"], "level": "INFO", "propagate": True},
+        "django.request": {"handlers": ["errores_sin_datos"]},
     },
 }
 

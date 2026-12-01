@@ -2711,6 +2711,48 @@ HB-10 Parte A continuemos con "lo que sigue". (Tras las preguntas:) Commit y pus
 
 ---
 
+## Prompt 92 — Usuario
+
+Adelante con el paso 3. (Tras el plan:) Resumen donde quedan los logs, como está y como quedan después. (Tras el resumen:) Otra pregunta: entonces, cuando haya un error, ¿cómo debuggeamos? (Tras la propuesta de un punto intermedio y el hallazgo de la *query string*:) Ajusta el plan con esta propuesta de punto intermedio y eliminando el texto buscado (para no filtrar el nombre del Residente). (Tras el plan ajustado:) Relativo al ajuste de la ruta, hazlo como lo propones; si encuentras que filtra el nombre del Residente, elimina la *query string*.
+
+---
+
+## Respuesta 92 — Claude
+
+**El cambio `hb-10-registro-y-estaticos`**, antes de la parte B de HB-10, se hizo con `implementar-ticket` y quedó archivado con las specs sincronizadas.
+
+**Cómo quedan los registros en producción:**
+
+| Registro | Antes | Después |
+|---|---|---|
+| `INFO` de `apps` (`movimiento_registrado`) | salida estándar, por la raíz | salida estándar, por el manejador de `apps`, una vez |
+| Error de `django.request` (un `500`) | salida estándar, con la traza completa (el `DETAIL` de psycopg puede traer el nombre de un Residente); con `DEBUG`, 2 veces | salida de errores, una vez: la ruta, el tipo de cada excepción de la cadena con `(mensaje omitido)` y la pila `archivo:línea in función` (`FormatoSinDatos`); con `DEBUG`, completo y una vez |
+| Otros registros de Django (`404`, `django.security`) | salida estándar | no salen |
+| `WARNING` de otras bibliotecas | salida estándar | salida de errores (`logging.lastResort`) |
+| Accesos de Gunicorn y nginx | con la *query string* y el `Referer` | método, ruta, código, tamaño y navegador |
+
+**Cómo se depura un error:**
+1. La línea de acceso da la hora y la ruta.
+2. La salida de errores da el tipo y la línea de código.
+3. Se reproduce con el mock y `DEBUG`.
+4. Si depende de los datos reales, se consulta en el propio servidor con `make restore-ensayo`, sin sacar los datos.
+
+**La *query string* sí filtraba nombres.** El buscador de Residentes del panel (`/admin/entidades/residente/?q=…`) busca por apellido y nombre. Por eso:
+- Gunicorn usa `--access-logformat` con `%(U)s`;
+- nginx usa `log_format sin_consulta`, con un `access_log` en cada `server`, porque el del puerto 80 heredaba el formato `main`.
+
+**Los estáticos:** `expires -1` (`Cache-Control: no-cache`, revalidación y `304`). `ManifestStaticFilesStorage` se descartó porque su `collectstatic` falla por los `.map` de `vendor/`.
+
+**Resultados:**
+- `test_registro.py` (11 tests), `tests/test_nginx.py` y `tests/test_dockerfile.py`, congelados y con la huella intacta;
+- suite del CI: 803 passed y cobertura del 99,08 %;
+- `tests/`: 192 passed;
+- en vivo, ninguna marca de búsqueda en `docker compose logs nginx web`, y `304` en `app.css`.
+
+**Queda en `pendientes.md`:** el registro de errores de nginx conserva la *query string* en sus líneas de `502`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3151,7 +3193,7 @@ No agrega dependencias nuevas.
 
 5. **Autorización.** El servicio no decide permisos: las vistas usan `PermissionRequiredMixin` con `inventario.add_movimiento` (sección 2.5). El servicio recibe `usuario` solo para registrar quién hizo el movimiento.
 
-6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})` con `transaction.on_commit` (un movimiento revertido no deja evento), sin nombres de residentes (LFPDPPP). `LOGGING` escribe los `INFO` de `apps` en la salida estándar con esos identificadores (`config/registro.py`).
+6. **Registro de eventos:** `logger.info("movimiento_registrado", extra={"movimiento_id", "tipo", "usuario_id"})` con `transaction.on_commit` (un movimiento revertido no deja evento), sin nombres de residentes (LFPDPPP). `LOGGING` escribe los `INFO` de `apps` en la salida estándar con esos identificadores (`config/registro.py`). Desde HB-10, por un manejador del logger `apps`: la raíz no tiene manejadores.
 
 **Fuera de alcance:** formularios, vistas y plantillas de HU-01 (TK-04), la API V2 y la idempotencia por `Idempotency-Key`. En el MVP el doble envío se resuelve en la pantalla (sección 4.1).
 
