@@ -1,9 +1,11 @@
-"""Integración de TK-01, TK-02, TK-03, TK-04, TK-06 y TK-07 (readme, sección 6; integracion.md).
+"""Integración de TK-01, TK-02, TK-03, TK-04, TK-05, TK-06 y TK-07.
+
+Escenarios de la sección 6 del readme y de integracion.md.
 
 Cada escenario registra Movimientos con services.py (TK-02), sobre el esquema y los permisos de
 app_user (TK-01), y comprueba lo que muestra la pantalla de Existencias (TK-03): Vista →
-Servicio → Base de datos → v_conciliacion_existencia. Los 2 últimos escenarios registran desde
-los formularios de TK-04 (Entrada, Baja y corrección por HTTP). Toda la base se usa como app_user
+Servicio → Base de datos → v_conciliacion_existencia. Los escenarios 6 y 7 registran desde los
+formularios de TK-04 (Entrada, Baja y corrección por HTTP). Toda la base se usa como app_user
 (como_app_user, punto de integración 4), y al terminar cada test la conciliación queda vacía
 (punto de integración 8).
 
@@ -50,6 +52,13 @@ detalle del conteo 2 tiene una sola línea data-test="registrado", la del rengl�
 _LoRegistrado, un html.parser mínimo. Rojo esperado: solo la comparación del texto (hoy la
 línea dice "Registrado: 2 de 2 dosis · completo"); el 302 a /conteos/2/ ya pasa (lo implementó
 tk-07-ajustes-revision-2), y los otros 8 escenarios siguen en verde.
+
+TK-05, escenario 10 (test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada): después de una
+entrada de 30 Eutirox a Carmen con el servicio de TK-02, GET /api/v1/existencias?entidad_id=103
+(TK-05) y la pantalla de Existencias filtrada por Carmen (TK-03) dan lo mismo: Eutirox 63, Exelon
+3 y Paracetamol 14, y v_conciliacion_existencia queda vacía. La ruta de la API se resuelve dentro
+del test. Rojo esperado: NoReverseMatch ('api' is not a registered namespace) solo en ese test;
+los 9 escenarios anteriores siguen en verde.
 """
 
 from decimal import Decimal
@@ -448,4 +457,37 @@ def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
     fila = next(f for f in vuelta.context["filas"] if f.renglon.medicamento == losartan)
     assert fila.resumen == resumen
     assert lo_registrado(vuelta) == [(str(losartan.pk), resumen)], lo_registrado(vuelta)
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+
+
+# ---------------------------------------------------------------------------------------------
+# Integración de TK-05: services.py (TK-02) → base (TK-01) → API de Existencias (TK-05) y
+# pantalla de Existencias (TK-03) → v_conciliacion_existencia (readme, sección 6, prueba de
+# integración, escenario 10).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada(cliente, demo):
+    # Scenario: Después de una entrada (TK-05, criterio 10; escenario 10); Scenario de HU-02: La
+    # API devuelve lo mismo que la pantalla
+    api = reverse("api:existencias")  # dentro del test: en el rojo solo falla este escenario
+    carmen = demo.carmen.pk
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Eutirox"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+
+    respuesta = cliente.get(api, {"entidad_id": carmen})
+    assert respuesta.status_code == 200
+    en_api = [
+        (r["entidad"]["id"], r["medicamento"]["nombre_comercial"], Decimal(str(r["saldo"])))
+        for r in respuesta.json()["resultados"]
+    ]
+    esperado = [(carmen, "Eutirox", 63), (carmen, "Exelon", 3), (carmen, "Paracetamol", 14)]
+    assert en_api == esperado
+    assert pantalla(cliente, entidad=carmen) == esperado
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)

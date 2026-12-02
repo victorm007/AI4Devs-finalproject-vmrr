@@ -74,6 +74,7 @@ def buscar_existencias(
       f_unaccent(lower(...)) para que use su índice trigram (ADR-0017, sección 3.3).
     - Solo Medicamentos del catálogo vigente y, salvo incluir_sin_saldo, saldos mayores a 0.
     - Un filtro en None (o q vacío) no filtra.
+    - entidad, medicamento y principio_activo aceptan la instancia o su id (la API pasa ids).
     """
     existencias = Existencia.objects.select_related(
         "entidad", "entidad__residente", "medicamento", "medicamento__presentacion"

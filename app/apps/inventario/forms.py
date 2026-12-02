@@ -293,8 +293,9 @@ class FiltroExistenciasForm(forms.Form):
     """Filtros de la pantalla de Existencias (HU-02).
 
     Los nombres de los campos son los argumentos de buscar_existencias (selectors.py): la
-    vista y la API (TK-05) llaman a buscar_existencias(**form.cleaned_data). Ninguno es
-    obligatorio: sin filtros, la consulta trae todo lo que tiene saldo.
+    vista llama a buscar_existencias(**form.cleaned_data); la API (TK-05) usa los mismos
+    nombres desde ConsultaExistencias, con ids. Ninguno es obligatorio: sin filtros, la
+    consulta trae todo lo que tiene saldo.
     """
 
     q = forms.CharField(

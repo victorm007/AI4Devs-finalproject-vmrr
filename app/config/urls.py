@@ -22,4 +22,5 @@ urlpatterns = [
     ),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),  # solo POST
     path("admin/", admin.site.urls),
+    path("api/v1/", include("apps.api.urls")),  # API REST de solo lectura (TK-05, ADR-0019)
 ]

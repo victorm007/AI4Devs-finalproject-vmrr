@@ -1,0 +1,62 @@
+"""Vistas de la API REST del MVP: solo GET y sin lógica (readme, sección 4.7; ADR-0019).
+
+Cada vista valida sus parámetros con un serializer de consulta y llama a un selector. No decide
+reglas de negocio, no arma SQL y no escribe (ADR-0011).
+"""
+
+from django.utils.cache import add_never_cache_headers
+from rest_framework import exceptions
+from rest_framework.generics import ListAPIView
+
+from apps.inventario import selectors
+
+from .paginacion import PaginacionHogar
+from .serializers import ConsultaExistencias, ExistenciaSerializer
+
+
+class ConsultaApiMixin:
+    """Lo común a las consultas del MVP (punto de integración 20: lo reutilizan TK-10 y TK-08).
+
+    - Solo GET y HEAD. Cualquier otro método responde 405 antes de autenticar: con o sin
+      sesión, y sin pedir el token CSRF (DRF autentica antes de mirar el método).
+    - Ninguna respuesta se guarda en el navegador ni en un proxy (no-store): llevan nombres de
+      Residentes, como las pantallas (ADR-0021).
+    - validar_consulta valida los parámetros con consulta_class, en un solo 400 con todos los
+      errores, y deja el resultado en self.consulta, que lee PaginacionHogar.
+    """
+
+    http_method_names = ["get", "head"]
+    pagination_class = PaginacionHogar
+    consulta_class = None
+
+    def perform_authentication(self, request):
+        if request.method.lower() not in self.http_method_names:
+            raise exceptions.MethodNotAllowed(request.method)
+        super().perform_authentication(request)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        add_never_cache_headers(response)
+        return response
+
+    def validar_consulta(self):
+        consulta = self.consulta_class(data=self.request.query_params)
+        consulta.is_valid(raise_exception=True)
+        self.consulta = consulta.validated_data
+        return consulta
+
+
+class ExistenciasApi(ConsultaApiMixin, ListAPIView):
+    """GET /api/v1/existencias (sección 4.5; casos 1 a 6 y 16 de la sección 4.6).
+
+    Ejemplo, con el mock recién cargado (Losartán es el principio activo 2):
+    ?principio_activo_id=2 -> total 3: Hogar · Losartán 20, José Luis · Cozaar 32 y
+    José Luis · Losartán 10, en el orden de la pantalla (buscar_existencias, punto 9).
+    """
+
+    consulta_class = ConsultaExistencias
+    serializer_class = ExistenciaSerializer
+
+    def get_queryset(self):
+        consulta = self.validar_consulta()
+        return selectors.buscar_existencias(**consulta.argumentos_del_selector())

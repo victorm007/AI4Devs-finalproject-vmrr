@@ -3181,6 +3181,43 @@ Con esto, TK-07 queda cerrado. Sigue TK-05.
 
 ---
 
+## Prompt 109 — Usuario
+
+Hola, implementar TK-05
+
+---
+
+## Respuesta 109 — Claude
+
+Seguí la skill `implementar-ticket` y me detuve en el plan. Solo escribí el cambio de OpenSpec `tk-05-api-existencias` (válido con `--strict`).
+
+- **La guía seguía cuadrando** con el código que dejó TK-07.
+- **Versiones propuestas:** `djangorestframework` 3.18.3, `jsonschema` 4.26.0 y `PyYAML` 6.0.4.
+- **3 comprobaciones más que la guía:** ningún parámetro inválido consulta `existencia`, un `q` de solo espacios equivale a omitirlo y el `detail` dice cuántos errores hay.
+- **Pendientes:** se atiende la validación de `q`; los 3 de la V2 siguen esperando.
+
+---
+
+## Prompt 110 — Usuario
+
+apruebo
+
+---
+
+## Respuesta 110 — Claude
+
+TK-05 quedó implementado: `GET /api/v1/existencias` da lo mismo que la pantalla.
+
+- **Rojo:** el esperado. Fallaban los tests de vista (`NoReverseMatch`), los de errores (`ModuleNotFoundError`) y solo el escenario 10. `test_contrato.py` y el test de los ids nacieron en verde, como decía el plan.
+- **Verde, con los 8 archivos congelados intactos:** 1080 tests (1 omitido, que comprueba el CI), 11 lentos y 44 e2e. Cobertura: 99.48 % en `apps/api` y 99.08 % en `apps/`.
+- **Prueba de humo por nginx:** `401` sin sesión, 3 renglones de Losartán, `400` con `LONGITUD_INVALIDA`, `405` al `POST` sin token y `no-store`.
+- **Desviación de la guía:** `LOCALE_PATHS` en `config/settings/base.py`. Las traducciones de `rest_framework` cambiaban 5 textos de las pantallas y 8 tests de `inventario` fallaban. Comparé el catálogo `es-mx`: con el ajuste, ningún texto cambia.
+- **Corrección en la guía:** el comando que cuenta los 8 archivos de la API daba 7, porque su filtro ocultaba el `__init__.py` vacío.
+- **A `pendientes.md`:** un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro.
+- **Un tropiezo mío:** reinicié `web` para la prueba de humo mientras corría la suite, y la repetí completa.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3304,7 +3341,7 @@ flowchart LR
 |---|---|---|---|---|
 | `app/conftest.py`, `app/pruebas.py` | Agrega los *fixtures* y `saldo` | Solo los usa | Solo los usa | Los crea HB-03 (`conftest.py` vacío y `ejecutar_sql`). Después, solo TK-01 los modifica, salvo TK-05, que agrega a `pruebas.py` el *helper* de los tests de contrato (`validar_esquema`, `validar_contrato` y `validar_problema`, sección 4.7 y punto de integración 20). Un *fixture* nuevo se pide en el PR de TK-01 o en uno propio |
 | `apps/inventario/migrations/` | `0001` a `0004` | — | — | TK-02 y TK-03 no crean migraciones. Si alguno la necesita, se renumera después del *rebase* |
-| `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). TK-05 agrega `rest_framework`, `apps.api` y el bloque `REST_FRAMEWORK`. Cambios en bloques distintos |
+| `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). TK-05 agrega `rest_framework`, `apps.api`, el bloque `REST_FRAMEWORK` y `LOCALE_PATHS`, para que los textos de Django no cambien con las traducciones de `rest_framework`. Cambios en bloques distintos |
 | `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
 | `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, `hb-10-registro-db-y-errores` agrega el `command` de `db` (`log_error_verbosity=terse` y `log_min_error_statement=panic`), y la parte A cambia en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
@@ -3951,6 +3988,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. Falta lo que va en el PR: la salida de la prueba de humo y el aviso a TK-10 y TK-08.
+
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
 **Descripción técnica**
@@ -3971,6 +4010,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    - Solo `JSONRenderer`, `JSONParser` y una negociación que siempre responde JSON (`SoloJson`): sin API navegable, sin `?format=` y sin `406`.
    - `COERCE_DECIMAL_TO_STRING: False`: el saldo sale como número JSON, como pide el esquema `Saldo`.
    - `EXCEPTION_HANDLER`: `apps.api.errores.manejador_de_errores`.
+   - `LOCALE_PATHS` con las traducciones de Django: sin ellas, las de `rest_framework` cambian 5 textos en las pantallas ("Este campo es obligatorio." pasaría a "Este campo es requerido.").
 
 2. **Errores** (`apps/api/errores.py`). Toda excepción sale como Problem Details (RFC 9457), con `application/problem+json`, el `type`, el `title` y el `code` de la sección 4.4:
 
@@ -4015,20 +4055,20 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - Cambiar `openapi.yaml` o la pantalla de Existencias.
 
 **Criterios de aceptación** (con el mock de la sección 3.4; los casos 1 a 6 y 16 de la sección 4.6 y el Gherkin "La API devuelve lo mismo que la pantalla" de HU-02)
-- [ ] Sin sesión, `GET /api/v1/existencias` responde `401 NO_AUTENTICADO` en `application/problem+json`, con `WWW-Authenticate` (caso 1).
-- [ ] Como `consulta.demo` (solo lectura), responde `200` con las 12 Existencias con saldo, en el orden de la pantalla, `total: 12`, `pagina: 1` y `por_pagina: 20` (caso 2). `operador.demo` también consulta.
-- [ ] `?principio_activo_id=2` (Losartán, con el mock recién cargado; los tests buscan su id por nombre, porque no es fijo entre tests) da `total: 3`: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10. Cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` (número) y `actualizado_en` con `-06:00` (caso 3).
-- [ ] `?entidad_id=103` da Eutirox 33, Exelon 3 y Paracetamol 14 (caso 4), y `?entidad_id=1&incluir_sin_saldo=true`, `total: 5` con Tempra 0 (caso 5).
-- [ ] `?q=losartan` da los mismos 3 renglones, sin Hyzaar, y `?q=ACIDO`, Aspirina Protect: sin mayúsculas ni acentos.
-- [ ] `?q=lo` responde `400 VALIDACION` con `errores = [{campo: q, codigo: LONGITUD_INVALIDA, mensaje: "La búsqueda requiere al menos 3 caracteres."}]` y no consulta `existencia` (caso 6). Lo mismo con un `q` de 3 marcas diacríticas sueltas o de 101 caracteres.
-- [ ] `entidad_id=abc` da `TIPO_INVALIDO`; `entidad_id=0` y un id mayor que 2^63 − 1, `VALOR_FUERA_DE_RANGO`; `por_pagina=500`, `VALOR_FUERA_DE_RANGO`; `incluir_sin_saldo=quizas`, `TIPO_INVALIDO`. Varios errores a la vez van en un solo `400`, uno por parámetro.
-- [ ] `?por_pagina=5&pagina=3` da Exelon y Paracetamol de Carmen con `total: 12`; `pagina=4`, `resultados` vacíos con `total: 12`. `entidad_id=999` da `200` con `total: 0`, y un parámetro vacío equivale a omitirlo.
-- [ ] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
-- [ ] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
-- [ ] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
-- [ ] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
-- [ ] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
-- [ ] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
+- [x] Sin sesión, `GET /api/v1/existencias` responde `401 NO_AUTENTICADO` en `application/problem+json`, con `WWW-Authenticate` (caso 1).
+- [x] Como `consulta.demo` (solo lectura), responde `200` con las 12 Existencias con saldo, en el orden de la pantalla, `total: 12`, `pagina: 1` y `por_pagina: 20` (caso 2). `operador.demo` también consulta.
+- [x] `?principio_activo_id=2` (Losartán, con el mock recién cargado; los tests buscan su id por nombre, porque no es fijo entre tests) da `total: 3`: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10. Cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` (número) y `actualizado_en` con `-06:00` (caso 3).
+- [x] `?entidad_id=103` da Eutirox 33, Exelon 3 y Paracetamol 14 (caso 4), y `?entidad_id=1&incluir_sin_saldo=true`, `total: 5` con Tempra 0 (caso 5).
+- [x] `?q=losartan` da los mismos 3 renglones, sin Hyzaar, y `?q=ACIDO`, Aspirina Protect: sin mayúsculas ni acentos.
+- [x] `?q=lo` responde `400 VALIDACION` con `errores = [{campo: q, codigo: LONGITUD_INVALIDA, mensaje: "La búsqueda requiere al menos 3 caracteres."}]` y no consulta `existencia` (caso 6). Lo mismo con un `q` de 3 marcas diacríticas sueltas o de 101 caracteres.
+- [x] `entidad_id=abc` da `TIPO_INVALIDO`; `entidad_id=0` y un id mayor que 2^63 − 1, `VALOR_FUERA_DE_RANGO`; `por_pagina=500`, `VALOR_FUERA_DE_RANGO`; `incluir_sin_saldo=quizas`, `TIPO_INVALIDO`. Varios errores a la vez van en un solo `400`, uno por parámetro.
+- [x] `?por_pagina=5&pagina=3` da Exelon y Paracetamol de Carmen con `total: 12`; `pagina=4`, `resultados` vacíos con `total: 12`. `entidad_id=999` da `200` con `total: 0`, y un parámetro vacío equivale a omitirlo.
+- [x] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
+- [x] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
+- [x] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
+- [x] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
+- [x] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
+- [x] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
 
 **Pruebas**
 - `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla, el usuario sin grupo y el `500`.
@@ -4040,11 +4080,11 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
 - [x] La guía reconciliada con el cierre de HB-10, parte A (sección 0.5), antes de implementar.
-- [ ] Cobertura ≥ 95 % de `apps/api`, con ramas.
-- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
+- [x] Cobertura ≥ 95 % de `apps/api`, con ramas.
+- [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [ ] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
-- [ ] El cambio de OpenSpec con la *capability* nueva `api` y el requisito MODIFIED "Servicio web disponible" de `infraestructura` (el montaje de `docs/api`).
-- [ ] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10.
+- [x] El cambio de OpenSpec con la *capability* nueva `api` y el requisito MODIFIED "Servicio web disponible" de `infraestructura` (el montaje de `docs/api`).
+- [x] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10.
 - [ ] El PR avisa a TK-10 y TK-08 del punto de integración 20.
 
 **Riesgos**
@@ -4121,7 +4161,7 @@ No hay dependencias nuevas.
 **Fuera de alcance:**
 - Las pantallas del conteo, el resaltado de las diferencias, los movimientos del período de un renglón y "Registrar baja/entrada" (TK-07).
 - El conteo impreso (TK-11).
-- La API de conteos (`/conteos`, V2) y los textos de sus `detail` de ejemplo en `openapi.yaml`, que no coinciden con los mensajes del servicio (pendiente de TK-05).
+- La API de conteos (`/conteos`, V2) y los textos de sus `detail` de ejemplo en `openapi.yaml`, que no coinciden con los mensajes del servicio (pendiente de la API V2).
 - Quitar un renglón capturado por error (`DELETE /conteos/{id}/detalles/{medicamento_id}`, V2): en el MVP se recaptura.
 - Un selector para la consulta 2b (historial de diferencias de un medicamento): ninguna pantalla del MVP lo usa. El test de su plan usa la consulta completa de la sección 3.3, y elegir entre sus 2 índices con datos reales queda para quien la use (V2).
 - El formato estricto de la cantidad contada (solo dígitos ASCII y un punto): lo pone el campo de la captura de TK-07, como `CantidadField` en TK-04.
@@ -4264,7 +4304,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - La API de conteos (`/api/v1/conteos`, V2).
 - Quitar un renglón capturado (V2): en el MVP se recaptura.
 - Marcar una diferencia como "resuelta": el conteo es la evidencia de lo que se encontró, y los Movimientos, de cómo se resolvió (HU-03).
-- Las reglas de formato de la cantidad dentro de `conteos/services.py`, que esperan a la API V2 (pendiente de TK-05).
+- Las reglas de formato de la cantidad dentro de `conteos/services.py`, que esperan a la API V2 (`pendientes.md`, "API V2").
 
 **Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-03 que dependen de la pantalla)
 - [x] Como `operador.demo`, iniciar un conteo de Carmen del 1 al 31 de octubre de 2026 lleva a su detalle `EN_PROCESO`, con Eutirox, Exelon y Paracetamol pendientes y sin lo registrado.

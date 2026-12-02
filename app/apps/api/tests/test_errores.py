@@ -1,0 +1,151 @@
+"""manejador_de_errores: cada excepción sale como Problem Details (readme, sección 4.4).
+
+Sin HTTP ni base de datos: se llama al manejador con una petición armada, como lo hace DRF
+(APIView.handle_exception). Las respuestas reales las prueba test_views_existencias.py.
+
+Rojo esperado: ModuleNotFoundError: No module named 'apps.api.errores'.
+"""
+
+import logging
+import re
+
+import pytest
+from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
+from django.http import Http404
+from django.test import RequestFactory
+from rest_framework import exceptions
+from rest_framework.exceptions import ErrorDetail
+
+from apps.api.errores import manejador_de_errores
+from pruebas import validar_esquema
+
+RUTA = "/api/v1/existencias"
+
+
+def manejar(exc, metodo="get"):
+    """La respuesta del manejador, validada contra Problema de openapi.yaml."""
+    request = getattr(RequestFactory(), metodo)(RUTA)
+    respuesta = manejador_de_errores(exc, {"request": request, "view": None})
+    assert respuesta.content_type == "application/problem+json"
+    validar_esquema(respuesta.data, "/components/schemas/Problema")
+    assert respuesta.data["instance"] == RUTA
+    return respuesta
+
+
+@pytest.mark.parametrize(
+    ("exc", "status", "code", "final_del_tipo", "titulo"),
+    [
+        (exceptions.NotAuthenticated(), 401, "NO_AUTENTICADO", "no-autenticado", "No autenticado"),
+        (exceptions.PermissionDenied(), 403, "SIN_PERMISO", "sin-permiso", "Sin permiso"),
+        (PermisoDenegadoDjango(), 403, "SIN_PERMISO", "sin-permiso", "Sin permiso"),
+        (exceptions.NotFound(), 404, "NO_ENCONTRADO", "no-encontrado", "No encontrado"),
+        (Http404(), 404, "NO_ENCONTRADO", "no-encontrado", "No encontrado"),
+        (
+            exceptions.MethodNotAllowed("POST"),
+            405,
+            "METODO_NO_PERMITIDO",
+            "metodo-no-permitido",
+            "Método no permitido",
+        ),
+        (
+            exceptions.Throttled(wait=60),
+            429,
+            "DEMASIADOS_INTENTOS",
+            "demasiados-intentos",
+            "Demasiados intentos",
+        ),
+    ],
+    ids=["401", "403", "403-de-django", "404", "http404", "405", "429"],
+)
+def test_cada_excepcion_con_su_problema(exc, status, code, final_del_tipo, titulo):
+    # Scenario: Cada error con su code (TK-05, criterio 11)
+    r = manejar(exc)
+    assert r.status_code == status
+    assert r.data["type"] == f"https://hogar.example/errores/{final_del_tipo}"
+    assert (r.data["title"], r.data["status"], r.data["code"]) == (titulo, status, code)
+
+
+def test_los_textos_del_detail():
+    assert manejar(exceptions.NotAuthenticated()).data["detail"] == "Inicie sesión para continuar."
+    no_existe = exceptions.NotFound("No existe la entidad 999.")  # así lo lanzará TK-08
+    assert manejar(no_existe).data["detail"] == "No existe la entidad 999."
+    assert manejar(exceptions.MethodNotAllowed("POST"), metodo="post").data["detail"] == (
+        "La API del MVP es de solo lectura: el método POST no está permitido."
+    )
+
+
+def test_las_cabeceras_del_401_y_del_429():
+    sin_sesion = exceptions.NotAuthenticated()
+    sin_sesion.auth_header = 'Session realm="api"'  # lo pone DRF con SesionDjango
+    assert manejar(sin_sesion).headers["WWW-Authenticate"] == 'Session realm="api"'
+    assert manejar(exceptions.Throttled(wait=60)).headers["Retry-After"] == "60"
+
+
+@pytest.mark.parametrize(
+    ("codigo_drf", "codigo"),
+    [
+        ("required", "CAMPO_REQUERIDO"),
+        ("null", "CAMPO_REQUERIDO"),
+        ("blank", "CAMPO_VACIO"),
+        ("invalid", "TIPO_INVALIDO"),
+        ("max_string_length", "TIPO_INVALIDO"),
+        ("min_value", "VALOR_FUERA_DE_RANGO"),
+        ("max_value", "VALOR_FUERA_DE_RANGO"),
+        ("min_length", "LONGITUD_INVALIDA"),
+        ("max_length", "LONGITUD_INVALIDA"),
+        ("invalid_choice", "OPCION_INVALIDA"),
+        ("null_characters_not_allowed", "FORMATO_INVALIDO"),
+    ],
+)
+def test_codigos_de_campo(codigo_drf, codigo):
+    exc = exceptions.ValidationError({"q": [ErrorDetail("Mensaje.", code=codigo_drf)]})
+    r = manejar(exc)
+    assert r.status_code == 400
+    assert r.data["code"] == "VALIDACION"
+    assert r.data["errores"] == [{"campo": "q", "codigo": codigo, "mensaje": "Mensaje."}]
+    assert r.data["detail"] == "La petición tiene 1 error de validación."
+
+
+def test_varios_errores_y_un_error_sin_campo():
+    varios = exceptions.ValidationError(
+        {
+            "entidad_id": [ErrorDetail("A.", code="invalid")],
+            "q": [ErrorDetail("B.", code="min_length")],
+        }
+    )
+    assert manejar(varios).data["detail"] == "La petición tiene 2 errores de validación."
+    sin_campo = manejar(exceptions.ValidationError("C."))
+    assert sin_campo.data["errores"] == [
+        {"campo": "non_field_errors", "codigo": "TIPO_INVALIDO", "mensaje": "C."}
+    ]
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ValueError("dato interno de Carmen Torres Vega"),
+        exceptions.APIException(),  # status 500 de DRF
+        exceptions.NotAcceptable(),  # 406: el contrato no lo tiene (decisión 11)
+    ],
+    ids=["excepcion-de-python", "apiexception-500", "status-no-previsto"],
+)
+def test_un_error_inesperado_no_expone_detalles(exc, caplog):
+    # Scenario: Error inesperado (TK-05, criterio 12)
+    with caplog.at_level(logging.ERROR, logger="apps.api"):
+        r = manejar(exc)
+    assert (r.status_code, r.data["code"]) == (500, "ERROR_INTERNO")
+    coincidencia = re.fullmatch(
+        r"Ocurrió un error inesperado\. Referencia ([0-9a-f]{6})\.", r.data["detail"]
+    )
+    assert coincidencia
+    assert "Carmen" not in str(r.data)
+    (registro,) = [x for x in caplog.records if x.getMessage() == "error_interno_api"]
+    assert registro.name == "apps.api.errores"
+    assert registro.referencia == coincidencia.group(1)  # la misma referencia en el registro
+    assert registro.exc_info[1] is exc  # con su traza
+    # Lo que de verdad sale por el manejador consola de apps (FormatoConDatos, HB-10): la
+    # referencia y el tipo de la excepción, sin su mensaje
+    (consola,) = logging.getLogger("apps").handlers
+    salida = consola.format(registro)
+    assert f"referencia={coincidencia.group(1)}" in salida
+    assert type(exc).__name__ in salida and "Carmen" not in salida

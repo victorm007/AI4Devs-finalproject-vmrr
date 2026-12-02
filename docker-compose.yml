@@ -58,6 +58,7 @@ services:
       DB_PASSWORD: ${DB_APP_PASSWORD:?Falta DB_APP_PASSWORD en .env}
     volumes:
       - ./app:/app                 # el código del repositorio (makemigrations escribe aquí)
+      - ./docs/api:/docs/api:ro    # el contrato OpenAPI, para los tests de contrato (TK-05)
       - static:/app/staticfiles    # collectstatic escribe; nginx (HB-04) lo lee
     depends_on:
       db:

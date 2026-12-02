@@ -169,7 +169,7 @@ El servicio `web` DEBE (MUST) arrancar después de que `db` esté sana y atender
 
 - **GIVEN** el servicio `web` corriendo
 - **WHEN** se ejecuta `python manage.py check` en `web`
-- **THEN** la salida es `System check identified no issues (0 silenced).`
+- **THEN** la salida es `System check identified no issues (1 silenced).`
 
 #### Scenario: Gunicorn atiende peticiones (HB-02, criterio 2)
 
@@ -183,8 +183,15 @@ El servicio `web` DEBE (MUST) arrancar después de que `db` esté sana y atender
 - **GIVEN** el servicio `web` corriendo
 - **WHEN** se inspecciona su configuración
 - **THEN** está en las redes `frontend` y `backend`
-- **AND** monta `./app` en `/app` y el volumen `static` en `/app/staticfiles`
+- **AND** monta `./app` en `/app`, el volumen `static` en `/app/staticfiles` y `./docs/api` en `/docs/api`, de solo lectura (TK-05)
 - **AND** espera a que `db` esté `healthy`
+
+#### Scenario: El contrato de la API dentro del contenedor (TK-05, descripción técnica)
+
+- **GIVEN** el servicio `web` corriendo
+- **WHEN** se lee `/docs/api/openapi.yaml` y se intenta crear un archivo en `/docs/api`
+- **THEN** la primera línea es `openapi: 3.2.0`
+- **AND** la escritura falla, porque el montaje es de solo lectura
 
 ### Requirement: Proceso web sin privilegios
 

@@ -327,6 +327,15 @@ REST_FRAMEWORK = {
 }
 ```
 
+Y en la sección de idioma, después de `USE_I18N` (con `import django` arriba del archivo). **Se descubrió al implementar:** `rest_framework` trae su propio catálogo en español y, como app instalada, cambiaba 5 textos de Django en todas las pantallas. Por eso fallaban 8 tests de `inventario`:
+
+```python
+# Las traducciones de Django, por encima de las de las apps instaladas. Sin esto, rest_framework
+# (TK-05) cambia 5 textos de Django en todas las pantallas: "Este campo es obligatorio." pasaría a
+# "Este campo es requerido.". Los textos propios de rest_framework siguen en español.
+LOCALE_PATHS = [Path(django.__file__).parent / "conf" / "locale"]
+```
+
 `app/apps/api/drf.py`:
 
 ```python
@@ -1623,7 +1632,7 @@ dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 git grep --untracked -nE "services|\.(create|update|delete|bulk_create|save)\(|select_for_update" \
     -- app/apps/api ':!*/tests/*'
 # (sin resultados)
-git ls-files --cached --others --exclude-standard -- app/apps/api ':!*/tests/*' | wc -l
+git ls-files --cached --others --exclude-standard -- app/apps/api | grep -v /tests/ | wc -l
 # 8   (los 8 archivos de la sección 1, fuera de tests/: el grep de arriba sí los recorrió)
 
 # 5. Django, migraciones y contrato
@@ -1671,13 +1680,13 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/existencias" | grep -iE "^(cache
 
 ## 6. Lista para el *pull request*
 
-- [ ] Si hubo commits de infraestructura después de `eb44355` (`docker-compose.yml`, `Makefile`, `LOGGING`, `ci.yml`), la sección 0.5 se repasó contra ellos.
-- [ ] Todos los comandos de la sección 5 dan el resultado esperado.
-- [ ] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 5) están marcados.
+- [x] Si hubo commits de infraestructura después de `eb44355` (`docker-compose.yml`, `Makefile`, `LOGGING`, `ci.yml`), la sección 0.5 se repasó contra ellos.
+- [x] Todos los comandos de la sección 5 dan el resultado esperado.
+- [x] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 5) están marcados.
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] La descripción del PR incluye la salida de la cobertura y de la prueba de humo, y explica en 2 líneas las trampas 1 y 2 (401 y 405).
 - [ ] El PR avisa a TK-10 y TK-08 del punto de integración 20: `ConsultaApiMixin`, `ConsultaPaginada`, `PaginacionHogar`, `manejador_de_errores` (los `NotFound` con su `detail`) y `validar_contrato` y `validar_problema`.
-- [ ] Los pendientes de TK-05 de `pendientes.md` atendidos o movidos a "API V2 (sin ticket)"; el de Swagger UI, en TK-10.
+- [x] Los pendientes de TK-05 de `pendientes.md` atendidos o movidos a "API V2 (sin ticket)"; el de Swagger UI, en TK-10.
 
 ## 7. Si te bloqueas
 
@@ -1688,6 +1697,7 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/existencias" | grep -iE "^(cache
 | `AttributeError: 'ExistenciasApi' object has no attribute 'format_kwarg'` en un 405 | Lanzaste `MethodNotAllowed` en `initial`, antes de la negociación | Lánzalo en `perform_authentication`, no en `initial` ni en `dispatch` |
 | `"saldo": "20.00"` en la respuesta | Falta `COERCE_DECIMAL_TO_STRING: False` | Paso 3 |
 | `?principio_activo_id=2` da `total: 0` en un test, aunque pasa si se corre solo | Los ids de los principios activos no son fijos: el mock no reajusta su secuencia, y las secuencias no se revierten entre tests | El *fixture* `losartan_id` (sección 3, la nota de los datos) |
+| Un test de formularios espera "Este campo es obligatorio." y recibe "Este campo es requerido." | El catálogo de `rest_framework` reemplaza textos de Django | `LOCALE_PATHS` con las traducciones de Django (paso 3) |
 | Un comando con `/docs/api/...` falla en Git Bash con una ruta `C:/Program Files/Git/...` | MSYS convierte las rutas absolutas antes de pasarlas a `docker` | `MSYS_NO_PATHCONV=1` delante del comando (sección 0.2) |
 | `FileNotFoundError: No existe /docs/api/openapi.yaml` | El contenedor `web` no se recreó con el montaje | `docker compose up -d` (o `make actualizar`) y el comando de comprobación del paso 1 |
 | `PointerToNowhere` o `Unresolvable` al validar | La URI del registro no es jerárquica, o el puntero no escapa `/` | `URI_CONTRATO` con `https://` y `_escapar` para la ruta y el tipo de contenido (sección 3.1) |

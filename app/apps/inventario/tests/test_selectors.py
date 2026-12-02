@@ -38,6 +38,10 @@ baja 15 que en UTC ya es de octubre, cada límite solo, date.max, N+1 y el EXPLA
 (historial_movimientos() got an unexpected keyword argument 'desde' o 'hasta') en cada test nuevo,
 salvo test_historial_sin_periodo_no_cambia, que nace en verde: es de regresión (sin desde ni
 hasta, el historial de TK-04 no cambia).
+
+TK-05: test_buscar_existencias_acepta_ids comprueba que buscar_existencias da lo mismo con el id
+que con la instancia, porque la API pasa los ids de su consulta (punto de integración 9). Nace en
+verde: es de regresión, porque el ORM ya acepta un id donde espera una instancia.
 """
 
 from datetime import UTC, date
@@ -304,6 +308,23 @@ def test_solo_medicamentos_del_catalogo_vigente(como_app_user):
 def test_sin_resultados(como_app_user):
     # Scenario: Sin resultados (HU-02; TK-03, criterio 6)
     assert filas(buscar_existencias(q="ibuprofeno")) == []
+
+
+def test_buscar_existencias_acepta_ids(como_app_user):
+    # Punto de integración 9: la API (TK-05) pasa los ids de su consulta
+    # Regresión: nace en verde, porque el ORM acepta un id donde espera una instancia
+    demo = como_app_user
+    de_carmen = list(buscar_existencias(entidad=demo.carmen))
+    assert len(de_carmen) == 3  # control: no se comparan 2 listas vacías
+    assert list(buscar_existencias(entidad=demo.carmen.pk)) == de_carmen
+    losartan = demo.med["Losartán"]
+    del_medicamento = list(buscar_existencias(medicamento=losartan))
+    assert len(del_medicamento) == 2
+    assert list(buscar_existencias(medicamento=losartan.pk)) == del_medicamento
+    principio = losartan.principios_activos.get()
+    del_principio = list(buscar_existencias(principio_activo=principio))
+    assert len(del_principio) == 3
+    assert list(buscar_existencias(principio_activo=principio.pk)) == del_principio
 
 
 # ---------------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+import django
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # la carpeta app/
@@ -32,6 +33,7 @@ INSTALLED_APPS = [
     "django.contrib.postgres",  # índices GIN/BRIN y restricciones de exclusión (HB-05 y HB-07)
     "axes",  # bloqueo por intentos fallidos (readme, sección 2.5; HB-08)
     "django_htmx",  # request.htmx y respuestas HTMX (TK-03)
+    "rest_framework",  # API REST de solo lectura (TK-05, ADR-0019)
     # Apps del proyecto (readme, sección 2.3)
     "apps.accounts",
     "apps.catalogo",
@@ -39,6 +41,7 @@ INSTALLED_APPS = [
     "apps.pautas",
     "apps.inventario",
     "apps.conteos",
+    "apps.api",
 ]
 
 AUTH_USER_MODEL = "accounts.Usuario"
@@ -105,6 +108,19 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inventario:existencias"  # la página de inicio tras el login (TK-03)
 LOGOUT_REDIRECT_URL = "login"
 
+# API REST (readme, sección 4.7; ADR-0019; TK-05). La misma sesión que las pantallas; solo JSON;
+# errores en Problem Details. Las 5 trampas que evita están en la guía de TK-05, sección 0.3.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.api.drf.SesionDjango"],  # 401, no 403
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],  # sin API navegable
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_CONTENT_NEGOTIATION_CLASS": "apps.api.drf.SoloJson",
+    "EXCEPTION_HANDLER": "apps.api.errores.manejador_de_errores",
+    "URL_FORMAT_OVERRIDE": None,  # ?format= no cambia nada
+    "COERCE_DECIMAL_TO_STRING": False,  # las cantidades, números JSON (Saldo de openapi.yaml)
+}
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -154,6 +170,10 @@ DATABASES = {
 LANGUAGE_CODE = "es-mx"
 TIME_ZONE = "America/Mexico_City"
 USE_I18N = True
+# Las traducciones de Django, por encima de las de las apps instaladas. Sin esto, rest_framework
+# (TK-05) cambia 5 textos de Django en todas las pantallas: "Este campo es obligatorio." pasaría a
+# "Este campo es requerido.". Los textos propios de rest_framework siguen en español.
+LOCALE_PATHS = [Path(django.__file__).parent / "conf" / "locale"]
 USE_TZ = True  # fechas con hora en timestamptz (readme, sección 3)
 
 STATIC_URL = "static/"
