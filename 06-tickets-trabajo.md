@@ -3459,6 +3459,54 @@ Apliqué la propuesta. Solo cambian documentos, sin tocar `TK-08*`.
 
 ---
 
+## Prompt 125 — Usuario
+
+Antes que eso para esta guia revisa si se hizo con el mismo rigor que las demas, siguiendo estas instrucciones: "Como Tech Lead Experimentado, a partir de las historias de usuario crea el ticket TK-10, clasificalo segun su tipo (backend,frontend,etc.) Toma encuenta el estado actual del proyecto como las actualizaciones del readme.md y tickets ya trabajados. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. Incluye en cada ticket: - Descripcion tecnica - Criterios de aceptacion - Definicion de hecho (definition of done) - Estimacion en story points. Para que un desarrollador junior pueda hacer el ticket sin bloqueos, detalla cada ticket con: - Tareas especificas paso a paso - Archivos y estructura de codigo a crear - Test requeridos con ejemplos - Criterios de calidad - Comandos/pasos especificos para la verificacion. Define(si no lo esta ya): - Tecnologias y librerias a utilizar en el apartado de Descripcion Tecnica - Dependencias entre tickets y orden de ejecución - Puntos de integración entre frontend/backend/database - Criterios de revisión de código. Asegúrate de que se integre perfectamente al final."
+
+---
+
+## Respuesta 125 — Claude
+
+No tenía el mismo rigor. Comparé la guía con las de TK-03 a TK-07 y la seguí al pie de la letra en una copia limpia.
+
+- **Bien:** el código y los tests. Fallan antes de escribir el código y pasan después.
+- **Un error:** la guía decía que el test de la API falla primero con `NoReverseMatch`. Falla con `ImportError`.
+- **Faltaba en la guía:** el paso de los tests en rojo, cómo funciona una petición, más preparación, los archivos compartidos con TK-08, los textos de OpenSpec, los documentos del cierre y más criterios de calidad.
+- **Faltaba en la ficha y en el plan:** la tabla de tecnologías, los pendientes, el orden con TK-08 y una prueba final.
+
+La primera corrida usó por error la copia ya terminada. La descarté y la repetí.
+
+---
+
+## Prompt 126 — Usuario
+
+confirmado, la otra sesion usa el contenedor web tk08-web y solo escribe su guia.
+
+---
+
+## Respuesta 126 — Claude
+
+Anotado: no hay choque con el contenedor `web`.
+
+---
+
+## Prompt 127 — Usuario
+
+Aplica los cambios
+
+---
+
+## Respuesta 127 — Claude
+
+Apliqué todo, solo en documentos.
+
+- **Guía:** paso 0 con los tests en rojo, diagrama de una petición, archivos compartidos (sección 1.1), textos de OpenSpec, tabla de documentos del cierre y la prueba de humo completa.
+- **Ficha y plan:** tabla de tecnologías, tabla de parámetros, pendientes, archivos y orden con TK-08.
+- **Escenario 11:** después de una entrada, la API de medicamentos, la de existencias y la pantalla encuentran lo mismo. El 12 queda para TK-08.
+- **Comprobado en la copia:** 1161 tests y los 44 e2e en verde, antes de agregar el escenario 11. Con él, pasan los 11 de integración. Los textos de OpenSpec pasan `--strict` y las 8 specs quedan válidas. No se corrió la prueba con curl.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3587,7 +3635,7 @@ flowchart LR
 | `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
 | `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, `hb-10-registro-db-y-errores` agrega el `command` de `db` (`log_error_verbosity=terse` y `log_min_error_statement=panic`), y la parte A cambia en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
-Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa, también lo que comparte con TK-05 (`config/urls.py`, `test_integracion.py`, `test_selectors.py` de `inventario` e `integracion.md`), que por eso va después (paso 5). La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
+Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa, también lo que comparte con TK-05 (`config/urls.py`, `test_integracion.py`, `test_selectors.py` de `inventario` e `integracion.md`), que por eso va después (paso 5). TK-10 y TK-08 comparten `apps/api/` y `test_integracion.py` (TK-10 agrega el escenario 11, y el 12 es de TK-08, si lo amplía): TK-10 va primero, y la sección 1.1 de [su guía](docs/tickets/TK-10-api-medicamentos.md) lo detalla. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
 
 #### Puntos de integración
 
@@ -3633,6 +3681,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 8 | TK-06: en el conteo 2 se capturan 18 Losartán (registradas 20) y se cierra; después, una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" | Al cerrar, la pantalla sigue mostrando 20 en el Hogar (el conteo no ajusta); tras la baja, 18; el renglón conserva 20 registradas y diferencia −2 |
 | 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2, la nota "Diferencia del conteo #2" y `siguiente`; guardar vuelve a `/conteos/2/`, y el renglón dice "Movimientos registrados: 2 de 2 dosis · completo" |
 | 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
+| 11 | TK-10: entrada de 30 Hyzaar a Carmen con el servicio; se busca "LOSARTÁN" en `GET /api/v1/medicamentos`, en `GET /api/v1/existencias` y en la pantalla | Antes de la entrada, Hyzaar solo está en el catálogo. Después, las 3 encuentran Cozaar, Hyzaar y Losartán |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -3652,7 +3701,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
 | **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; al guardar, la captura reemplaza solo el resultado del renglón, no su campo (el foco y la cola de HTMX se conservan; solo un error, y la primera captura correcta después de un error, reemplazan el campo: ADR-0028); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>` | Bloqueante |
-| **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia; todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1 | Bloqueante |
+| **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia; todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1; una sola búsqueda por texto del catálogo (punto 21), que filtra `activo` y usa sus índices trigram | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
 
@@ -4611,8 +4660,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | Prioridad | Must (completa HU-02 con TK-05); fuera del camino crítico |
 | Estimación | **1 punto**. Reutiliza la base de TK-05, la búsqueda ya existe y el código de la guía ya se probó. Se revisó al sacar Swagger UI y agregar el error sin lista: no cambia |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-10-api-medicamentos` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
-| Depende de | TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-03 (la búsqueda que se mueve), HB-05 (los índices, punto 6) y TK-01 (*fixtures*, punto 7) |
-| Bloquea a | TK-13 (fuera del MVP) |
+| Depende de | TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-03 (la búsqueda que se mueve), HB-05 (los índices, punto 6) y TK-01 (*fixtures*, punto 7), todos cerrados. Según el orden de ejecución (paso 5), va después de TK-05 y antes de la parte B de HB-10 y de TK-08, nunca en paralelo con TK-08: los 2 cambian `apps/api/` (guía, sección 1.1) |
+| Bloquea a | TK-13 (fuera del MVP). TK-08 lo espera por el orden, no porque use su código |
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
@@ -4620,11 +4669,32 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Descripción técnica**
 
-**Tecnologías y librerías:** las de TK-05 y TK-03, sin dependencias nuevas.
+**Tecnologías y librerías** (sin dependencias nuevas)
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| Django | 5.2 LTS | `union()`, `Prefetch` y `select_related` en el selector |
+| Django REST Framework | 3.18.3 | `ListAPIView` y `Serializer` para la consulta y la respuesta, sobre la base de TK-05 |
+| PostgreSQL | 17 | Los índices trigram (`pg_trgm`) sobre `f_unaccent(lower(...))`, sin cambios |
+| pytest-django | La del proyecto | Tests de selector, de vista y de integración, y el plan de ejecución (`lento`) |
+| `ast`, de Python | 3.12 | El test que comprueba que hay una sola búsqueda por texto |
+| jsonschema y PyYAML | 4.26.0 y 6.0.4 | Validar cada respuesta contra `openapi.yaml`, con el *helper* de TK-05 |
+| Redocly CLI | La del *job* `contrato` | El contrato no cambia: 0 errores y las 2 advertencias de siempre |
+
 
 1. **Mover la búsqueda** (`apps/catalogo/selectors.py`, nuevo). `medicamentos_por_texto(q, *, activo=True)` busca por nombre comercial o principio activo. `normalizar()` pasa a `apps/expresiones.py`, e `inventario/selectors.py` la sigue exportando. Existencias da los mismos resultados con el mismo SQL.
 2. **El selector.** `buscar_medicamentos` filtra por `q`, `principio_activo`, `tipo`, `presentacion` y `activo`, y ordena por nombre (sin acentos) o por fecha de alta, en los 2 sentidos. El `id` desempata, para que la paginación no repita ni salte renglones.
-3. **La API** (`apps/api/`). `ConsultaMedicamentos`, `MedicamentoSerializer` y `MedicamentosApi`, sobre `ConsultaApiMixin` (punto 20). Ruta `/api/v1/medicamentos`, sin barra final.
+3. **La API** (`apps/api/`). `ConsultaMedicamentos`, `MedicamentoSerializer` y `MedicamentosApi`, sobre `ConsultaApiMixin` (punto 20). Ruta `/api/v1/medicamentos`, sin barra final. La respuesta tiene la forma exacta de `PaginaMedicamentos`.
+
+   | Parámetro | Regla | Código si no se cumple |
+   |---|---|---|
+   | `q` | De 3 a 100 caracteres, con el mínimo medido sin acentos | `LONGITUD_INVALIDA` |
+   | `principio_activo_id`, `presentacion_id` | Entero de 1 a 2^63 − 1 | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+   | `tipo` | `GENERICO` u `ORIGINAL` | `OPCION_INVALIDA` |
+   | `activo` | `true` (por omisión) o `false` | `TIPO_INVALIDO` |
+   | `orden` | `nombre_comercial` (por omisión) o `creado_en`, con `-` delante para invertirlo | `OPCION_INVALIDA` |
+   | `pagina`, `por_pagina` | Desde 1; de 1 a 100 (20 por omisión) | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+
 4. **Un error por parámetro.** Si un parámetro falla por 2 motivos, el `400` lleva solo el primero (pendiente de TK-05). Un error de campo sin lista, que hoy rompe el manejador y da un `500`, sale como los demás (TK-08 podría lanzarlo). Los errores anidados siguen siendo de la V2.
 
 **Salvaguardas para que la búsqueda no se vuelva lenta** (guía, sección 0.4). El índice del nombre solo contiene los Medicamentos vigentes. Si al mover el código se pierde el filtro `activo`, los resultados son los mismos, pero PostgreSQL deja de usar el índice.
@@ -4639,6 +4709,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 2. Una ruta desconocida bajo `/api/v1/` sigue dando el `404` HTML de Django.
 3. Con `activo=false`, la búsqueda por nombre no usa su índice. Es aceptable: el catálogo tiene cientos de Medicamentos.
 4. `activo` omitido o vacío es `true`, un filtro que no existe da una lista vacía y un parámetro desconocido se ignora.
+5. La prueba de integración suma el escenario 11: las 3 consultas que usan la búsqueda encuentran lo mismo.
+
+**Pendientes que atiende** (`docs/tickets/pendientes.md`, sección TK-10; guía, sección 0.3): un solo error por parámetro, el error de campo sin lista que daba `500`, y el requisito de `catalogo` demasiado largo para `openspec validate --strict`. El `404` HTML de una ruta desconocida se queda igual y Swagger UI sale a TK-13.
+
+**Archivos que crea o cambia** (guía, sección 1): `apps/catalogo/selectors.py` (nuevo); `apps/expresiones.py`, `apps/inventario/selectors.py` y `apps/api/` (`serializers.py`, `views.py`, `urls.py` y `errores.py`), más los tests de abajo.
 
 **Fuera de alcance:**
 - Swagger UI y el esquema de drf-spectacular (TK-13).
@@ -4660,12 +4735,14 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Un error de campo sin lista responde `400 VALIDACION`, no `500`.
 - [ ] Con 5000 Medicamentos, `buscar_medicamentos` y `buscar_existencias` usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`.
 - [ ] Sin N+1: el mismo número de consultas con 1 Medicamento que con 15.
+- [ ] Después de una entrada de 30 Hyzaar a Carmen, "LOSARTÁN" encuentra Cozaar, Hyzaar y Losartán en las 2 consultas de la API y en la pantalla de Existencias, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 11).
 
 **Pruebas**
 - `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
 - `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
 - `apps/api/tests/test_errores.py`: 2 tests, un error por parámetro y un error sin lista.
-- Los tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
+- `apps/inventario/tests/test_integracion.py`: el escenario 11.
+- Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.

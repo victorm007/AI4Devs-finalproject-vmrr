@@ -4,12 +4,14 @@
 >
 > Esta guía explica **cómo** hacerlo. El **qué** y el **porqué** están en el ticket, en HU-02 (sección 5), en la sección 4 (la API) y en ADR-0017 y ADR-0019. El contrato es `docs/api/openapi.yaml`: si el código y el contrato no coinciden, manda el contrato. Si algo de esta guía contradice al readme, manda el readme: avisa en el PR.
 >
-> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20. Del punto 20 cambia 1 cosa: cada parámetro da un solo error. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados.
+> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20. Del punto 20 cambia 1 cosa: cada parámetro da un solo error. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 11.
 
 > ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, en una copia de `ead6d97` fuera del repositorio y con su propia base de pruebas.
 > - **Toda la suite sin los e2e:** 1161 tests en verde, 13 de ellos lentos.
 > - **Ya incluye los arreglos** de la revisión de `a602520`.
-> - **No se corrieron** los e2e ni la prueba de humo por nginx.
+> - **También se siguió al pie de la letra,** paso por paso, sobre una copia limpia de `5444115`: los tests fallan antes de escribir el código y pasan después.
+> - **Los 44 e2e** también pasan. El escenario 11 se ejecutó aparte: sin el código de este ticket falla solo él, y con el código pasan los 11.
+> - **No se corrió** la prueba de humo por nginx.
 >
 > Aun así, `implementar-ticket` sigue su orden completo: tests, rojo, huella, verde.
 
@@ -17,25 +19,31 @@
 - **El catálogo, por API.** `GET /api/v1/medicamentos` busca por nombre comercial o principio activo, sin acentos, y filtra por tipo, presentación, principio activo y vigencia, con orden y paginación.
 - **Una sola búsqueda por texto.** Pasa de `inventario` a `catalogo`, porque busca Medicamentos. La usan la pantalla de Existencias, la API de existencias y la de medicamentos.
 - **Salvaguardas.** Si un cambio hace que la búsqueda deje de usar sus índices, un test falla en cada PR.
+- **Una prueba final** (escenario 11). Después de una entrada, la API de medicamentos, la de existencias y la pantalla encuentran lo mismo.
 
 ---
 
 ## 0. Antes de empezar
 
-### 0.1 Lee primero (20 min)
+### 0.1 Lee primero (30 min)
 
 | Qué | Dónde |
 |---|---|
-| TK-10 y los puntos de integración 6, 9, 20 y 21 | readme, sección 6 (Ticket 10) |
-| `GET /medicamentos` y los casos 7 a 11 | readme, secciones 4.5 y 4.6 |
-| La operación `listarMedicamentos` y los esquemas `PaginaMedicamentos`, `Medicamento`, `Presentacion` y `PrincipioActivo` | `docs/api/openapi.yaml` |
-| La base que reutilizas | `app/apps/api/` y la guía de TK-05, secciones 0.3 y 0.6 |
+| HU-02: reglas y criterios de la búsqueda | readme, sección 5 |
+| TK-10 y los puntos de integración 6, 7, 9, 20 y 21 | readme, sección 6 (Ticket 10) |
+| La API: convenciones, sesión, errores, `GET /medicamentos` y los casos 7 a 11 | readme, secciones 4.1 a 4.6 |
+| La operación `listarMedicamentos` y los esquemas `PaginaMedicamentos`, `Medicamento`, `Presentacion` y `PrincipioActivo` | `docs/api/openapi.yaml` (busca `/medicamentos:`) |
+| La base que reutilizas | `app/apps/api/` y la guía de TK-05, secciones 0.3 (las 5 trampas de DRF) y 0.6 |
 | La búsqueda que vas a mover | `app/apps/inventario/selectors.py` (TK-03) |
-| ADR-0017 (búsqueda sin acentos) y ADR-0019 (API de solo lectura) | `docs/adr/` |
+| ADR-0017 (búsqueda sin acentos), ADR-0018 (índices), ADR-0019 (API de solo lectura), ADR-0021 (permisos en el servidor) y ADR-0022 (sesión de Django) | `docs/adr/` |
+| Django: `union()` y `Prefetch` | <https://docs.djangoproject.com/es/5.2/ref/models/querysets/> (10 min) |
 
 ### 0.2 Requisitos previos
 
 - TK-05 cerrado, con sus revisiones (`ead6d97`).
+- TK-03 (la búsqueda), HB-05 (los índices) y TK-01 (`datos_demo`, `demo` y `como_app_user`) integrados.
+- El mock cargado en tu base de desarrollo, para la prueba de humo: `make mock`, en una base recién migrada. Si se niega, lee la nota del candado en la sección 5 de la guía de TK-05.
+- **Nunca en paralelo con otro ticket que cambie `app/apps/api/`,** sobre todo TK-08 (sección 1.1). Las guías sí se pueden escribir a la vez.
 - **Los tests lentos en verde antes de tocar nada.** Anota el resultado: es con lo que compararás al final.
 
 ```bash
@@ -43,7 +51,11 @@ git branch --show-current     # si dice main: git pull y git switch -c feature/T
 while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
 dj()    { docker compose exec web python manage.py "$@"; }
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
+dpsql() { docker compose exec db psql -U app_owner -d "$POSTGRES_DB" "$@"; }
 
+ls app/apps/catalogo/selectors.py                # No such file or directory   (lo crea este ticket)
+git grep -n "def normalizar" -- app/apps         # 1 línea: app/apps/inventario/selectors.py   (el paso 1 la mueve)
+dpsql -tAc "SELECT count(*) FROM medicamento WHERE activo"     # 15   (el mock recién cargado)
 dtest apps -q -m lento                           # 11 en verde, antes de empezar
 dtest apps/inventario apps/api apps/conteos -q -m "not lento"     # todo en verde
 ```
@@ -52,17 +64,68 @@ dtest apps/inventario apps/api apps/conteos -q -m "not lento"     # todo en verd
 
 **Cambio de OpenSpec** (`implementar-ticket`): `tk-10-api-medicamentos`, con la línea `**Historia:** HU-02 · **Ticket:** TK-10 · **Épica:** EP-03`. Las *capabilities*:
 - **`api` (ADDED):** la consulta de Medicamentos, sus parámetros y su respuesta, con un *Scenario* por criterio de aceptación. Y **MODIFIED** "Parámetros validados en un solo 400", con los *Scenarios* de los pendientes 2 y 5 de la sección 0.3.
-- **`catalogo` (ADDED):** "Una sola búsqueda por texto del catálogo", con los *Scenarios* de las salvaguardas. Y **MODIFIED** "Principios activos en la pantalla del medicamento", por el pendiente 3 de la sección 0.3.
+- **`catalogo` (ADDED):** "Una sola búsqueda por texto del catálogo", con los *Scenarios* de las salvaguardas y el del escenario 11. Y **MODIFIED** "Principios activos en la pantalla del medicamento", por el pendiente 3 de la sección 0.3.
+
+**Los textos que cambian,** ya comprobados en una copia con `openspec validate --strict` y con el archivado (las 8 specs pasan). Un MODIFIED copia el requisito completo, con todos sus *Scenarios*, y solo cambia esto:
+
+| Requisito | Qué cambia |
+|---|---|
+| `api`, "Parámetros validados en un solo 400" | El texto dice "antes de consultar **la base**" en lugar de "antes de consultar Existencias", y se agregan 2 *Scenarios* |
+| `catalogo`, "Principios activos en la pantalla del medicamento" | Se quitan las 2 últimas frases del texto (queda en 345 caracteres). La primera ya está en el *Scenario* "La regla se puede reutilizar fuera del panel"; la segunda pasa a un *Scenario* nuevo |
+
+```markdown
+#### Scenario: Un parámetro que falla por 2 motivos (TK-10, criterio 6)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta con un `q` de más de 100 caracteres que además lleva un carácter nulo
+- **THEN** recibe `400` con un solo error de `q`, `LONGITUD_INVALIDA`
+
+#### Scenario: Un error de campo sin lista (TK-10, criterio 12)
+
+- **GIVEN** un error de validación de un campo que llega como un solo texto y no como una lista
+- **WHEN** lo recibe el manejador de errores
+- **THEN** responde `400 VALIDACION` con ese error en `errores[]`, y no `500`
+
+#### Scenario: La API de la V2 exige lo mismo (TK-10, pendiente 3)
+
+- **GIVEN** el contrato de `POST` y `PATCH /medicamentos`, que son de la V2
+- **WHEN** se lee el esquema de `principios_activos_ids`
+- **THEN** exige al menos 1 elemento por su cuenta
+- **AND** la lista vacía se describe con `errores[].codigo = CAMPO_VACIO` y el mismo mensaje del panel
+```
+
+Los textos de los 2 requisitos nuevos:
+
+```markdown
+### Requirement: Consulta de Medicamentos
+
+`GET /api/v1/medicamentos` DEBE (MUST) devolver los Medicamentos del catálogo, paginados y con la forma de `PaginaMedicamentos`, a cualquier usuario con sesión. Filtra por `q`, `principio_activo_id`, `tipo`, `presentacion_id` y `activo` (`true` si se omite), y ordena por `nombre_comercial` o `creado_en`, en los 2 sentidos.
+
+### Requirement: Una sola búsqueda por texto del catálogo
+
+La búsqueda por texto de Medicamentos DEBE (MUST) vivir en `catalogo/selectors.py` y usarse desde la pantalla de Existencias y las 2 consultas de la API. Cada rama DEBE (MUST) filtrar `activo` y comparar con `f_unaccent(lower(...))`, unidas con `UNION`, para que PostgreSQL use los índices trigram (ADR-0017).
+
+#### Scenario: Las 3 consultas encuentran lo mismo (TK-10, criterio 15; escenario 11)
+
+- **GIVEN** el mock cargado, una sesión de `consulta.demo` y la base usada como `app_user`
+- **WHEN** se registra una entrada de 30 Hyzaar a Carmen y se busca "LOSARTÁN" en las 2 consultas de la API y en la pantalla de Existencias
+- **THEN** las 3 encuentran Cozaar, Hyzaar y Losartán
+- **AND** `v_conciliacion_existencia` queda vacía
+```
+
+Los demás *Scenarios* salen de los criterios de la ficha, uno por criterio. Un requisito no pasa de 500 caracteres: `--strict` lo rechaza.
 
 ### 0.3 Pendientes que retoma este ticket
 
-| Pendiente | Qué hace este ticket |
-|---|---|
-| 1. Swagger UI en `/api/v1/docs/` | **Sale a TK-13, fuera del MVP** (decisión 1). Decidido por el dueño del producto el 2 de diciembre de 2026 |
-| 2. Un `q` de más de 100 caracteres con un carácter nulo da 2 errores de `q` | **Se atiende:** `_errores_de_campo` deja el primer error de cada parámetro, como dice el requisito "un error por parámetro" |
-| 3. `openspec validate --specs --strict` falla en `catalogo` por un requisito de 665 caracteres (el límite es 500) | **Se atiende,** porque este ticket toca esa spec: las 2 últimas frases del requisito pasan a un *Scenario*. Sin cambio de comportamiento |
-| 4. Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django | **Se queda igual** (decisión 2). Pasa a "API V2 (sin ticket)" |
-| 5. Un error de campo sin lista, como `ValidationError({"mes": "texto"})`, rompe `_errores_de_campo` y da un `500`. Hoy ninguna consulta lo lanza, pero TK-08 podría (revisión de `a602520`) | **Se atiende:** la función acepta el error con lista o sin ella. Los errores anidados siguen siendo de la V2 |
+Vienen de [`pendientes.md`](pendientes.md), secciones TK-10 y "API V2 (sin ticket)". Los números los usa el resto de la guía.
+
+| Pendiente | Origen | Qué hace este ticket |
+|---|---|---|
+| 1. Swagger UI en `/api/v1/docs/` | Guía de TK-05, decisión 13 | **Sale a TK-13, fuera del MVP** (decisión 1). Decidido por el dueño del producto el 2 de diciembre de 2026 |
+| 2. Un `q` de más de 100 caracteres con un carácter nulo da 2 errores de `q` | Implementación de TK-05 | **Se atiende:** `_errores_de_campo` deja el primer error de cada parámetro, como dice el requisito "un error por parámetro" |
+| 3. `openspec validate --specs --strict` falla en `catalogo` por un requisito de 665 caracteres (el límite es 500) | Segunda revisión de TK-01 | **Se atiende,** porque este ticket toca esa spec: las 2 últimas frases del requisito pasan a un *Scenario*. Sin cambio de comportamiento |
+| 4. Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django | Guía de TK-05, decisión 15 | **Se queda igual** (decisión 2). Pasa a "API V2 (sin ticket)" |
+| 5. Un error de campo sin lista, como `ValidationError({"mes": "texto"})`, rompe `_errores_de_campo` y da un `500`. Hoy ninguna consulta lo lanza, pero TK-08 podría | Revisión de `a602520`, nota 1 | **Se atiende:** la función acepta el error con lista o sin ella. Los errores anidados siguen siendo de la V2 |
 
 ### 0.4 Que la búsqueda no se vuelva lenta (lee esto antes de mover código)
 
@@ -126,7 +189,38 @@ Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los 
 8. **`activo` omitido o vacío es `true`.** El `default=True` es obligatorio: sin él, DRF no lo agrega a los datos validados.
 9. **Un Medicamento sin principios activos** incumpliría el contrato (`minItems: 1`). La base no lo impide, pero el panel sí, y es la única vía de alta del MVP. No se filtra: es un límite aceptado, y un test fija que sale con la lista vacía.
 10. **`medicamentos_por_texto` solo sirve dentro de `id__in`.** Es una `UNION`: Django no deja agregarle otro `.filter()`.
-11. **Sin escenario nuevo en `integracion.md`.** Esta consulta no escribe ni lee Existencias. El escenario 10 sigue cubriendo la búsqueda movida.
+11. **Con un escenario nuevo, el 11.** Comprueba de punta a punta que las 3 consultas usan la misma búsqueda. Antes se había decidido no agregarlo, porque esta consulta no lee Existencias. Se cambió al revisar la guía: sin él, nada prueba juntas las 3 consultas después de una entrada. El 12 queda libre para TK-08.
+
+### 0.7 Cómo funciona una petición (lee esto antes de programar)
+
+```
+GET /api/v1/medicamentos?q=paracetamol&pagina=1                 (cookie sessionid)
+   │
+   ├─ ConsultaApiMixin: ¿método distinto de GET o HEAD?  → 405
+   ├─ SesionDjango + IsAuthenticated: ¿sin sesión?        → 401
+   ├─ MedicamentosApi.get_queryset
+   │    ConsultaMedicamentos valida TODOS los parámetros → 400, un error por parámetro
+   │    buscar_medicamentos(q="paracetamol", activo=True, …)             (punto 21)
+   │      └─ id__in = medicamentos_por_texto("paracetamol")
+   │           nombre del Medicamento  ─┐
+   │                                    ├─ UNION, cada rama con su índice trigram
+   │           principio activo        ─┘
+   ├─ PaginacionHogar: COUNT + la página
+   ├─ MedicamentoSerializer: presentación y principios activos, sin N+1
+   └─ no-store en la respuesta
+200 {"total": 2, "pagina": 1, "por_pagina": 20, "resultados": [Paracetamol, Tempra]}
+```
+
+`buscar_existencias` (la pantalla y `GET /existencias`) llama a la misma `medicamentos_por_texto`. Así hay **una** búsqueda y 3 consultas que la usan:
+
+```
+pantalla de Existencias ─┐
+                         ├─ buscar_existencias ──┐
+GET /existencias ────────┘                       ├─ medicamentos_por_texto ─ PostgreSQL
+GET /medicamentos ────────── buscar_medicamentos ┘
+```
+
+La vista no decide nada: valida los parámetros y llama al selector. La base de TK-05 ya resuelve la sesión, los errores, la paginación y `no-store`: no los vuelvas a escribir.
 
 ---
 
@@ -143,15 +237,57 @@ app/apps/api/urls.py                            # MODIFICAR: la ruta medicamento
 app/apps/catalogo/tests/test_selectors.py       # NUEVO
 app/apps/api/tests/test_views_medicamentos.py   # NUEVO
 app/apps/api/tests/test_errores.py              # MODIFICAR: 2 tests (pendientes 2 y 5)
+app/apps/inventario/tests/test_integracion.py   # MODIFICAR: solo se agrega el escenario 11
+docs/tickets/integracion.md                     # MODIFICAR: "Ampliación de TK-10" (paso 4)
 ```
 
-**No cambian:** `openapi.yaml`, `pruebas.py`, `conftest.py`, `conteos/`, la pantalla de Existencias, `inventario/tests/` ni `test_views_existencias.py`. Si alguno de esos tests falla, el error está en el código movido, no en el test.
+**No cambian:** `openapi.yaml`, `pruebas.py`, `conftest.py`, `conteos/`, la pantalla de Existencias, los tests que ya existían en `inventario/tests/` ni `test_views_existencias.py`. Si alguno de esos tests falla, el error está en el código movido, no en el test.
+
+### 1.1 Archivos compartidos: con quién choca cada uno
+
+| Archivo | Quién más lo toca | Qué hace TK-10 |
+|---|---|---|
+| `app/apps/api/serializers.py`, `views.py` y `urls.py` | TK-05; después TK-08 | Agrega clases y una ruta. En `serializers.py`, `ConsultaExistencias` pasa a heredar de `ConsultaConTexto` |
+| `app/apps/api/errores.py` | TK-05; TK-08 lo usa | Un solo error por parámetro. TK-08 ya lo recibe así |
+| `app/apps/inventario/selectors.py` | TK-03, TK-04, TK-07 | Solo los imports y las 2 líneas de `q` en `buscar_existencias` |
+| `app/apps/expresiones.py` | HB-05 | Agrega `normalizar` |
+| `app/apps/inventario/tests/test_integracion.py` | TK-03 a TK-07; después TK-08, si lo amplía | Agrega el escenario 11 al final y su párrafo en el *docstring*. El 12 es de TK-08 |
+| `readme.md`, `CLAUDE.md`, `pendientes.md`, `integracion.md` y `06-tickets-trabajo.md` | Todos | Al cerrar, en el commit de este ticket y sin mezclar otro |
+
+**TK-08 va después, nunca en paralelo.** Con los 2 abiertos fallaría la comprobación de la huella de `implementar-ticket`, porque cada uno vería cambiar los tests que el otro congeló.
 
 ---
 
 ## 2. Tareas paso a paso
 
-> Tabla de avance: paso 1 ☐ · paso 2 ☐ · paso 3 ☐ · paso 4 ☐. Los tests de la sección 3 se escriben y se congelan antes del paso 1.
+> Tabla de avance: paso 0 ☐ · paso 1 ☐ · paso 2 ☐ · paso 3 ☐ · paso 4 ☐.
+
+### Paso 0. Tests en rojo (≈ 30 min)
+
+1. **Comprueba los *fixtures* y el mock** con los comandos de la sección 0.2. Los tests usan `datos_demo`, `demo` y `como_app_user`, sin cambiarlos.
+2. **Escribe los tests de la sección 3,** en sus 4 archivos. Desde aquí quedan congelados: ningún paso posterior los toca.
+3. **Míralos fallar.** Corre cada archivo por separado, porque un error al recolectar oculta los demás:
+
+```bash
+dtest apps/catalogo/tests/test_selectors.py -q
+# ERROR ... ImportError: cannot import name 'selectors' from 'apps.catalogo'   (ningún test corre)
+dtest apps/api/tests/test_views_medicamentos.py -q
+# ERROR ... ImportError: cannot import name 'selectors' from 'apps.catalogo'   (ningún test corre)
+dtest apps/api/tests/test_errores.py -q
+# 2 failed, 27 passed: los 2 tests nuevos (2 errores en lugar de 1, y AttributeError)
+dtest apps/inventario/tests/test_integracion.py -q
+# 1 failed, 10 passed: solo el escenario 11 (NoReverseMatch dentro del test)
+```
+
+Así avanza el rojo con cada paso (comprobado en una copia limpia):
+
+| Al terminar | Comando | Resultado esperado |
+|---|---|---|
+| Paso 1 (mover la búsqueda) | `dtest apps/catalogo/tests/test_selectors.py -q` | Sigue en rojo: `ImportError: cannot import name 'buscar_medicamentos'`. Es lo esperado |
+| Paso 2 (el selector) | El mismo | 21 en verde |
+| Paso 2 | `dtest apps/api/tests/test_views_medicamentos.py -q` | Sigue en rojo, pero cambia: `NoReverseMatch` (falta la ruta) |
+| Paso 3 (la API) | `dtest apps/api apps/catalogo -q` | 236 en verde |
+| Paso 3 | `dtest -m integracion -q` | Todos en verde, con el escenario 11 |
 
 ### Paso 1. Mover la búsqueda, sin cambiar nada más (≈ 30 min)
 
@@ -321,6 +457,12 @@ def buscar_medicamentos(
 dtest apps/catalogo/tests/test_selectors.py -q                 # todo en verde, con los lentos
 ```
 
+**Comprueba, antes de seguir:**
+
+```bash
+dtest apps/catalogo/tests/test_selectors.py -q      # 21 en verde, con los 2 lentos
+```
+
 ### Paso 3. La API (≈ 30 min)
 
 `app/apps/api/serializers.py`. `q` y `validate_q` salen de `ConsultaExistencias`, **sin cambios**, a una clase común. Arriba, los imports y las constantes:
@@ -462,12 +604,34 @@ class MedicamentosApi(ConsultaApiMixin, ListAPIView):
         for error in (errores if isinstance(errores, list) else [errores])[:1]
 ```
 
-### Paso 4. Verde, verificación y documentos (≈ 30 min)
+**Comprueba, antes de seguir:**
+
+```bash
+dtest apps/api apps/catalogo -q      # 236 en verde
+dtest -m integracion -q              # todos en verde, con el escenario 11
+```
+
+### Paso 4. Verde, verificación y documentos (≈ 45 min)
 
 1. Corre la sección 5 completa.
-2. Marca los criterios de la ficha (readme, Ticket 10) y los párrafos que cambian en `CLAUDE.md` ("Estado del repositorio"), también el que dice que el código de esta guía se ejecutó en una copia.
-3. `pendientes.md`: se quitan las 3 filas de la sección TK-10. La fila de los `lento` en el CI está en "Al tocar el archivo" y se queda: este ticket no la resuelve.
-4. En el PR: la salida de los `lento`, antes y después, y el aviso de los puntos 20 y 21.
+2. Actualiza los documentos:
+
+| Documento | Qué cambia |
+|---|---|
+| readme, sección 6, Ticket 10 | Los criterios y la definición de hecho, marcados, y un párrafo **Avance** con la fecha, la cobertura y las desviaciones de la guía |
+| readme, sección 6, plan | El avance en puntos y el paso 5 del orden de ejecución: TK-10 cerrado y HU-02 completa |
+| readme, sección 5, HU-02 | "los casos 7 a 11 son de `GET /medicamentos`, que hará TK-10" pasa a decir que ya están |
+| `CLAUDE.md`, "Estado del repositorio" | La API ya tiene 2 consultas; `catalogo/selectors.py` y el punto 21; y se quita TK-10 de la frase que dice qué guía se ejecutó en una copia |
+| `docs/tickets/integracion.md` | La "Ampliación de TK-10", después de la de TK-05, y en la sección 3, paso 2, "los 11 escenarios … y 1 de TK-10" |
+| `docs/tickets/pendientes.md` | Se quitan las 3 filas de la sección TK-10. La fila de los `lento` en el CI se queda: este ticket no la resuelve. Se agregan los pendientes que deje |
+| Esta guía | La nota de cierre al inicio y las casillas de la sección 6 |
+| `05-historias-usuario.md` y `06-tickets-trabajo.md` | Los anexos, regenerados desde el readme, y el transcript de la sesión |
+
+   El texto para `integracion.md`:
+
+   > **Ampliación de TK-10 (una sola búsqueda):** la API de medicamentos agregó el escenario 11 (readme, sección 6, prueba de integración), `test_el_catalogo_y_las_existencias_encuentran_lo_mismo`: `inventario/services.py` → base → `GET /api/v1/medicamentos`, `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Hyzaar no tiene Existencias: "LOSARTÁN" lo encuentra en el catálogo, pero no en la pantalla. Después de una entrada de 30 Hyzaar a Carmen, las 3 consultas encuentran Cozaar, Hyzaar y Losartán. El código está en la [guía de TK-10](TK-10-api-medicamentos.md), sección 3.4.
+
+3. En el PR: la salida de los `lento`, antes y después, la de la cobertura y la de la prueba de humo, y el aviso de los puntos 20 y 21.
 
 ---
 
@@ -475,9 +639,10 @@ class MedicamentosApi(ConsultaApiMixin, ListAPIView):
 
 | Archivo | Qué prueba | Rojo esperado |
 |---|---|---|
-| `apps/catalogo/tests/test_selectors.py` | El selector, las salvaguardas 1 y 2, y la 3 (`lento`) | `ModuleNotFoundError` o `ImportError` (`apps.catalogo.selectors` no existe): ningún test corre |
-| `apps/api/tests/test_views_medicamentos.py` | La API, por HTTP, contra `openapi.yaml` | `NoReverseMatch` al recolectar: ningún test corre |
+| `apps/catalogo/tests/test_selectors.py` | El selector, las salvaguardas 1 y 2, y la 3 (`lento`) | `ImportError` (`apps.catalogo.selectors` no existe): ningún test corre |
+| `apps/api/tests/test_views_medicamentos.py` | La API, por HTTP, contra `openapi.yaml` | `ImportError` (`apps.catalogo.selectors` no existe): ningún test corre. Después del paso 2, `NoReverseMatch` |
 | `apps/api/tests/test_errores.py`, 2 tests | Un error por parámetro (también `q-larga-y-con-nulo`, del archivo anterior) y un error sin lista | Fallan: llegan 2 errores, y `AttributeError` |
+| `apps/inventario/tests/test_integracion.py`, escenario 11 | Las 3 consultas encuentran lo mismo después de una entrada | `NoReverseMatch` dentro del test: los otros 10 siguen en verde |
 
 > **Regresión:** la salvaguarda 1 para `buscar_existencias` describe algo que hoy ya se cumple. Está en rojo solo porque el módulo no se importa. Se valida con las roturas a propósito de la sección 0.4: al cerrar, repite al menos las 3 primeras y anota el resultado en el PR.
 
@@ -771,7 +936,8 @@ Capa HTTP, como test_views_existencias.py: cada respuesta se valida con validar_
 validar_problema (pruebas.py, punto de integración 20), y los tests con datos corren como app_user.
 Los ids de los principios activos no son fijos entre tests: se buscan por nombre.
 
-Rojo esperado: URL = reverse("api:medicamentos") falla al recolectar el módulo (NoReverseMatch).
+Rojo esperado: ImportError al recolectar (no existe apps.catalogo.selectors). Con el selector y
+sin la ruta, URL = reverse("api:medicamentos") da NoReverseMatch. En los 2 casos no corre ningún test.
 """
 
 import logging
@@ -1125,6 +1291,52 @@ def test_un_error_de_campo_sin_lista():
 
 ---
 
+### 3.4 `apps/inventario/tests/test_integracion.py` (escenario 11, al final)
+
+Cambia la primera línea del *docstring* por "Integración de TK-01 a TK-07 y TK-10." y agrega este párrafo al final:
+
+```
+TK-10, escenario 11 (test_el_catalogo_y_las_existencias_encuentran_lo_mismo): "LOSARTÁN" encuentra
+Hyzaar en GET /api/v1/medicamentos, pero no en la pantalla de Existencias, porque no tiene. Después
+de una entrada de 30 Hyzaar a Carmen con el servicio de TK-02, las 2 consultas de la API y la
+pantalla encuentran Cozaar, Hyzaar y Losartán, y v_conciliacion_existencia queda vacía. La ruta se
+resuelve dentro del test. Rojo esperado: NoReverseMatch ('medicamentos' is not a valid view function
+or pattern name) solo en ese test; los 10 escenarios anteriores siguen en verde.
+```
+
+```python
+def test_el_catalogo_y_las_existencias_encuentran_lo_mismo(cliente, demo):
+    # TK-10, escenario 11: las 3 consultas usan la misma búsqueda por texto
+    catalogo = reverse("api:medicamentos")  # dentro del test: en el rojo solo falla este escenario
+    existencias = reverse("api:existencias")
+
+    def por_api(url):
+        respuesta = cliente.get(url, {"q": "LOSARTÁN"})
+        assert respuesta.status_code == 200
+        return respuesta.json()["resultados"]
+
+    def en_pantalla():
+        return {nombre for _, nombre, _ in pantalla(cliente, q="LOSARTÁN")}
+
+    del_catalogo = {m["nombre_comercial"] for m in por_api(catalogo)}
+    assert del_catalogo == {"Cozaar", "Hyzaar", "Losartán"}
+    assert en_pantalla() == {"Cozaar", "Losartán"}  # Hyzaar no tiene Existencias
+
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Hyzaar"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+
+    assert {m["nombre_comercial"] for m in por_api(catalogo)} == del_catalogo
+    assert {e["medicamento"]["nombre_comercial"] for e in por_api(existencias)} == del_catalogo
+    assert en_pantalla() == del_catalogo
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+```
+
 ## 4. Criterios de calidad
 
 | Criterio | Cómo se comprueba |
@@ -1137,6 +1349,11 @@ def test_un_error_de_campo_sin_lista():
 | Sin N+1 | `test_sin_n_mas_1`, en el selector y en la vista |
 | Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas | Comando 3 de la sección 5 |
 | El contrato no cambia | `git diff --stat HEAD -- docs/api` vacío |
+| Permisos: `401` sin sesión, y los 2 grupos consultan | `test_views_medicamentos.py`, que además corre como `app_user` |
+| Todo error en Problem Details, sin detalles internos | Los tests de vista de 400, 401, 405 y 500 |
+| `no-store` en todas las respuestas | `test_ninguna_respuesta_se_guarda_en_el_navegador` |
+| Las 3 consultas encuentran lo mismo | El escenario 11 |
+| Funciones y clases con *docstring* y ejemplo, y nombres con el vocabulario de `CLAUDE.md` | Revisión del PR |
 
 ---
 
@@ -1167,8 +1384,10 @@ git grep --untracked -n "def normalizar" -- app/apps
 
 # 5. Los tests que no debían cambiar
 git diff --stat HEAD -- app/apps/inventario/tests app/apps/conteos app/apps/api/tests/test_views_existencias.py \
-    app/conftest.py app/pruebas.py docs/api
+    app/conftest.py app/pruebas.py docs/api ':!*/test_integracion.py'
 # (vacío)
+git diff HEAD -- app/apps/inventario/tests/test_integracion.py | grep -c '^-[^-]'
+# 1   (solo la primera línea del docstring)
 
 # 6. Django, migraciones, contrato y specs
 dj check                                     # System check identified no issues (1 silenced).
@@ -1178,11 +1397,23 @@ openspec validate --specs --strict           # sin el error de catalogo (pendien
 
 # 7. La búsqueda en el navegador: Existencias es una de las pantallas que la usan
 make e2e
+
+# 8. La prueba de integración
+dtest apps/inventario/tests/test_integracion.py -q     # 11 en verde
 ```
 
-**Prueba de humo con curl**, con el mock cargado y las funciones `BASE`, `JAR`, `CURL` y `login()` de la guía de TK-05, sección 5:
+**Prueba de humo con curl**, a través de nginx y con el mock cargado:
 
 ```bash
+BASE=https://localhost; JAR=/tmp/hogar.cookies; CURL="curl -s -k"
+login() { rm -f "$JAR"; $CURL -c "$JAR" "$BASE/accounts/login/" -o /dev/null
+  local csrf; csrf=$(awk '$6 == "csrftoken" { print $7 }' "$JAR")
+  $CURL -b "$JAR" -c "$JAR" -o /dev/null -w "login: %{http_code}\n" -X POST "$BASE/accounts/login/" \
+    -H "Referer: $BASE/accounts/login/" --data-urlencode "csrfmiddlewaretoken=$csrf" \
+    --data-urlencode "username=$1" --data-urlencode "password=$2"; }
+
+$CURL -o /dev/null -w "%{http_code} %{content_type}\n" "$BASE/api/v1/medicamentos"
+# 401 application/problem+json
 login consulta.demo 'DemoLectura2026!'                                    # login: 302
 $CURL -b "$JAR" "$BASE/api/v1/medicamentos?q=losartan" | python -X utf8 -m json.tool --no-ensure-ascii | grep -E "total|nombre_comercial"
 # "total": 3, Cozaar, Hyzaar y Losartán
@@ -1190,6 +1421,10 @@ $CURL -b "$JAR" "$BASE/api/v1/medicamentos?tipo=ORIGINAL" | python -X utf8 -m js
 $CURL -b "$JAR" "$BASE/api/v1/medicamentos?por_pagina=500" | python -X utf8 -m json.tool --no-ensure-ascii | grep codigo
 # "codigo": "VALOR_FUERA_DE_RANGO"
 $CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -X utf8 -m json.tool --no-ensure-ascii | grep total           # "total": 3, como antes
+$CURL -b "$JAR" -X POST -o /dev/null -w "%{http_code}\n" "$BASE/api/v1/medicamentos"
+# 405
+$CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/medicamentos" | grep -i "^cache-control"
+# Cache-Control: max-age=0, no-cache, no-store, must-revalidate, private
 ```
 
 > En una base que ya se usó (por ejemplo, con Medicamentos dados de alta en `/admin/`), los totales pueden ser otros. Con el mock recién cargado son estos.
@@ -1201,7 +1436,10 @@ $CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -X utf8 -m json.t
 - [ ] Todos los comandos de la sección 5 dan el resultado esperado.
 - [ ] Los tests `lento` pasan antes y después, con su salida en el PR.
 - [ ] Las 3 primeras roturas a propósito de la sección 0.4 se repitieron, y los tests fallaron como dice la tabla.
-- [ ] Ningún test que ya existía se editó: a `test_errores.py` solo se le agregaron 2.
+- [ ] Ningún test que ya existía se editó: a `test_errores.py` solo se le agregaron 2, y a `test_integracion.py`, el escenario 11.
+- [ ] La definición de hecho común y la del ticket se cumplen.
+- [ ] La descripción del PR incluye la salida de la cobertura y de la prueba de humo.
+- [ ] Los documentos de la tabla del paso 4 están al día.
 - [ ] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 10) están marcados.
 - [ ] Los pendientes de la sección 0.3, atendidos o movidos.
 - [ ] El PR avisa del punto 21 a quien use `buscar_existencias` (punto 9), y del cambio del punto 20 a TK-08: un solo error por parámetro, con lista o sin ella.
