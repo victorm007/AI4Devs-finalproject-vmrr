@@ -3161,6 +3161,26 @@ Con esto, TK-07 queda cerrado. Solo falta la lectura acotada de este commit.
 
 ---
 
+## Prompt 108 — Usuario
+
+(Tras `/commit` y `/push` de `b8957a7` y su lectura acotada, aprobable, con 1 menor y 3 *nits*:) ¿El menor y los 3 *nits* quedan en pendientes? (Tras la recomendación:) Guarda esta recomendación en tu memoria. Aplica los 4 arreglos.
+
+---
+
+## Respuesta 108 — Claude
+
+**Los arreglé en un commit pequeño de solo documentación, sin otra ronda de revisión,** en vez de anotarlos en `pendientes.md`:
+- **El menor:** el anexo de `05-historias-usuario.md` se regeneró desde la sección 5 del readme. Ahora tiene el párrafo "Para la V2" de HU-03; `CLAUDE.md` pide sincronizar el anexo de la fase cada vez que cambia su sección.
+- **Las aserciones:** la fila de `pendientes.md` cuenta las 7 que ya no pueden fallar, no 3, con su ubicación.
+- **"TK-01 a TK-12":** `CLAUDE.md` usa la misma frase que `openspec/config.yaml` ("TK-01 a TK-12, con TK-12 fuera del MVP"). El transcript 107 no se toca, porque es historia.
+- **La premisa de TK-09:** el pendiente del menú cita su origen, la guía de TK-07, sección 1.1.
+
+Guardé en la memoria la regla: los hallazgos de documentación que se arreglan en minutos van de inmediato, y a `pendientes.md` solo va lo que toca tests o código, o depende de un ticket futuro.
+
+Con esto, TK-07 queda cerrado. Sigue TK-05.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

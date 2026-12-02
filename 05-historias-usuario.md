@@ -1015,6 +1015,8 @@ Escenario: Usuario de solo lectura
 
 **Definición de terminado:** tests de la diferencia calculada (18 contra 20 = −2, sección 2.6), test del *trigger* que impide modificar un conteo cerrado, test de `CONTEO_EN_PROCESO` en el servicio y de `uq_conteo_en_proceso` en la base, test de permisos, y el paso 6 del guion de demo (sección 3.4) ejecutado de extremo a extremo con Playwright.
 
+**Para la V2** (revisión manual de TK-07, 1 de diciembre de 2026): el conteo a ciegas se mantiene. Un modo "con referencia", opcional y elegido al iniciar el conteo, mostraría lo registrado desde el principio; queda como historia futura (`docs/tickets/pendientes.md`). Cancelar un conteo en proceso es TK-12, fuera del MVP (sección 6).
+
 ---
 
 **Historia de Usuario 4**
