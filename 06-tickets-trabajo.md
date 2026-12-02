@@ -3329,13 +3329,77 @@ Se aplicaron los ajustes de la revisión de `b05a593`.
 
 ---
 
+## Prompt 117 — Usuario
+
+Hola, otra sesion esta escribiendo la implementacion del TK-05, cuando es posible o prudente escribir la guia de la TK-10, cuando este la primera ronda de codigo o antes o despues de la primera adversarial?
+
+---
+
+## Respuesta 117 — Claude
+
+Recomendé escribirla después de corregir los hallazgos de la primera revisión adversarial de TK-05, con el CI en verde. TK-10 reutiliza la base de la API de TK-05, y esa revisión puede cambiarla. Mientras tanto, se podían preparar notas fuera del repositorio.
+
+---
+
+## Prompt 118 — Usuario
+
+me parece bien, preparas y esperemos
+
+---
+
+## Respuesta 118 — Claude
+
+Preparé las notas fuera del repositorio, sin tocar el trabajo de la otra sesión. Quedaron 2 preguntas:
+
+1. ¿Swagger UI entra en TK-10? No cabe en 1 punto, por la CSP.
+2. ¿La búsqueda por texto se mueve de `inventario` a `catalogo`, o se copia?
+
+---
+
+## Prompt 119 — Usuario
+
+Para el 2. que riesgos tenemos de regresiones?
+
+---
+
+## Respuesta 119 — Claude
+
+El riesgo real es que la búsqueda se vuelva lenta sin que nadie lo note. El índice del nombre solo tiene los Medicamentos vigentes. Si se pierde el filtro `activo` al mover el código, los resultados son los mismos, pero el índice deja de usarse. Los tests que lo notarían son `lento` y no corren en los PR.
+
+- **Otros riesgos:** que los 2 módulos se importen uno al otro, y que falle quien importa `normalizar` desde `inventario`.
+- **Propuesta:** mover primero sin cambiar nada más, con los tests de antes sin editar; un test rápido que revise el SQL, y correr los `lento` antes y después.
+
+---
+
+## Prompt 120 — Usuario
+
+Terminamos con TK-05, el CI no esta fallando dado a un outage de github, pero es de bajo riesgo ya que las verificaciones locales lo atenuan.
+
+1. Si es solo el Swagger UI  para las pruebas interactivas, fuera del MVP, documentado en el plan.
+2. Movamoslo pero asegurandonos agregar las salvaguardas-incluido en lo que propusiste- para que no se vuelva lenta la busqueda.
+
+---
+
+## Respuesta 120 — Claude
+
+Escribí la guía y la ficha de TK-10. El código de la guía se ejecutó antes en una copia fuera del repositorio, con su propia base de pruebas. El repositorio solo cambia en documentos.
+
+- **Swagger UI:** sale a TK-13, un ticket nuevo fuera del MVP (2 puntos, provisional). ADR-0019 lleva una precisión.
+- **La búsqueda pasa a `catalogo`,** con 5 salvaguardas. Las 2 principales corren en cada PR: un test revisa el SQL de las 3 búsquedas y otro comprueba que hay una sola. Un `EXPLAIN` con 5000 Medicamentos comprueba los índices.
+- **Comprobado:** rompí el código a propósito de 13 formas y los tests de PR detectaron 12. La otra, `UNION ALL`, no cambia los resultados; agregué una línea al test y también se detecta.
+- **Pendientes que atiende:** el `q` que daba 2 errores y el requisito demasiado largo de la spec de `catalogo`.
+- **Hallazgo:** el CI nocturno no corre en la rama de trabajo. La guía pide correr los tests `lento` a mano, antes y después.
+- **El CI de `ead6d97`** sí corrió y terminó en verde.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. TK-10, la API de medicamentos, también (Ticket 10): cierra HU-02. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -3359,14 +3423,15 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). En 2 partes, cada una con su revisión. **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
 | TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
-| TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
+| TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
-**Después del MVP** (propuesto en la revisión manual de TK-07, 1 de diciembre de 2026; no suma a los 66 puntos ni a la tabla por historia de abajo):
+**Después del MVP** (no suma a los 66 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
 
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
 | TK-12 | Backend y frontend | HU-03 | 5 (provisional) | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). **Antes de implementarlo:** un ADR nuevo que supersede en parte a ADR-0015 (que fija 2 estados del conteo) y la sección 3 del readme al día; revisar `uq_conteo_en_proceso`, `tg_conteo_cerrado` y `tg_detalle_conteo_cerrado`. Sin guía todavía |
+| TK-13 | Backend (API) | — (documentación de la API, sección 4.7) | 2 (provisional) | TK-05, TK-10 | Documentación interactiva de la API: Swagger UI en `/api/v1/docs/`, con drf-spectacular y sus archivos servidos desde `static/` (`drf-spectacular-sidecar`), sin JavaScript ni estilos en línea (CSP) y con un e2e que lo compruebe. `openapi.yaml` sigue siendo el contrato (ADR-0019). Lo ya averiguado está en `docs/tickets/pendientes.md`, TK-13. Sin guía todavía |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
@@ -3377,7 +3442,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04 a TK-07, que también se documentan abajo, y TK-08 a TK-11) + 28 de habilitación |
+| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04 a TK-07 y TK-10, que también se documentan abajo, y TK-08, TK-09 y TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -3435,12 +3500,12 @@ flowchart LR
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. Solo falta ver en verde el *job* `respaldos` en el PR.
    2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5).
+   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
-   8. **TK-12 (cancelar un conteo), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
+   8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
 
    Un ticket se implementa solo cuando el anterior cerró sus revisiones, para que el diff que revisa el subagente adversarial no mezcle 2 tickets en el PR. Su ficha y su guía sí se pueden escribir antes, en un commit aparte de solo documentación.
 
@@ -3469,10 +3534,10 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 3 | Restricciones de la base ↔ excepciones de dominio | TK-01 (y TK-06, `uq_conteo_en_proceso`) | TK-02, TK-06 | El servicio valida antes de escribir; la base es la última barrera. `uq_movimiento_corrige` se traduce a `MovimientoYaCorregido`, y `uq_conteo_en_proceso`, a `ConteoEnProceso`; los *triggers* del conteo cerrado nunca llegan al usuario, porque el servicio responde antes `ConteoCerrado` | Tests de esquema (TK-01, TK-06) y de servicios (TK-02, TK-06) |
 | 4 | Privilegios de `app_user` | HB-03 (todas las tablas) y TK-01 (`movimiento`) | TK-02, TK-03, TK-06 (su `UPDATE` sobre `conteo_fisico` permite el `FOR NO KEY UPDATE` del conteo) | La aplicación solo hace `SELECT`/`INSERT` en `movimiento`, sin `FOR UPDATE` sobre esa tabla | Los tests de TK-02 y la prueba de integración corren como `app_user` |
 | 5 | Permisos de los grupos | TK-01 (migración `0003`, sobre los grupos de HB-08) | TK-03 (y TK-04) | Los 2 grupos tienen `view_existencia`; *Lectura y escritura* además `add_movimiento` | Tests de vista de TK-03 con `consulta.demo` |
-| 6 | Búsqueda sin acentos | HB-05 (`f_unaccent`, índices trigram) | TK-03 | El ORM usa exactamente `f_unaccent(lower(campo))` | Plan de ejecución (TK-03, verificación 4) |
+| 6 | Búsqueda sin acentos | HB-05 (`f_unaccent`, índices trigram) | TK-03 y TK-10 | El ORM usa exactamente `f_unaccent(lower(campo))` | Plan de ejecución (TK-03, verificación 4) y, desde TK-10, el test del SQL que corre en cada PR (punto 21) |
 | 7 | *Fixtures* de prueba | TK-01 (`ejecutar_sql` desde HB-03) | TK-02, TK-03 y los tickets siguientes (TK-04, TK-06) | `datos_demo`, `demo`, `como_app_user`, `ejecutar_sql`, `saldo` | Los tickets los usan sin modificarlos |
 | 8 | Vista de conciliación | TK-01 | TK-02, TK-06, prueba de integración | `v_conciliacion_existencia` vacía = todo cuadra | *Fixture* `autouse` de TK-02 |
-| 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado | Tests de selector de TK-03 |
+| 9 | Selector `buscar_existencias` | TK-03 | TK-05 (API) | Argumentos por nombre, igual que los campos de `FiltroExistenciasForm`; devuelve un `QuerySet[Existencia]` ordenado. Desde TK-10, su búsqueda por texto es la del punto 21, con los mismos resultados | Tests de selector de TK-03 |
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
@@ -3484,6 +3549,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` y `change_detalleconteo` para capturar (la misma pantalla crea el renglón o lo recaptura) y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
 | 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1"), `resultado` ("Faltante", "Sobrante" o "Cuadra", porque en blanco y negro el color no se ve) y `clase_diferencia` (el color); y las funciones `url_para_resolver` (el formulario de TK-04 que resuelve una diferencia), `nota_de_resolucion` ("Diferencia del conteo #N") y `resumen_de_lo_registrado` ("Movimientos registrados: 33 de 32.5 dosis · 0.5 de más") | `test_templatetags.py` y los tests de vista de TK-07 |
 | 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
+| 21 | Búsqueda por texto del catálogo | TK-10 (`app/apps/catalogo/selectors.py`) | TK-03 (`buscar_existencias`) y la API de medicamentos | `medicamentos_por_texto(q, *, activo=True)`: ids de los Medicamentos cuyo nombre o principio activo contiene `q`, sin mayúsculas ni acentos; es la única búsqueda por texto del catálogo fuera del panel `/admin/`. `buscar_medicamentos(*, q, principio_activo, tipo, presentacion, activo=True, orden="nombre_comercial")`: `QuerySet[Medicamento]` ordenado, sin N+1. `catalogo/selectors.py` no importa de `inventario` | `apps/catalogo/tests/test_selectors.py`: la forma del SQL y la búsqueda única, en cada PR; el plan con 5000 Medicamentos, con `lento` |
 
 #### Prueba de integración final
 
@@ -4154,7 +4220,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    1. Un id que no existe da una lista vacía (`200`, `total: 0`), no un `404`.
    2. Un parámetro vacío equivale a omitirlo, y los desconocidos se ignoran.
    3. Un error inesperado, o un *status* que el contrato no tiene, responde `500 ERROR_INTERNO`.
-   4. La documentación interactiva con drf-spectacular y Swagger UI (sección 4.7) queda fuera. Necesita servir Swagger UI desde `static/` y una vista sin JavaScript en línea (CSP), y la decide TK-10.
+   4. La documentación interactiva con drf-spectacular y Swagger UI (sección 4.7) queda fuera. Necesita servir Swagger UI desde `static/` y una vista sin JavaScript en línea (CSP). Es TK-13, fuera del MVP.
    5. Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django, no Problem Details: es un límite aceptado, porque el contrato no declara esas rutas.
    6. Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`: la API pide solo sesión (sección 4.2). Un test lo fija.
 
@@ -4162,7 +4228,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Fuera de alcance:**
 - `GET /api/v1/medicamentos` (TK-10) y `GET /api/v1/reportes/mensual` (TK-08).
-- Swagger UI y el esquema generado por drf-spectacular (pendiente de TK-10).
+- Swagger UI y el esquema generado por drf-spectacular (TK-13).
 - Las operaciones V2: autenticación por API, escrituras, `Idempotency-Key` y la traducción de las excepciones de dominio (`ExistenciaInsuficiente`, `ConteoCerrado` y las demás) a `409` y `422`.
 - Cambiar `openapi.yaml` o la pantalla de Existencias.
 
@@ -4465,6 +4531,88 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
 - **Que una diferencia se resuelva 2 veces, o de más.** Se mitiga con "Ya registrado: #N (x dosis)" y "Movimientos registrados: … de … dosis" en el renglón, que buscan las bajas o entradas con la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
 - **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos. El ancho depende de la fuente del sistema: en `ubuntu-latest` (DejaVu Sans) un nombre de 40 caracteres partía "Cerrar sesión", y por eso el botón lleva `text-nowrap` y el nombre se recorta a `10rem` (se reproduce en local instalando `fonts-dejavu-core` en `web`).
+
+---
+
+**Ticket 10**
+
+**TK-10 · [Backend · API] `GET /api/v1/medicamentos`: búsqueda del catálogo por API, con una sola búsqueda por texto**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Backend (API REST de solo lectura; sin modelos, migraciones ni dependencias nuevas) |
+| Historia | HU-02 (EP-03) |
+| Prioridad | Must (completa HU-02 con TK-05); fuera del camino crítico |
+| Estimación | **1 punto**. Reutiliza la base de TK-05; la documentación interactiva (Swagger UI) sale a TK-13 |
+| Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-10-api-medicamentos` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
+| Depende de | TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-03 (la búsqueda que se mueve), HB-05 (los índices, punto 6) y TK-01 (*fixtures*, punto 7) |
+| Bloquea a | Nadie |
+
+**Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
+
+**Contexto.** Es la segunda de las 3 consultas de la API. Busca en el catálogo: por ejemplo, `?q=paracetamol` encuentra Paracetamol, y también Tempra, porque ese es su principio activo. La búsqueda por texto ya existe (TK-03), pero vive en `inventario`. Este ticket la mueve a `catalogo`, para que las 3 consultas que la usan compartan el mismo código.
+
+**Descripción técnica**
+
+**Tecnologías y librerías:** las de TK-05 y TK-03, sin dependencias nuevas.
+
+1. **Mover la búsqueda** (`apps/catalogo/selectors.py`, nuevo). `medicamentos_por_texto(q, *, activo=True)` busca por nombre comercial o principio activo. `normalizar()` pasa a `apps/expresiones.py`, e `inventario/selectors.py` la sigue exportando. Existencias da los mismos resultados con el mismo SQL.
+2. **El selector.** `buscar_medicamentos` filtra por `q`, `principio_activo`, `tipo`, `presentacion` y `activo`, y ordena por nombre (sin acentos) o por fecha de alta, en los 2 sentidos. El `id` desempata, para que la paginación no repita ni salte renglones.
+3. **La API** (`apps/api/`). `ConsultaMedicamentos`, `MedicamentoSerializer` y `MedicamentosApi`, sobre `ConsultaApiMixin` (punto 20). Ruta `/api/v1/medicamentos`, sin barra final.
+4. **Un error por parámetro.** Si un parámetro falla por 2 motivos, el `400` lleva solo el primero (pendiente de TK-05).
+
+**Salvaguardas para que la búsqueda no se vuelva lenta** (guía, sección 0.4). El índice del nombre solo contiene los Medicamentos vigentes. Si al mover el código se pierde el filtro `activo`, los resultados son los mismos, pero PostgreSQL deja de usar el índice.
+1. Un test revisa el SQL de las 3 búsquedas. Corre **en cada PR**.
+2. Otro comprueba que hay una sola búsqueda por texto. Corre **en cada PR**.
+3. Un `EXPLAIN` con 5000 Medicamentos comprueba que PostgreSQL elige los 2 índices (`lento`).
+4. Los `EXPLAIN` de TK-03 siguen sin cambios (`lento`).
+5. La búsqueda se mueve primero, sin cambiar nada más, con los tests de antes en verde y sin editarlos.
+
+**Decisiones** (guía, sección 0.6):
+1. Swagger UI sale a TK-13, fuera del MVP.
+2. Una ruta desconocida bajo `/api/v1/` sigue dando el `404` HTML de Django.
+3. Con `activo=false`, la búsqueda por nombre no usa su índice. Es aceptable: el catálogo tiene cientos de Medicamentos.
+4. `activo` omitido o vacío es `true`, un filtro que no existe da una lista vacía y un parámetro desconocido se ignora.
+
+**Fuera de alcance:**
+- Swagger UI y el esquema de drf-spectacular (TK-13).
+- `GET /api/v1/reportes/mensual` (TK-08) y las operaciones V2 del catálogo.
+- Cambiar `openapi.yaml`, la pantalla de Existencias o la búsqueda del panel `/admin/`.
+
+**Criterios de aceptación** (con el mock de la sección 3.4; casos 7 a 11 de la sección 4.6)
+- [ ] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200` con los 15 Medicamentos vigentes en orden alfabético, `total: 15`, `pagina: 1` y `por_pagina: 20`.
+- [ ] `?q=losartan` da Cozaar, Hyzaar y Losartán (caso 7); `?q=paracetamol`, Paracetamol y Tempra (caso 8), y `?q=ACIDO`, Aspirina Protect (caso 9).
+- [ ] `?tipo=ORIGINAL` da `total: 7` (caso 10). Los filtros por principio activo, presentación y vigencia reducen el resultado.
+- [ ] Con un Medicamento dado de baja: sin `activo`, con `?activo=` y con `activo=true` no aparece; con `activo=false` sale solo él, también con `q`.
+- [ ] `orden` acepta `nombre_comercial` y `creado_en`, con `-` delante para invertirlo. Con la misma fecha de alta, manda el `id`.
+- [ ] `?por_pagina=500` responde `400 VALIDACION` con `VALOR_FUERA_DE_RANGO` (caso 11). Un `q` corto o largo, un `tipo`, un `orden`, un `activo` o un id inválidos dan su código en un solo `400`, con un error por parámetro y sin consultar `medicamento`.
+- [ ] Un filtro que no existe da `200` con `total: 0` (también un `presentacion_id` de 2^63 − 1), y un parámetro vacío equivale a omitirlo.
+- [ ] Cada Medicamento tiene la forma exacta del contrato, con sus principios activos por `id` y las fechas con `-06:00`.
+- [ ] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
+- [ ] Existencias (pantalla y API) da lo mismo que antes, con sus tests sin editar.
+- [ ] Si una rama de la búsqueda pierde `activo` o `f_unaccent(lower(...))`, falla un test que corre en cada PR.
+- [ ] Con 5000 Medicamentos, `buscar_medicamentos` y `buscar_existencias` usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`.
+- [ ] Sin N+1: el mismo número de consultas con 1 Medicamento que con 15.
+
+**Pruebas**
+- `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
+- `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
+- `apps/api/tests/test_errores.py`: 1 test, un error por parámetro.
+- Los tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Los tests `lento` en verde antes y después, con su salida en el PR (el CI del PR no los corre, y el nocturno no corre en esta rama).
+- [ ] Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas.
+- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
+- [ ] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
+- [ ] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [ ] La prueba de humo con curl y el aviso del punto 21, en el PR.
+
+**Riesgos**
+- **Que la búsqueda se vuelva lenta sin que se note.** Se cubre con las 5 salvaguardas. Se comprobó rompiendo el código a propósito (guía, sección 0.4).
+- **Que `catalogo` e `inventario` se importen uno al otro** y la aplicación no arranque. Se cubre con `normalizar()` en `apps/expresiones.py` y un test.
+- **Que un filtro de la API cambie Existencias.** Se cubre con sus tests, que no se editan.
 
 ---
 

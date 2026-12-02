@@ -14,6 +14,7 @@ La aplicación genera sus páginas en el servidor, así que las funcionalidades 
 - **Las pantallas son la aplicación; la API no.** En el MVP, la API expone solo 3 consultas de lectura bajo `https://{host}/api/v1`: `GET /existencias`, `GET /medicamentos` y `GET /reportes/mensual`. Cualquier otro método responde `405`.
 - **El contrato es `docs/api/openapi.yaml`, en OpenAPI 3.2.0, escrito a mano (*design-first*) y fuente de verdad.** Tiene 34 operaciones, y cada una declara su alcance en `x-alcance`: `MVP` (las 3 anteriores) o `V2` (las otras 31, diseñadas para después). Se valida con Redocly CLI.
 - **drf-spectacular** solo genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`).
+  - **Precisión (TK-10), sin cambiar la decisión:** la documentación interactiva queda fuera del MVP, en TK-13. El MVP son las 3 consultas, y el contrato se lee en `openapi.yaml`.
 - **Autenticación en el MVP:** la misma sesión de Django que la web (`SessionAuthentication`) y el permiso `IsAuthenticated`, porque los 3 endpoints son de lectura. No hay login por API ni tokens. Sin sesión, la respuesta es `401`.
 - **Convenciones:**
   - JSON UTF-8 con campos en `snake_case` y en español, iguales al modelo de datos.
