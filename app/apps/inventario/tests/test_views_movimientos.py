@@ -1382,7 +1382,14 @@ def test_existencias_de_un_egresado_sin_entrada(operador, demo):
 
 # ---------------------------------------------------------------------------------------------
 # Revisión manual de TK-07 (tk-07-ajustes-revision-2; design, decisión 9; Scenario "Volver a
-# siguiente al guardar" del delta openspec/changes/tk-07-ajustes-revision-2/specs/inventario)
+# siguiente al guardar" del delta
+# openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs/inventario)
+#
+# La revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 2; delta
+# openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/inventario) solo agrega
+# siguiente al texto de "Formulario de Entrada", "Formulario de Baja" y "Post/Redirect/Get...":
+# lo que ya prueban los tests de abajo. Aquí solo cambia la ruta citada (menor 1); ningún test
+# cambia y todos siguen en verde.
 #
 # Los 3 formularios aceptan siguiente, una ruta del mismo sitio: al guardar vuelven a ella (302,
 # o HX-Redirect con HTMX) en vez de ir al historial de la Entidad. Llega en la query también en

@@ -88,7 +88,7 @@
               {# una línea desde 1200 px; el nombre completo queda en el texto y en title #}
               <span class="navbar-text nombre-usuario text-truncate me-3"
                     title="{{ user.get_full_name|default:user.username }}">{{ user.get_full_name|default:user.username }}</span>
-              <button type="submit" class="btn btn-outline-light btn-sm">Cerrar sesión</button>
+              <button type="submit" class="btn btn-outline-light btn-sm text-nowrap">Cerrar sesión</button>
             </form>
           </div>
         {% endif %}

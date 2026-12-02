@@ -46,12 +46,17 @@ Rojo esperado: NoReverseMatch ('iniciar' is not a valid view function or pattern
 uno de los 7; los tests de la parte 1 siguen en verde.
 
 Ajustes de la revisión de d54807e (tk-07-ajustes-revision-2, M2; Scenario "Permisos parciales
-de escritura" del delta openspec/changes/tk-07-ajustes-revision-2/specs/conteos), al final del
+de escritura" del delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs/conteos), al final del
 archivo: test_iniciar_conteo_segun_el_permiso. Usuarios sin grupo con permisos sueltos: con
 conteos.view_conteofisico solo, o con conteos.change_conteofisico sin conteos.add_conteofisico,
 la lista no ofrece "Iniciar conteo"; con conteos.add_conteofisico, sí, con el enlace a
 /conteos/nuevo/. Nace en verde: es de regresión (la plantilla ya lo condiciona al permiso de
 iniciar); su control positivo es el usuario con conteos.add_conteofisico.
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 1; delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos): solo cambia la
+ruta del delta anterior, que ahora es la archivada. Ningún test cambia: todos siguen en verde.
 """
 
 import calendar

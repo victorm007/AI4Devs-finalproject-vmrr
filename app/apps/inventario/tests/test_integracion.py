@@ -39,9 +39,22 @@ consulta.demo, así que el escenario cambia de usuario con force_login(demo.oper
 de TK-04; la base sigue como app_user. Las rutas del conteo se resuelven y sus modelos se
 importan dentro del test. Rojo esperado: NoReverseMatch ('captura' is not a valid view function
 or pattern name) solo en ese test; los 8 escenarios anteriores siguen en verde.
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, nit de tests; design,
+decisión 4; Scenario "El conteo se resuelve desde sus pantallas" del delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos): en el escenario 9,
+la baja se guarda por fila.url_resolver, que ya trae siguiente=/conteos/2/, así que vuelve al
+conteo (302 con Location exactamente /conteos/2/, no al historial); Existencias muestra 18, y el
+detalle del conteo 2 tiene una sola línea data-test="registrado", la del renglón de Losartán:
+"Movimientos registrados: 2 de 2 dosis · completo" (también Fila.resumen). El HTML se lee con
+_LoRegistrado, un html.parser mínimo. Rojo esperado: solo la comparación del texto (hoy la
+línea dice "Registrado: 2 de 2 dosis · completo"); el 302 a /conteos/2/ ya pasa (lo implementó
+tk-07-ajustes-revision-2), y los otros 8 escenarios siguen en verde.
 """
 
 from decimal import Decimal
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.urls import reverse
@@ -75,6 +88,68 @@ def todo_cuadra_al_terminar(datos_demo):
 def texto(respuesta):
     """El HTML con los espacios reducidos a uno (djLint parte las líneas largas)."""
     return " ".join(respuesta.content.decode().split())
+
+
+# Las etiquetas que no se cierran (como en apps/conteos/tests/test_views_conteo.py)
+VACIAS = {
+    "area",
+    "base",
+    "br",
+    "col",
+    "embed",
+    "hr",
+    "img",
+    "input",
+    "link",
+    "meta",
+    "source",
+    "track",
+    "wbr",
+}
+
+
+class _LoRegistrado(HTMLParser):
+    """El texto de cada elemento data-test="registrado", con el data-medicamento de su renglón.
+
+    lineas es [(data-medicamento, texto con los espacios reducidos a uno)], en el orden de la
+    página. El renglón es el último elemento data-test="renglon" abierto antes de la línea.
+    """
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.lineas: list[tuple[str | None, str]] = []
+        self._medicamento: str | None = None
+        self._profundidad = 0
+        self._partes: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        atributos = dict(attrs)
+        if atributos.get("data-test") == "renglon":
+            self._medicamento = atributos.get("data-medicamento")
+        if self._profundidad:
+            if tag not in VACIAS:
+                self._profundidad += 1
+        elif atributos.get("data-test") == "registrado" and tag not in VACIAS:
+            self._profundidad = 1
+            self._partes = []
+
+    def handle_endtag(self, tag):
+        if self._profundidad:
+            self._profundidad -= 1
+            if not self._profundidad:
+                linea = " ".join("".join(self._partes).split())
+                self.lineas.append((self._medicamento, linea))
+
+    def handle_data(self, data):
+        if self._profundidad:
+            self._partes.append(data)
+
+
+def lo_registrado(respuesta) -> list[tuple[str | None, str]]:
+    analizador = _LoRegistrado()
+    analizador.feed(respuesta.content.decode())
+    analizador.close()
+    return analizador.lineas
 
 
 def pantalla(cliente, **filtros) -> list[tuple[int, str, Decimal]]:
@@ -339,6 +414,10 @@ def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
     assert detalle.status_code == 200
     fila = next(f for f in detalle.context["filas"] if f.renglon.medicamento == losartan)
     assert fila.url_resolver.startswith("/inventario/bajas/?"), fila.url_resolver
+    # La URL del renglón ya trae siguiente: guardar vuelve al conteo (revisión acotada de 587f388)
+    assert parse_qs(urlsplit(fila.url_resolver).query)["siguiente"] == ["/conteos/2/"]
+    # Control: antes de la baja, ningún renglón tiene lo registrado
+    assert lo_registrado(detalle) == [], lo_registrado(detalle)
     assert cliente.get(fila.url_resolver).status_code == 200
     baja = cliente.post(
         fila.url_resolver,
@@ -350,7 +429,9 @@ def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
             "nota": "Diferencia del conteo #2",
         },
     )
+    # Vuelve al conteo, no al historial del Hogar
     assert baja.status_code == 302
+    assert baja["Location"] == "/conteos/2/"
     assert (hogar, "Losartán", Decimal("18")) in pantalla(cliente, entidad=hogar)
     assert Movimiento.objects.latest("id").nota == "Diferencia del conteo #2"
     # La evidencia queda: el renglón conserva su foto y su diferencia
@@ -360,4 +441,11 @@ def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
         Decimal("20"),
         Decimal("-2"),
     )
+    # El conteo dice lo registrado en el renglón de Losartán, y solo ahí
+    vuelta = cliente.get(baja["Location"])
+    assert vuelta.status_code == 200
+    resumen = "Movimientos registrados: 2 de 2 dosis · completo"
+    fila = next(f for f in vuelta.context["filas"] if f.renglon.medicamento == losartan)
+    assert fila.resumen == resumen
+    assert lo_registrado(vuelta) == [(str(losartan.pk), resumen)], lo_registrado(vuelta)
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)

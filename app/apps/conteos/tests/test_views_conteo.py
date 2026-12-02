@@ -6,7 +6,8 @@ cada test, v_conciliacion_existencia queda vacía (todo_cuadra_al_terminar, leí
 app_owner): las pantallas no escriben en el inventario (ADR-0011, ADR-0015).
 
 Cubre los Scenarios del delta
-openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-lectura/specs/conteos: "Continuar un conteo en proceso y ver diferencias", "Consultar un conteo cerrado", "Revisar los
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-lectura/specs/conteos:
+"Continuar un conteo en proceso y ver diferencias", "Consultar un conteo cerrado", "Revisar los
 movimientos del período", "El detalle sin N+1", "Usuario de solo lectura" (el detalle), "Conteo
 o Medicamento inexistente" y "Sin JavaScript en línea y con etiquetas". La captura, agregar, el
 cierre y "Registrar baja" son de la parte 2 (al final del archivo).
@@ -101,8 +102,8 @@ Correcciones de 2 tests de la parte 1 (design de la parte 2, decisión 10; revis
   y "−1" sueltos, que también coincidían con otro número o con "−10".
 
 Ajustes de la revisión de d54807e y revisión manual de TK-07 (tk-07-ajustes-revision-2; delta
-openspec/changes/tk-07-ajustes-revision-2/specs/conteos). Los tests nuevos van al final del
-archivo; los que cambian, en su sitio:
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs/conteos). Los tests nuevos
+van al final del archivo; los que cambian, en su sitio:
 - Cambian en su sitio: BAJA_DE_OMEPRAZOL lleva siguiente (design, decisión 9);
   test_resolver_una_diferencia exige que guardar vuelva a /conteos/2/ (la decisión 1 de TK-07
   queda supersedida); test_resolver_un_sobrante exige siguiente en la entrada;
@@ -147,6 +148,29 @@ Los conteos que se inician dentro de un test fijan creado_en en now() (el inicio
 transacción del test, con desde_el_inicio_del_test): así los Movimientos registrados después
 cuentan aunque la base ponga la hora de la transacción en fecha_hora (test_esquema de inventario
 acepta now() y statement_timestamp()).
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3; delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos):
+- Menor 6 (design, decisión 1): REGISTRADO_1_DE_1, REGISTRADO_DE_MAS y REGISTRADO_FALTAN_3 dicen
+  "Movimientos registrados: ..." en vez de "Registrado: ...", que se confundía con "Registradas:
+  59" (la foto del saldo, data-test="registradas", que no cambia).
+  test_lo_registrado_contra_la_diferencia exige además que ningún data-test="registrado" empiece
+  por "Registrado: ", y los que buscaban la ausencia de la línea buscan también "Movimientos
+  registrados". Rojo esperado: AssertionError en test_lo_registrado_contra_la_diferencia,
+  test_lo_registrado_en_la_confirmacion_del_cierre, test_guardar_la_resolucion_vuelve_al_conteo y
+  test_ya_registrado_sin_permiso_de_ver_movimientos (en su control con operador.demo), porque la
+  línea todavía dice "Registrado: ...".
+- Nit de N6 (design, decisión 2): test_la_captura_no_arma_un_formulario_de_mas. Con monkeypatch
+  sobre CapturaForm.__init__ (la clase que exporta apps.conteos.views; así se cuenta cada
+  instancia, la construya la vista por el nombre del módulo o por su form_class), una captura
+  correcta con HTMX de 20 Losartán en el conteo 2 responde solo #resultado-2 y construye 1
+  CapturaForm como máximo: el que valida el POST, ninguno más para dibujar. Control: con
+  habia_error=1 sí construye el del <form> limpio (más de 1). Nace en verde (regresión).
+- Nit 2 (Scenario "Un sobrante no cuenta las bajas"): test_un_sobrante_no_cuenta_las_bajas. Un
+  conteo de Carmen con Ventolin agregado con 2 (+2), una entrada de 3 Ventolin a Carmen con otra
+  nota (para tener saldo) y una baja de 1 con la nota del conteo: el renglón no tiene
+  data-test="resuelto-con" ni data-test="registrado". Control: una entrada a Carmen con la nota
+  sí lo marca. Nace en verde (regresión: resuelto_con ya filtra por tipo).
 """
 
 from collections import Counter
@@ -1707,9 +1731,13 @@ def test_permisos_y_404(client, como_app_user):
 MENSAJE_MAXIMO = "La cantidad no puede pasar de 99999999.99 dosis."
 DADO_DE_BAJA_DEL_CATALOGO = "El medicamento está dado de baja del catálogo."
 YA_REGISTRADO_29 = "Ya registrado: #29 (1 dosis)"
-REGISTRADO_1_DE_1 = "Registrado: 1 de 1 dosis · completo"
-REGISTRADO_DE_MAS = "Registrado: 33 de 32.5 dosis · 0.5 de más"
-REGISTRADO_FALTAN_3 = "Registrado: 2 de 5 dosis · faltan 3 por registrar"
+# "Movimientos registrados", no "Registrado" (revisión acotada de 587f388, menor 6): no se
+# confunde con "Registradas: 59", la foto del saldo
+REGISTRADO_1_DE_1 = "Movimientos registrados: 1 de 1 dosis · completo"
+REGISTRADO_DE_MAS = "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más"
+REGISTRADO_FALTAN_3 = "Movimientos registrados: 2 de 5 dosis · faltan 3 por registrar"
+TEXTO_VIEJO = "Registrado: "
+MOVIMIENTOS_REGISTRADOS = "Movimientos registrados"
 CARMEN_OCTUBRE = {"entidad": "103", "periodo_inicio": "2026-10-01", "periodo_fin": "2026-10-31"}
 JOSE_OCTUBRE = {"entidad": "102", "periodo_inicio": "2026-10-01", "periodo_fin": "2026-10-31"}
 
@@ -2081,6 +2109,7 @@ def test_ya_registrado_sin_permiso_de_ver_movimientos(client, como_app_user):
     visible = texto_de(raiz)
     assert "Ya registrado" not in visible
     assert "Registrado:" not in visible
+    assert MOVIMIENTOS_REGISTRADOS not in texto_de(renglon(raiz, o))
 
 
 # Revisión manual, R2: lo registrado contra la diferencia --------------------------------------
@@ -2114,6 +2143,12 @@ def test_lo_registrado_contra_la_diferencia(operador, demo):
     )
     # Solo en Omeprazol
     assert len(buscar(raiz, data_test="registrado")) == 1
+    # El texto viejo ya no sale (revisión acotada de 587f388, menor 6), y la foto del saldo
+    # conserva su propia palabra
+    linea = dato(resultado(raiz, o), "registrado")
+    assert linea.startswith(f"{MOVIMIENTOS_REGISTRADOS}: "), linea
+    assert TEXTO_VIEJO not in linea, linea
+    assert dato(resultado(raiz, o), "registradas") == "59"
 
     # Un conteo de Carmen: Eutirox de más y Ventolin con +5 al que le faltan 3
     eutirox, ventolin = demo.med["Eutirox"], demo.med["Ventolin"]
@@ -2157,6 +2192,10 @@ def test_lo_registrado_contra_la_diferencia(operador, demo):
     for nombre in ("Exelon", "Paracetamol"):
         pendiente(raiz, demo.med[nombre].pk)
         assert not buscar(renglon(raiz, demo.med[nombre].pk), data_test="registrado"), nombre
+    # Ninguna línea de lo registrado de la página dice el texto viejo (menor 6)
+    lineas = [texto_de(n) for n in buscar(raiz, data_test="registrado")]
+    assert len(lineas) == 2, lineas  # control: Eutirox y Ventolin
+    assert not [t for t in lineas if TEXTO_VIEJO in t], lineas
 
 
 def test_lo_registrado_en_la_confirmacion_del_cierre(operador, demo):
@@ -2186,6 +2225,7 @@ def test_lo_registrado_en_la_confirmacion_del_cierre(operador, demo):
     assert sin_resolver.status_code == 200
     assert "Omeprazol 20 mg: 58" in textos(arbol(sin_resolver), "contados")  # control
     assert "Registrado:" not in textos(arbol(sin_resolver), "contados")
+    assert MOVIMIENTOS_REGISTRADOS not in textos(arbol(sin_resolver), "contados")
     assert all(not fila.resumen for fila in sin_resolver.context["filas_capturadas"])
     assert len(sin_resolver.context["filas_capturadas"]) == 3
 
@@ -2236,3 +2276,127 @@ def test_guardar_la_resolucion_vuelve_al_conteo(operador, demo):
     assert con_htmx.status_code == 200  # sin 302: HTMX lo seguiría dentro del <form>
     assert con_htmx["HX-Redirect"] == "/conteos/2/"
     assert saldo(demo.hogar, omeprazol) == Decimal("57")
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3)
+# ---------------------------------------------------------------------------------------------
+
+
+def contar_capturas(monkeypatch) -> list:
+    """Cuenta cada CapturaForm que se construye y delega en el __init__ original.
+
+    Se parcha el __init__ de la clase (la que exporta apps.conteos.views), no el nombre del
+    módulo: así cuenta también la que la vista construya por su form_class, que guarda la clase
+    desde que se define y no vería un nombre del módulo reemplazado.
+    """
+    from apps.conteos.views import CapturaForm
+
+    original = CapturaForm.__init__
+    construidas: list = []
+
+    def contando(self, *args, **kwargs):
+        construidas.append(type(self).__name__)
+        original(self, *args, **kwargs)
+
+    monkeypatch.setattr(CapturaForm, "__init__", contando)
+    return construidas
+
+
+def test_la_captura_no_arma_un_formulario_de_mas(operador, demo, monkeypatch):
+    # Nit de N6 (revisión acotada de 587f388; design, decisión 2): detalle interno, sin Scenario
+    # Regresión: la captura correcta con HTMX ya responde sin dibujar otro formulario
+    losartan = demo.med["Losartán"]
+    l_ = losartan.pk
+    assert l_ == 2  # control: #resultado-2 es el de Losartán
+    construidas = contar_capturas(monkeypatch)
+
+    respuesta = capturar(operador, l_, "20")
+    assert respuesta.status_code == 200
+    assert "HX-Retarget" not in respuesta.headers
+    assert forma(respuesta) == [("div", "resultado-2")], texto(respuesta)[:300]
+    comprobar_resultado(elementos(respuesta)[0], "20", CUADRA, "text-bg-success")
+    assert renglon_guardado(2, losartan) == (Decimal("20"), Decimal("20"), Decimal("0"))
+    # Como máximo el que valida el POST: ninguno más para dibujar
+    normal = len(construidas)
+    assert normal <= 1, construidas
+
+    # Control: después de un error (habia_error=1) sí se dibuja el <form> limpio, así que el
+    # contador ve al menos un CapturaForm más que en la respuesta normal
+    construidas.clear()
+    despues_de_error = capturar(operador, l_, "20", habia_error="1")
+    assert despues_de_error.status_code == 200
+    esperada = [("form", "captura-2"), ("div", "resultado-2")]
+    assert forma(despues_de_error) == esperada, texto(despues_de_error)[:300]
+    assert len(construidas) > normal, construidas
+
+
+def test_un_sobrante_no_cuenta_las_bajas(operador, demo):
+    # Scenario: Un sobrante no cuenta las bajas (revisión acotada de 587f388, nit 2)
+    # Regresión: resuelto_con ya filtra por tipo también en el sobrante
+    from apps.conteos.selectors import Resolucion
+
+    ventolin = demo.med["Ventolin"]
+    v = ventolin.pk
+    conteo = conteo_de_carmen(demo)
+    n = conteo.pk
+    desde_el_inicio_del_test(n)
+    services.capturar_renglon(conteo=conteo, medicamento=ventolin, cantidad_fisica=Decimal("2"))
+    # Control: Carmen no tenía Ventolin, así que lo registrado es 0 y sobran 2
+    assert renglon_guardado(n, ventolin) == (Decimal("2"), Decimal("0"), Decimal("2"))
+
+    # Saldo para la baja: una entrada de 3 con otra nota, que no es del conteo
+    compra = servicios_inventario.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=ventolin,
+        cantidad=Decimal("3"),
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+        nota="Inhalador nuevo que trajo la familia.",
+    )
+    assert compra.nota != nota_del_conteo(n)  # control
+    baja = baja_con_nota(demo, demo.carmen, "Ventolin", "1", nota_del_conteo(n))
+    # Control: la baja quedó con la nota exacta y es de Carmen
+    assert (baja.tipo, baja.nota, baja.entidad_origen_id) == (
+        Movimiento.Tipo.BAJA,
+        nota_del_conteo(n),
+        demo.carmen.pk,
+    )
+    assert saldo(demo.carmen, ventolin) == Decimal("2")
+
+    detalle = operador.get(url_detalle(n))
+    assert detalle.status_code == 200
+    raiz = arbol(detalle)
+    # Control: el renglón es el sobrante, con su foto (0) sin cambiar
+    capturado(raiz, v, "0", "+2 · Sobrante", "text-bg-warning")
+    fila = fila_de(detalle, v)
+    assert not fila.resuelto_con, fila.resuelto_con
+    assert not fila.resumen, fila.resumen
+    li = renglon(raiz, v)
+    for marca in ("resuelto-con", "registrado"):
+        assert not buscar(li, data_test=marca), (marca, texto_de(li))
+    assert "Ya registrado" not in texto_de(li)
+    assert MOVIMIENTOS_REGISTRADOS not in texto_de(li)
+    assert TEXTO_VIEJO not in texto_de(li)
+
+    # Control: una entrada a Carmen con la nota del conteo sí lo marca
+    entrada = servicios_inventario.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=ventolin,
+        cantidad=Decimal("2"),
+        origen_entrada="OTRO",
+        entregado_por=f"Conteo físico #{n}",
+        nota=nota_del_conteo(n),
+    )
+    marcado = operador.get(url_detalle(n))
+    assert marcado.status_code == 200
+    assert list(fila_de(marcado, v).resuelto_con) == [
+        Resolucion(movimiento_id=entrada.pk, tipo=Movimiento.Tipo.ENTRADA, cantidad=Decimal("2"))
+    ]
+    li = renglon(arbol(marcado), v)
+    assert dato(li, "resuelto-con") == f"Ya registrado: #{entrada.pk} (2 dosis)", texto_de(li)
+    # La baja no se suma: 2 de 2, completo (sin fijar la primera palabra, que es del menor 6)
+    assert dato(li, "registrado").endswith(" 2 de 2 dosis · completo"), texto_de(li)
+    assert f"#{baja.pk}" not in dato(li, "resuelto-con")

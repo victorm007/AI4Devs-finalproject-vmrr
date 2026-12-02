@@ -30,7 +30,7 @@ Los nombres nuevos se importan dentro de cada test, para que los de la parte 1 s
 Rojo esperado: ImportError (cannot import name 'url_para_resolver') en esos 3 tests.
 
 Ajustes de la revisión de d54807e y revisión manual de TK-07 (tk-07-ajustes-revision-2; design,
-decisiones 9 y 10; delta openspec/changes/tk-07-ajustes-revision-2/specs):
+decisiones 9 y 10; delta openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs):
 - test_url_para_resolver_un_faltante y test_url_para_resolver_un_sobrante: la URL lleva además
   siguiente, con la misma ruta que volver y después de él ("...&volver=%2Fconteos%2F2%2F
   &siguiente=%2Fconteos%2F2%2F"), para que guardar vuelva al conteo (Scenario "Volver al conteo
@@ -41,6 +41,15 @@ decisiones 9 y 10; delta openspec/changes/tk-07-ajustes-revision-2/specs):
   "completo", "faltan {x} por registrar" o "{x} de más", con el formato del filtro dosis (sin
   ceros sobrantes). Las resoluciones son Resolucion de apps.conteos.selectors, importada dentro
   del test. Rojo esperado: ImportError (cannot import name 'resumen_de_lo_registrado').
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 6; design, decisión 1;
+delta openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos, Requirement
+"Lo registrado contra la diferencia"): test_resumen_de_lo_registrado espera "Movimientos
+registrados: {suma} de {|diferencia|} dosis · ..." en vez de "Registrado: ...", para que no se
+confunda con "Registradas: 33" (la foto del saldo), y que el texto no empiece por "Registrado: ".
+El nombre de la función no cambia (punto de integración 19). Rojo esperado: AssertionError en
+los 9 casos con resumen (la función todavía devuelve "Registrado: ..."); los 5 sin resumen ("")
+siguen en verde.
 """
 
 from datetime import UTC, date, datetime
@@ -277,36 +286,45 @@ def test_url_para_resolver_sin_diferencia(como_app_user):
 # ---------------------------------------------------------------------------------------------
 
 # (diferencia, [(tipo, cantidad)], esperado). Las cantidades, también como llegan de la base
-# (numeric(10,2)), para que el formato sea el del filtro dosis, sin ceros sobrantes
+# (numeric(10,2)), para que el formato sea el del filtro dosis, sin ceros sobrantes. El texto
+# empieza por "Movimientos registrados: " (revisión acotada de 587f388, menor 6)
 RESUMENES = [
     # Registrado de más: Eutirox de Carmen, 0.5 contadas contra 33 registradas
     (
         Decimal("-32.5"),
         [("BAJA", "32.5"), ("BAJA", "0.5")],
-        "Registrado: 33 de 32.5 dosis · 0.5 de más",
+        "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más",
     ),
     (
         Decimal("-32.50"),
         [("BAJA", "32.50"), ("BAJA", "0.50")],
-        "Registrado: 33 de 32.5 dosis · 0.5 de más",
+        "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más",
     ),
     # Registrado completo: Omeprazol del conteo 2
-    (Decimal("-1"), [("BAJA", "1")], "Registrado: 1 de 1 dosis · completo"),
-    (Decimal("-1.00"), [("BAJA", "1.00")], "Registrado: 1 de 1 dosis · completo"),
+    (Decimal("-1"), [("BAJA", "1")], "Movimientos registrados: 1 de 1 dosis · completo"),
+    (Decimal("-1.00"), [("BAJA", "1.00")], "Movimientos registrados: 1 de 1 dosis · completo"),
     # Falta por registrar: un faltante y un sobrante
     (
         Decimal("-32.5"),
         [("BAJA", "0.5")],
-        "Registrado: 0.5 de 32.5 dosis · faltan 32 por registrar",
+        "Movimientos registrados: 0.5 de 32.5 dosis · faltan 32 por registrar",
     ),
-    (Decimal("5"), [("ENTRADA", "2")], "Registrado: 2 de 5 dosis · faltan 3 por registrar"),
-    (Decimal("5.00"), [("ENTRADA", "2.00")], "Registrado: 2 de 5 dosis · faltan 3 por registrar"),
+    (
+        Decimal("5"),
+        [("ENTRADA", "2")],
+        "Movimientos registrados: 2 de 5 dosis · faltan 3 por registrar",
+    ),
+    (
+        Decimal("5.00"),
+        [("ENTRADA", "2.00")],
+        "Movimientos registrados: 2 de 5 dosis · faltan 3 por registrar",
+    ),
     # Un sobrante completo y uno de más
-    (Decimal("2"), [("ENTRADA", "2")], "Registrado: 2 de 2 dosis · completo"),
+    (Decimal("2"), [("ENTRADA", "2")], "Movimientos registrados: 2 de 2 dosis · completo"),
     (
         Decimal("2"),
         [("ENTRADA", "1.5"), ("ENTRADA", "1")],
-        "Registrado: 2.5 de 2 dosis · 0.5 de más",
+        "Movimientos registrados: 2.5 de 2 dosis · 0.5 de más",
     ),
     # Sin resoluciones, sin diferencia (cuadra) o pendiente: nada
     (Decimal("-1"), [], ""),
@@ -349,7 +367,12 @@ def test_resumen_de_lo_registrado(diferencia, resoluciones, esperado):
         Resolucion(movimiento_id=29 + i, tipo=Movimiento.Tipo[tipo], cantidad=Decimal(cantidad))
         for i, (tipo, cantidad) in enumerate(resoluciones)
     ]
-    assert resumen_de_lo_registrado(diferencia=diferencia, resoluciones=lista) == esperado
+    obtenido = resumen_de_lo_registrado(diferencia=diferencia, resoluciones=lista)
+    assert obtenido == esperado
+    # El texto viejo, que se confundía con "Registradas: 33" (la foto del saldo), ya no sale
+    assert not obtenido.startswith("Registrado: "), obtenido
+    if esperado:
+        assert obtenido.startswith("Movimientos registrados: "), obtenido
     # Las cantidades no cambian el texto si llegan en otro orden
     assert (
         resumen_de_lo_registrado(diferencia=diferencia, resoluciones=list(reversed(lista)))

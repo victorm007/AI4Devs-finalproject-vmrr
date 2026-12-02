@@ -138,8 +138,11 @@
 }
 
 /* Un nombre de usuario largo se recorta con puntos suspensivos (text-truncate en base.html),
-   para que la barra siga en una línea desde 1200 px también con 40 caracteres. El nombre
-   completo queda en el texto de la página y en su title. */
+   para que la barra siga en una línea desde 1200 px también con 40 caracteres. Con DejaVu Sans,
+   la fuente de system-ui en el CI (ubuntu-latest), 14rem dejaba sin lugar a "Cerrar sesión",
+   que se partía en 2 líneas; 10rem (160 px) deja entero "Jorge Salinas Pérez" (152 px) y unos
+   58 px libres a 1200 px, y "Cerrar sesión" no se parte (text-nowrap). El nombre completo
+   queda en el texto de la página y en su title (revisión de 587f388, design, decisión 8). */
 .navbar .nombre-usuario {
-  max-width: 14rem;
+  max-width: 10rem;
 }

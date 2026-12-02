@@ -38,7 +38,7 @@ esperado (entonces): AttributeError (module 'apps.conteos.selectors' has no attr
 
 Ajustes de la revisión de d54807e (tk-07-ajustes-revision-2; design, decisiones 1 y 8; Scenarios
 "Ya registrado", "Ya registrado solo con lo que resuelve" y "Un Movimiento anterior al conteo no
-cuenta" del delta openspec/changes/tk-07-ajustes-revision-2/specs/conteos):
+cuenta" del delta openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs/conteos):
 - test_movimientos_del_conteo y test_movimientos_del_conteo_en_una_consulta se reescriben con la
   forma nueva: movimientos_del_conteo(*, conteo) -> dict[int, list[Resolucion]], donde
   Resolucion(movimiento_id, tipo, cantidad) es una dataclass congelada de
@@ -54,6 +54,10 @@ cuenta" del delta openspec/changes/tk-07-ajustes-revision-2/specs/conteos):
   el mismo instante, sí cuenta (control positivo del límite >=). El filtro por creado_en ya
   existe: la primera parte (el {}) pasa hoy, y el rojo es solo el ImportError de Resolucion en
   el control positivo, que va después.
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 1; delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos): solo cambia la
+ruta del delta anterior, que ahora es la archivada. Ningún test cambia: todos siguen en verde.
 """
 
 import dataclasses

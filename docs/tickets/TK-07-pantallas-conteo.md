@@ -100,7 +100,7 @@ Vienen de tickets anteriores ([`pendientes.md`](pendientes.md), sección TK-07).
 | # | Pendiente | Origen | Qué hacer en este ticket |
 |---|---|---|---|
 | 1 | Las pantallas nuevas heredan `SinCacheMixin`, `HtmxLoginMixin` y, si paginan, `PaginaToleranteMixin`, antes de `LoginRequiredMixin` | Cierre de TK-04 (punto 16) | Pasos 1 y 5, y las 6 pantallas nuevas en `PANTALLAS` de `apps/inventario/tests/test_views_sin_cache.py` (sección 3.6; 3 en cada parte) |
-| 2 | "Registrar baja/entrada" abre el formulario de TK-04 prellenado (con `volver`); decidir si guardar vuelve al conteo | Cierre de TK-04 (punto 15) | `url_para_resolver()` (paso 4.3). **Decisión 1:** guardar sigue yendo al historial de la Entidad; el punto 15 no cambia |
+| 2 | "Registrar baja/entrada" abre el formulario de TK-04 prellenado (con `volver`); decidir si guardar vuelve al conteo | Cierre de TK-04 (punto 15) | `url_para_resolver()` (paso 4.3). **Decisión 1:** guardar sigue yendo al historial de la Entidad; el punto 15 no cambia. *Superada el 1 de diciembre de 2026: guardar vuelve al conteo con `siguiente` (sección 0.6)* |
 | 3 | El foco y el anuncio cubren solo los errores de campo: un error general no recibe el foco, y "Este movimiento ya fue corregido." va en `role="status"` | Revisión acotada de `e9fe4eb`, menor 2 | `FormularioBootstrap.solo_errores_generales` y `role="alert"`, `tabindex="-1"` y `autofocus` en el aviso general, en las plantillas del conteo y en las 3 de TK-04 (paso 7), con un e2e del foco |
 | 4 | Ningún test envía los `POST` con `enforce_csrf_checks=True` | Revisión adversarial de TK-04, *nit* 6 | `apps/inventario/tests/test_views_csrf.py` (nuevo, sección 3.7): los `POST` de TK-04 y de TK-07, sin token `403` y con token la respuesta normal |
 | 5 | El menú, con 7 entradas, no se revisó entre 768 y 991 px | Revisión adversarial de TK-04, *nit* 6 | **Decisión 6**, medida: "Conteos" en el menú, "Registrar entrada", "Transferencia" y "Baja" agrupados en el desplegable "Registrar", y `navbar-expand-xl` (paso 8), con `test_menu_en_una_linea_o_colapsado` (e2e) |
@@ -204,6 +204,12 @@ La parte 2 los conserva.
 - **Lo registrado contra la diferencia** se muestra en el renglón y en la confirmación del cierre: "Registrado: 33 de 32.5 dosis · 0.5 de más". Lo pidió la revisión manual, en la que 2 bajas resolvieron de más un faltante sin que la pantalla lo mostrara. La foto del renglón no cambia.
 - **La decisión 1 queda superada.** "Registrar baja/entrada" lleva `siguiente`, y guardar vuelve al conteo. Los 3 formularios de TK-04 aceptan `siguiente`, una ruta del mismo sitio: sin él, van al historial como antes. Esto amplía el punto 15.
 - **Tests nuevos:** la carrera de la captura con el servicio, una captura alterada (`400`) y los permisos parciales de escritura. Se validaron con mutaciones: sin un `except` o con un permiso cambiado, fallan.
+
+**Ajustes de la revisión acotada de `587f388`** (`tk-07-ajustes-revision-3`):
+- La línea de lo registrado pasa a decir "Movimientos registrados: …", para que no se confunda con "Registradas: 33", la foto del saldo.
+- **Tests nuevos:** un sobrante no cuenta las bajas, el escenario 9 vuelve al conteo con `siguiente`, y la captura no construye un formulario de más. Los 2 primeros nacieron en verde y se validaron con mutaciones.
+- **El menú con un nombre largo en el CI:** `test_menu_con_un_nombre_largo` fallaba en `ubuntu-latest` desde `d54807e` (68 px a 1200). Su fuente `system-ui`, DejaVu Sans, es más ancha que la de la imagen local, y "Cerrar sesión" se partía. Ahora lleva `text-nowrap`, y el nombre se recorta a `10rem`. Se reprodujo en local instalando `fonts-dejavu-core` en caliente en `web`.
+- **Límite aceptado:** si se recaptura un renglón después de registrar una baja, la baja se sigue contando contra la nueva foto, y con diferencia 0 desaparecen "Ya registrado" y "Movimientos del período". `detalle_conteo` no guarda cuándo se capturó el renglón (`pendientes.md`).
 
 ---
 
@@ -734,6 +740,8 @@ def nota_de_resolucion(conteo) -> str:
 
 Agrega al principio del módulo `from urllib.parse import urlencode` y `from django.urls import reverse`.
 
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-2` y `-3`): `movimientos_del_conteo` devuelve `dict[int, list[Resolucion]]` (id, tipo y cantidad) y cuenta solo las bajas de la Entidad y las entradas a la Entidad. El código de abajo es el de la parte 2 original.
+
 **4.4 `movimientos_del_conteo`** (al final de `apps/conteos/selectors.py`; revisión de `f064942`, m7). Un renglón no sabe si su diferencia ya se resolvió, y "Registrar baja" se podía pulsar 2 veces. Con esta lectura, el renglón dice "Ya registrado: #29" junto al botón:
 
 ```python
@@ -774,6 +782,8 @@ dtest apps/conteos/tests/test_formularios.py apps/conteos/tests/test_templatetag
 ```
 
 ### Paso 5. Las vistas y las URLs (≈ 2 h)
+
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-2` y `-3`): `Fila.resuelto_con` es `list[Resolucion]`, `Fila` lleva además `resumen`, `fila()` acepta `con_campo`, `ConteoMixin.resuelto_con()` elige por el signo y pide `view_movimiento`, el cierre recibe `filas_capturadas`, y los formularios de TK-04 aceptan `siguiente`.
 
 `apps/conteos/views.py` (nuevo). Lee en orden: primero las piezas comunes y después cada vista.
 
@@ -1308,6 +1318,8 @@ dtest apps/conteos -q -m "not e2e"   # permisos y redirecciones en verde; HTML: 
 
 Reglas para todas: heredan `base.html`, sin `<script>` propio ni atributos `on...=` ni `style=` (CSP, ADR-0002), un `<label for>` por campo, `data-test` en lo que leen los tests y fechas con los filtros del paso 4. Los formularios llevan `{% csrf_token %}`, `method` y `action` (funcionan sin HTMX), `hx-sync` contra el doble envío y `novalidate` (los errores los da el servidor).
 
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-2` y `-3`): `_resultado.html` dice "Ya registrado: #29 (1 dosis)" y, debajo, "Movimientos registrados: 1 de 1 dosis · completo" (`data-test="registrado"`).
+
 **6.1 El renglón: `_renglon.html`, `_captura_form.html` y `_resultado.html`.** El `<li>` no se reemplaza nunca con HTMX: al guardar cambia `#resultado-N`, y con un error, `#captura-N` (sección 0.3).
 
 `conteos/_renglon.html`:
@@ -1770,6 +1782,8 @@ De esta tabla, la parte 1 (sección 0.6) lleva los 4 de la lista (`test_lista_de
 
 ### 3.4 `apps/conteos/tests/test_views_conteo.py`: detalle, captura, agregar, cierre y movimientos (nuevo)
 
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-2` y `-3`): "Ya registrado" lleva la cantidad, guardar desde el renglón vuelve al conteo, y el archivo suma los tests de M1, M2, M3 y de la revisión manual. Las descripciones de abajo son las de la parte 2 original; mandan los tests.
+
 Los marcados con **(1)** son de la parte 1 (sección 0.6); los demás, de la parte 2.
 
 | Test | Scenario o criterio | Qué comprueba |
@@ -2021,6 +2035,8 @@ def test_el_conteo_se_resuelve_desde_sus_pantallas(cliente, demo):
 
 ### 3.9 `app/e2e/test_conteos.py`: Playwright como `operador.demo` (nuevo)
 
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-2` y `-3`): `test_resolver_una_diferencia_desde_el_renglon` termina en el conteo, no en el historial, con el mensaje de éxito, "Ya registrado: #29 (1 dosis)" y "Movimientos registrados: 1 de 1 dosis · completo". Se suman `test_menu_en_el_celular` y `test_menu_con_un_nombre_largo`.
+
 Con `pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True, serialized_rollback=True)]` y un *fixture* `pagina_operador` igual al de `test_movimientos.py` (recoge las excepciones de JavaScript y las violaciones de CSP, y exige que no haya ninguna). Los ids, de un *fixture* local `demo_e2e`, como en TK-04. Los marcados "(parte 1)" van en la parte 1 (sección 0.6); los demás, en la parte 2.
 
 | Test | Scenario o criterio | Qué hace |
@@ -2155,7 +2171,7 @@ docker compose exec db psql -U app_owner -d "$POSTGRES_DB" -c "SELECT count(*) F
 - [ ] Todos los comandos de la sección 5 dan el resultado esperado.
 - [ ] Todos los criterios de aceptación del ticket (readme, sección 6) están marcados.
 - [ ] La definición de hecho común y la del ticket se cumplen.
-- [ ] Los 12 pendientes de la sección 0.4 están atendidos y quitados de `pendientes.md`, salvo el *docstring* de `services.py`, que pasa a "Al tocar el archivo". Las 7 decisiones están en el `design.md` del cambio.
+- [ ] Los 12 pendientes de la sección 0.4 están atendidos y quitados de `pendientes.md`, salvo el *docstring* de `services.py`, que pasa a "Al tocar el archivo". Las 7 decisiones están en el `design.md` del cambio (la 1, superada el 1 de diciembre de 2026: sección 0.6).
 - [ ] Cada parte (sección 0.6) tiene su cambio de OpenSpec, su commit y su revisión adversarial, y ninguna pasa de ~400 líneas de Python.
 - [ ] Nada contradice ADR-0002 fuera de lo que supersede ADR-0028.
 - [ ] Los puntos 16 (ampliado), 17 (ampliado) y 19 (nuevo) están descritos en el PR para TK-11.

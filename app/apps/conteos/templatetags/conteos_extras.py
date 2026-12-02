@@ -158,10 +158,13 @@ def resumen_de_lo_registrado(*, diferencia, resoluciones) -> str:
     un faltante, entradas para un sobrante). Sin diferencia (None o 0) o sin resoluciones, "".
     Vive aquí, y no en views.py, para probarlo sin HTTP y para que lo reutilice TK-11.
 
+    El texto empieza por "Movimientos registrados", y no por "Registrado", para que no se
+    confunda con "Registradas: 33", que es la foto del saldo (revisión acotada de 587f388).
+
     Ejemplos:
-        "Registrado: 1 de 1 dosis · completo"
-        "Registrado: 2 de 5 dosis · faltan 3 por registrar"
-        "Registrado: 33 de 32.5 dosis · 0.5 de más"
+        "Movimientos registrados: 1 de 1 dosis · completo"
+        "Movimientos registrados: 2 de 5 dosis · faltan 3 por registrar"
+        "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más"
     """
     if not diferencia or not resoluciones:
         return ""
@@ -173,4 +176,4 @@ def resumen_de_lo_registrado(*, diferencia, resoluciones) -> str:
         estado = f"faltan {dosis(objetivo - suma)} por registrar"
     else:
         estado = f"{dosis(suma - objetivo)} de más"
-    return f"Registrado: {dosis(suma)} de {dosis(objetivo)} dosis · {estado}"
+    return f"Movimientos registrados: {dosis(suma)} de {dosis(objetivo)} dosis · {estado}"

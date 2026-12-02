@@ -47,11 +47,27 @@ Sin pendientes. Los 12 que tenía quedaron atendidos (cambio de OpenSpec `tk-06-
 
 ## TK-07 · Pantallas del conteo ([guía](TK-07-pantallas-conteo.md))
 
-Sin pendientes. Los 12 de su tabla 0.4, los 2 de su sección 1.2 y los 4 que dejó la revisión de la parte 1 quedaron atendidos en 2 cambios de OpenSpec (`tk-07-pantallas-conteo-lectura`, con sus ajustes, y `tk-07-pantallas-conteo-captura`):
-- **Las pantallas y sus reglas:** las 7 pantallas con los *mixins* comunes y en `test_views_sin_cache.py`; los permisos del punto 18 y las excepciones en su campo; "Registrar baja/entrada" prellenado con `volver` (`url_para_resolver`; guardar sigue yendo al historial, decisión 1); el foco del error general en TK-04 y en el conteo; `CantidadContadaField`; "Dado de baja" con saldo 0 (decisión 2); la nota del conteo con `campo_nota()`; y las 2 lecturas de los renglones sin consistencia (decisión 4).
+Sin pendientes. Los 12 de su tabla 0.4, los 2 de su sección 1.2 y los 4 que dejó la revisión de la parte 1 quedaron atendidos en los cambios de OpenSpec `tk-07-pantallas-conteo-lectura` y `tk-07-pantallas-conteo-captura`, con sus 3 rondas de ajustes (`tk-07-ajustes-revision`, `-2` y `-3`):
+- **Las pantallas y sus reglas:** las 7 pantallas con los *mixins* comunes y en `test_views_sin_cache.py`; los permisos del punto 18 y las excepciones en su campo; "Registrar baja/entrada" prellenado con `volver` y `siguiente` (`url_para_resolver`): guardar vuelve al conteo, porque la revisión manual del 1 de diciembre de 2026 superó la decisión 1; "Ya registrado" con su cantidad y "Movimientos registrados: x de y dosis"; el foco del error general en TK-04 y en el conteo; `CantidadContadaField`; "Dado de baja" con saldo 0 (decisión 2); la nota del conteo con `campo_nota()`; y las 2 lecturas de los renglones sin consistencia (decisión 4).
 - **Las pruebas:** `test_views_csrf.py` con los 8 `POST`; el escenario 9, con su "Ampliación de TK-07" en `integracion.md` y su párrafo en el *docstring* de `test_integracion.py`; y los 2 tests de la parte 1 que pidió la revisión acotada de `0606cc1` (el N+1 con un capturado más, y "−1 dosis" y "#28 Baja").
 - **El menú:** a 390 px, sus controles miden 44 px, y un nombre de usuario largo se recorta (`text-truncate`) sin partir la barra.
 - **Al tocar el archivo:** pasa allí el *docstring* de `conteos/services.py` ("sin *deadlocks* posibles").
+- **N2 de la revisión de `d54807e`:** quedan 2 escenarios "Usuario de solo lectura (HU-03)" en requisitos distintos. La justificación de `tk-07-ajustes-revision-2` ("un escenario MODIFIED no se renombra") era incorrecta: un bloque `MODIFIED` reemplaza los escenarios, así que se podían renombrar. No se renombran, porque cambiaría su referencia en los tests y en el transcript sin otro beneficio (revisión acotada de `587f388`).
+
+## TK-12 · Cancelar un conteo en proceso (propuesto, sin guía todavía)
+
+Pedido en la revisión manual de TK-07 (1 de diciembre de 2026). Va al final de la planeación, si queda tiempo, o a la siguiente iteración; no suma a los 66 puntos del MVP (readme, sección 6).
+
+| Pendiente | Origen | Qué hacer |
+|---|---|---|
+| Un conteo `EN_PROCESO` creado por error no se puede deshacer, e impide iniciar otro de la misma Entidad (`uq_conteo_en_proceso`) | Revisión manual de TK-07, conteos de prueba #3 y #4 | Un estado lógico `CANCELADO`, nunca un borrado: solo desde `EN_PROCESO`, con quién, cuándo y por qué. Libera la Entidad, no se modifica después, se filtra en la lista y queda fuera del reporte y del impreso de TK-11; los Movimientos ya registrados siguen en el historial. Pide migración (estado, columnas, `CHECK` y *trigger*), `conteos.services.cancelar_conteo` con su concurrencia frente a la captura y el cierre, pantalla, permiso, spec, `openapi.yaml` (V2) y la sección 3 del readme. Estimación: 3 a 5 puntos |
+| Lo registrado contra la diferencia no distingue cuándo se tomó la foto: si se recaptura un renglón después de una baja, la baja se sigue contando contra la nueva foto, y con diferencia 0 desaparecen "Ya registrado" y "Movimientos del período" | Revisión acotada de `587f388`, menor 7 (límite aceptado en `tk-07-ajustes-revision-3`) | Guardar en `detalle_conteo` la hora de la última captura y contar solo los Movimientos posteriores, con su migración y sus tests. Se puede hacer junto con TK-12, porque los 2 cambian el esquema del conteo |
+
+## V2 · Conteo con referencia (historia futura, sin ticket)
+
+| Pendiente | Origen | Qué hacer |
+|---|---|---|
+| Ver lo registrado desde que se abre un conteo nuevo, para no esperar a capturar cada renglón | Revisión manual de TK-07 (1 de diciembre de 2026) | El conteo a ciegas (HU-03) se mantiene: el dueño del producto lo decidió así. En la V2, un modo "con referencia", opcional y elegido al iniciar el conteo, que queda guardado y se ve en el detalle y en el reporte. Pide migración, servicio, selector, la spec de HU-03 y tests (unos 3 puntos) |
 
 ## TK-08 · Reporte mensual: selector y API (sin guía todavía)
 

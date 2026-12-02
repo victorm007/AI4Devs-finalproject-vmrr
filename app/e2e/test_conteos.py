@@ -80,13 +80,22 @@ Rojo esperado (parte 2):
   altura a 1200 px (y se corrige en app.css con text-truncate y un ancho máximo).
 
 Ajustes de la revisión de d54807e y revisión manual de TK-07 (tk-07-ajustes-revision-2; delta
-openspec/changes/tk-07-ajustes-revision-2/specs/conteos, Scenarios "Volver al conteo al
-guardar", "Ya registrado" y "Registrado completo"): test_resolver_una_diferencia_desde_el_renglon
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/specs/conteos, Scenarios "Volver al
+conteo al guardar", "Ya registrado" y "Registrado completo"):
+test_resolver_una_diferencia_desde_el_renglon
 ya no termina en el historial. Tras "Guardar" la baja, la página es /conteos/2/, con el mensaje
 de éxito ("Baja registrada: ...") y, en el renglón de Omeprazol, "Ya registrado: #29 (1 dosis)"
 y "Registrado: 1 de 1 dosis · completo", con la diferencia "−1 · Faltante" sin cambiar. Rojo
 esperado: después de guardar, la página es el historial del Hogar
 (/inventario/movimientos/?entidad=1), así que falla la espera de la URL /conteos/2/.
+
+Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 6; delta
+openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos, Scenario "Volver al
+conteo al guardar"): en test_resolver_una_diferencia_desde_el_renglon, la línea
+data-test="registrado" de Omeprazol dice "Movimientos registrados: 1 de 1 dosis · completo", no
+contiene "Registrado: ", y la foto (data-test="registradas") sigue en 59. Rojo esperado: la
+espera de to_have_text vence (AssertionError de expect), porque la línea todavía dice
+"Registrado: 1 de 1 dosis · completo".
 """
 
 import contextlib
@@ -685,10 +694,12 @@ def test_resolver_una_diferencia_desde_el_renglon(pagina_operador, live_server, 
     expect(pagina.locator(f'#renglon-{omeprazol} [data-test="resuelto-con"]')).to_have_text(
         "Ya registrado: #29 (1 dosis)"
     )
-    expect(pagina.locator(f'#resultado-{omeprazol} [data-test="registrado"]')).to_have_text(
-        "Registrado: 1 de 1 dosis · completo"
-    )
-    # La foto no cambia
+    # "Movimientos registrados", no "Registrado" (revisión acotada de 587f388, menor 6)
+    linea = pagina.locator(f'#resultado-{omeprazol} [data-test="registrado"]')
+    expect(linea).to_have_text("Movimientos registrados: 1 de 1 dosis · completo")
+    expect(linea).not_to_contain_text("Registrado: ")
+    # La foto no cambia, y conserva su propia palabra ("Registradas": 59)
+    expect(pagina.locator(f'#resultado-{omeprazol} [data-test="registradas"]')).to_have_text("59")
     expect(diferencia_de(pagina, omeprazol)).to_have_text(f"{MENOS}1 · Faltante")
 
 
