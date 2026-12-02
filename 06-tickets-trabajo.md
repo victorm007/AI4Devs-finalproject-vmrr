@@ -3280,6 +3280,55 @@ Las correcciones quedaron hechas: una petición mal hecha ahora da `400 VALIDACI
 
 ---
 
+## Prompt 114 — Usuario
+
+El push dispara la adversarial (acotada) y el CI . Pero el CI corre pruebas muy similares a las que corremos localmente, asi que es relativamente seguro hacer el push para continuar, concuerdas?
+
+---
+
+## Respuesta 114 — Claude
+
+Sí, el push es de bajo riesgo: no cambia `main`, y TK-05 no cambia ninguna pantalla.
+
+- **Solo el CI puede confirmar** una instalación limpia en Linux, la imagen de producción con Django REST Framework y la prueba que en local se omite.
+- **El push no inicia la revisión:** la inicia `/push pr`, y no necesita el CI.
+- **`main` no está protegida en GitHub,** así que hay que esperar el CI en verde antes de unir el PR.
+
+Después se hizo el commit `b05a593` y el push. La revisión acotada es aprobable: 2 menores y 5 notas.
+
+---
+
+## Prompt 115 — Usuario
+
+si
+
+---
+
+## Respuesta 115 — Claude
+
+Presenté un plan sin cambios en el código de la aplicación, porque m1 era cierto solo en parte.
+
+- **m1:** la revisión decía que una petición mal hecha no queda anotada. Se probó con 1101 parámetros: la API y la pantalla dejan la misma línea con `400` en `web` y en nginx. Queda mejorar los tests.
+- **m2 y las notas:** completar la guía, el readme y las specs, y dar margen al test de los textos. La nota 2 queda sin cambios.
+- **Sin cambio nuevo de OpenSpec ni otra ronda de revisión.**
+
+---
+
+## Prompt 116 — Usuario
+
+apruebo
+
+---
+
+## Respuesta 116 — Claude
+
+Se aplicaron los ajustes de la revisión de `b05a593`.
+
+- **Tests:** los 2 de M1 exigen que no haya ningún registro de error. Con un error agregado a propósito fallan los 4 casos. Pasan los 97 de `apps/api` y `test_configuracion.py`, y los 5 de `test_compose.py`.
+- **Documentos:** la guía (decisión 11, sección 3.6 nueva y sección 4), la lista de pruebas del readme y las specs de `api` e `infraestructura`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4050,7 +4099,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.50 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`.
 
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
@@ -4134,11 +4183,13 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [x] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
 
 **Pruebas**
-- `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla, el usuario sin grupo y el `500`.
+- `apps/api/tests/test_views_existencias.py`, por HTTP como `app_user`: los casos 1 a 6 y 16, los parámetros inválidos, los repetidos y más de 1000, la paginación, los saldos como números, el JSON fijo, el `no-store`, el N+1, la comparación con la pantalla, el usuario sin grupo y el `500` con su registro.
 - `apps/api/tests/test_errores.py`: el manejador, excepción por excepción, sin HTTP.
 - `apps/api/tests/test_contrato.py`: el *helper* de `pruebas.py` rechaza lo que no cumple.
 - `apps/inventario/tests/test_selectors.py`: el selector acepta ids (regresión del punto 9).
 - `apps/inventario/tests/test_integracion.py`: el escenario 10.
+- `config/tests/test_configuracion.py`: los textos de Django en español (`LOCALE_PATHS`).
+- `tests/test_compose.py`: `./docs/api` montado de solo lectura en `web`.
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.

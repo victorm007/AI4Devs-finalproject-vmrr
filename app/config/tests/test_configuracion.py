@@ -142,8 +142,9 @@ def test_los_textos_en_espanol_son_los_de_django():
     # Nace en verde: LOCALE_PATHS pone los textos de Django por encima de los de rest_framework
     assert "rest_framework" in settings.INSTALLED_APPS  # control: el GIVEN del Scenario
     esperados = textos_simples_de_django()
-    # Controles: el catálogo se leyó completo, y trae uno de los textos que cambia rest_framework
-    assert len(esperados) > 300
+    # Controles: el catálogo se leyó (hoy son 312 textos; el mínimo deja margen a otra versión de
+    # Django) y trae uno de los textos que cambia rest_framework
+    assert len(esperados) > 200
     assert "This field is required." in esperados
     with translation.override("es-mx"):
         assert translation.gettext("This field is required.") == "Este campo es obligatorio."

@@ -377,8 +377,9 @@ def test_demasiados_parametros_responde_400(cliente, caplog):
     assert "errores" not in datos
     assert "no-store" in respuesta["Cache-Control"]
     assert not toca_existencia(consultas), [c["sql"] for c in consultas.captured_queries]
-    # Control en test_un_error_inesperado_responde_500_sin_detalles: caplog sí ve ese registro
-    assert errores_internos(caplog) == []
+    # Ningún registro de error, de ningún logger. El control de que caplog sí lo vería está en
+    # test_un_error_inesperado_responde_500_sin_detalles
+    assert [x for x in caplog.records if x.levelno >= logging.ERROR] == []
     # Control: con los 1000 que Django admite responde 200 y consulta existencia, así que arriba
     # falla solo por el parámetro de más
     with CaptureQueriesContext(connection) as admitida:

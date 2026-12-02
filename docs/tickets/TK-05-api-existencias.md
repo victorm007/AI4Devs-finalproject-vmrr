@@ -138,7 +138,7 @@ Precisan lo que el contrato deja abierto. No cambian `openapi.yaml`.
 8. **Los parámetros desconocidos se ignoran.** El contrato solo exige rechazar los campos desconocidos en los cuerpos de la V2 (`additionalProperties: false`, sección 4.1).
 9. **`saldo` es un número JSON** (trampa 3) y `actualizado_en` va en la hora del hogar (`America/Mexico_City`, `-06:00`), como el ejemplo del contrato.
 10. **`no-store` en todas las respuestas de la vista**, también en los errores (el `404` de la decisión 15 no es de la vista): llevan nombres de Residentes, como las pantallas (ADR-0021, `SinCacheMixin`).
-11. **Un error inesperado responde `500 ERROR_INTERNO`** sin detalles: el `detail` lleva una referencia de 6 caracteres hexadecimales, y el registro, esa misma referencia con el tipo y la pila de la excepción, sin su mensaje (`FormatoConDatos`, HB-10). Una `APIException` con un *status* que el contrato no tiene (`406` o `415`, que el MVP no produce) también responde 500, porque `CodigoError` no tiene un `code` para ella, y se registra como un error del código. Una petición que Django rechaza por mal hecha (`SuspiciousOperation` o `BadRequest`; por ejemplo, con más de 1000 parámetros) no es un error inesperado: responde `400 VALIDACION` con "La petición no es válida.", sin `errores` y sin registro (revisión de `f734e86`, M1).
+11. **Un error inesperado responde `500 ERROR_INTERNO`** sin detalles: el `detail` lleva una referencia de 6 caracteres hexadecimales, y el registro, esa misma referencia con el tipo y la pila de la excepción, sin su mensaje (`FormatoConDatos`, HB-10). Una `APIException` con un *status* que el contrato no tiene (`406` o `415`, que el MVP no produce) también responde 500, porque `CodigoError` no tiene un `code` para ella, y se registra como un error del código. Una petición que Django rechaza por mal hecha (`SuspiciousOperation` o `BadRequest`; por ejemplo, con más de 1000 parámetros) no es un error inesperado: responde `400 VALIDACION` con "La petición no es válida.", sin `errores` y sin un registro de error (revisión de `f734e86`, M1). Queda la línea del registro de accesos de `web` y de nginx, con su `400` y sin los parámetros, igual que con las pantallas (comprobado; revisión de `b05a593`, m1).
 12. **El contrato dentro del contenedor.** `web` monta `./docs/api` en `/docs/api`, de solo lectura, para que `dtest` lea `openapi.yaml`. En el CI, el *checkout* completo ya lo deja en `../docs/api` desde `app/`. Es el único cambio de un ticket TK a `docker-compose.yml` después de TK-01 (readme, sección 6, "Archivos que tocan varios tickets").
 13. **Swagger UI fuera de alcance.** La documentación interactiva con drf-spectacular (ADR-0019, sección 4.7) necesita servir Swagger UI desde `static/` (`drf-spectacular-sidecar`) y una vista sin JavaScript en línea, por la CSP. Con eso pasaría de 2 puntos. Pasa como pendiente a TK-10, que decide en su guía si cabe en su punto o se reestima.
 14. **Sin comprobar `format`.** El validador no comprueba `format: date-time` ni `uri`: para eso `jsonschema` necesita dependencias extra. Un test comprueba la fecha de forma explícita (`datetime.fromisoformat` y su desfase).
@@ -1600,6 +1600,20 @@ def test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada(cliente, demo):
     # todo_cuadra_al_terminar comprueba la conciliación (punto de integración 8)
 ```
 
+### 3.6 Tests que agregó la revisión de `f734e86`
+
+El código de las secciones 3.3 y 3.4 es el de la primera implementación. Estos tests llegaron después, con el cambio `tk-05-ajustes-revision`; su código está en el repositorio.
+
+| Test | Archivo | Qué comprueba |
+|---|---|---|
+| `test_una_peticion_mal_hecha_responde_400` | `apps/api/tests/test_errores.py` | `SuspiciousOperation`, `TooManyFieldsSent` y `BadRequest` dan `400` (M1) |
+| `test_demasiados_parametros_responde_400` | `apps/api/tests/test_views_existencias.py` | 1001 parámetros dan `400`; 1000, `200` (M1) |
+| `test_parametros_repetidos_y_enteros_con_otra_escritura` y `test_parametros_repetidos_y_enteros_invalidos` | El mismo | La decisión 7 (M6) |
+| `test_un_error_inesperado_responde_500_sin_detalles` (ampliado) | El mismo | La respuesta y el registro llevan la misma referencia, sin el nombre (M7) |
+| `test_ninguna_respuesta_se_guarda_en_el_navegador` (ampliado) | El mismo | Suma un `HEAD` y un `405` (*nit* 1) |
+| `test_los_textos_en_espanol_son_los_de_django` | `config/tests/test_configuracion.py` | `LOCALE_PATHS` (M3) |
+| `test_web_monta_el_contrato_de_solo_lectura` | `tests/test_compose.py` | El montaje de `./docs/api` (M5) |
+
 ---
 
 ## 4. Criterios de calidad
@@ -1612,7 +1626,8 @@ def test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada(cliente, demo):
 | `401` y no `403` sin sesión; `405` antes de la sesión y del CSRF | `test_sin_sesion_responde_401` y `test_cualquier_metodo_distinto_de_get_responde_405` (con `enforce_csrf_checks=True`) |
 | Cantidades: `Decimal` en Python y número en el JSON, nunca texto | `test_los_saldos_son_numeros` y `test_contrato.py` (`saldo-texto`) |
 | Sin N+1 | `test_sin_n_mas_1` |
-| `no-store` en todas las respuestas | `test_ninguna_respuesta_se_guarda_en_el_navegador` |
+| `no-store` en todas las respuestas de la vista | `test_ninguna_respuesta_se_guarda_en_el_navegador` |
+| Una petición mal hecha da `400`, no `500` | `test_una_peticion_mal_hecha_responde_400` y `test_demasiados_parametros_responde_400` |
 | La API y la pantalla, iguales | `test_la_api_devuelve_lo_mismo_que_la_pantalla` y el escenario 10 |
 | Funciones y clases con *docstring* y ejemplo; nombres en español con el vocabulario de `CLAUDE.md` | Revisión del PR |
 | Cobertura ≥ 95 % de `apps/api`, con ramas | Comando 3 de la sección 5 |

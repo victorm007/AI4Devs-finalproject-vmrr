@@ -144,9 +144,9 @@ def test_una_peticion_mal_hecha_responde_400(exc, caplog):
     assert r.data["detail"] == "La petición no es válida."
     assert "errores" not in r.data  # no hay un campo culpable
     assert "Carmen" not in str(r.data)  # el mensaje de la excepción no sale
-    # La falla es de la petición: no se registra. El control de que caplog sí vería el registro
+    # La falla es de la petición: ningún registro de error. El control de que caplog sí lo vería
     # está en test_un_error_inesperado_no_expone_detalles
-    assert [x for x in caplog.records if x.getMessage() == "error_interno_api"] == []
+    assert [x for x in caplog.records if x.levelno >= logging.ERROR] == []
 
 
 @pytest.mark.parametrize(

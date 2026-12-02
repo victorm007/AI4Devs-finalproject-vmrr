@@ -131,7 +131,8 @@ def test_los_parametros_de_db_en_docker_compose(tmp_path):
 
 
 def test_web_monta_el_contrato_de_solo_lectura(tmp_path):
-    # Scenario: Definición del servicio web (HB-02; TK-05). Nace en verde
+    # Scenario: Definición del servicio web (HB-02, descripción técnica; el montaje es de TK-05).
+    # Nace en verde
     volumenes = compose_config(tmp_path)["web"].get("volumes", [])
     montajes = {v["target"]: v for v in volumenes}
     assert "/docs/api" in montajes, volumenes

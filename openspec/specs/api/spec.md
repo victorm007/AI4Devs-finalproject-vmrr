@@ -109,9 +109,10 @@ La API DEBE (MUST) validar todos los parámetros antes de consultar Existencias 
 #### Scenario: Parámetros repetidos y enteros con otra escritura (TK-05, revisión de f734e86)
 
 - **GIVEN** el mock cargado y una sesión de `consulta.demo`
-- **WHEN** consulta `?pagina=abc&pagina=1`, `?pagina=1&pagina=abc`, `?por_pagina=1_0` y `?por_pagina=5.0`
+- **WHEN** consulta `?pagina=abc&pagina=1`, `?pagina=1&pagina=abc`, `?por_pagina=1_0`, `?por_pagina=5.0`, `?por_pagina=%2B5` y `?entidad_id=%20`
 - **THEN** de un parámetro repetido vale el último: la primera da `200` y la segunda, `400` con `TIPO_INVALIDO`
-- **AND** las otras 2 dan `200` con `por_pagina` 10 y 5
+- **AND** las 3 siguientes dan `200` con `por_pagina` 10, 5 y 5
+- **AND** un id de solo espacios da `400` con `TIPO_INVALIDO`
 
 ### Requirement: Paginación de la API
 
