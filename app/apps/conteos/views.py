@@ -25,6 +25,7 @@ from django.views.generic import FormView, ListView, TemplateView
 from django_htmx.http import reswap, retarget
 
 from apps.catalogo.models import Medicamento
+from apps.inventario.models import Movimiento
 from apps.inventario.selectors import historial_movimientos
 from apps.inventario.templatetags.inventario_extras import dosis
 from apps.vistas import FormularioHtmxMixin, HtmxLoginMixin, PaginaToleranteMixin, SinCacheMixin
@@ -39,8 +40,14 @@ from .forms import (
     IniciarConteoForm,
 )
 from .models import ConteoFisico
-from .selectors import Renglon, listar_conteos, movimientos_del_conteo, renglones_del_conteo
-from .templatetags.conteos_extras import periodo, url_para_resolver
+from .selectors import (
+    Renglon,
+    Resolucion,
+    listar_conteos,
+    movimientos_del_conteo,
+    renglones_del_conteo,
+)
+from .templatetags.conteos_extras import periodo, resumen_de_lo_registrado, url_para_resolver
 
 # La captura crea el renglón o lo recaptura: pide los 2 permisos (punto de integración 18)
 PERMISOS_CAPTURA = ("conteos.add_detalleconteo", "conteos.change_detalleconteo")
@@ -49,14 +56,16 @@ MOVIMIENTOS_DEL_RENGLON = 50  # el resto, en el historial completo
 
 @dataclass(frozen=True)
 class Fila:
-    """Lo que dibujan _renglon.html, _captura_form.html y _resultado.html: el renglón del
-    selector, su campo de captura (None si no se puede capturar), el enlace que resuelve su
-    diferencia ("" si no hay o no se puede) y los Movimientos que ya la resolvieron."""
+    """Lo que dibujan _renglon.html, _captura_form.html, _resultado.html y _cierre.html: el
+    renglón del selector, su campo de captura (None si no se puede capturar), el enlace que
+    resuelve su diferencia ("" si no hay o no se puede), los Movimientos que ya la resolvieron
+    (con su tipo y su cantidad) y lo registrado contra la diferencia ("" si no hay nada)."""
 
     renglon: Renglon
     form: CapturaForm | None = None
     url_resolver: str = ""
-    resuelto_con: list[int] = field(default_factory=list)
+    resuelto_con: list[Resolucion] = field(default_factory=list)
+    resumen: str = ""
 
 
 class ConteoMixin:
@@ -72,7 +81,10 @@ class ConteoMixin:
         )
 
     @cached_property
-    def resueltos(self) -> dict[int, list[int]]:
+    def resueltos(self) -> dict[int, list[Resolucion]]:
+        # Sin permiso de ver Movimientos, ni se consulta ni se muestra (revisión de d54807e, M3)
+        if not self.request.user.has_perm("inventario.view_movimiento"):
+            return {}
         return movimientos_del_conteo(conteo=self.conteo)  # una consulta por petición
 
     def url_detalle(self) -> str:
@@ -90,8 +102,21 @@ class ConteoMixin:
         messages.error(self.request, mensaje)
         return self.redirigir(self.url_detalle())
 
-    def fila(self, renglon: Renglon, form: CapturaForm | None = None) -> Fila:
-        if form is None and self.puede_capturar():
+    def resuelto_con(self, renglon: Renglon) -> list[Resolucion]:
+        """Lo que resuelve la diferencia del renglón: las Bajas de un faltante o las Entradas de
+        un sobrante (revisión de d54807e, M3). Un pendiente o uno que cuadra, nada."""
+        diferencia = renglon.diferencia
+        if not diferencia:  # None (pendiente) o 0 (cuadra)
+            return []
+        tipo = Movimiento.Tipo.BAJA if diferencia < 0 else Movimiento.Tipo.ENTRADA
+        return [r for r in self.resueltos.get(renglon.medicamento.pk, []) if r.tipo == tipo]
+
+    def fila(
+        self, renglon: Renglon, form: CapturaForm | None = None, *, con_campo: bool = True
+    ) -> Fila:
+        """La Fila del renglón. con_campo=False no arma el CapturaForm: la respuesta de la
+        captura con HTMX solo dibuja _resultado.html, que no lo usa (revisión de d54807e, N6)."""
+        if form is None and con_campo and self.puede_capturar():
             form = CapturaForm(
                 auto_id=CapturaForm.id_del_renglon(renglon.medicamento.pk),
                 initial={
@@ -102,11 +127,15 @@ class ConteoMixin:
         url = ""
         if self.request.user.has_perm("inventario.add_movimiento"):
             url = url_para_resolver(renglon=renglon, conteo=self.conteo, volver=self.url_detalle())
+        resuelto_con = self.resuelto_con(renglon)
         return Fila(
             renglon=renglon,
             form=form,
             url_resolver=url,
-            resuelto_con=self.resueltos.get(renglon.medicamento.pk, []),
+            resuelto_con=resuelto_con,
+            resumen=resumen_de_lo_registrado(
+                diferencia=renglon.diferencia, resoluciones=resuelto_con
+            ),
         )
 
     def contexto_del_detalle(self, form: CapturaForm | None = None) -> dict:
@@ -331,11 +360,13 @@ class CapturarRenglonView(CapturaBaseView):
             diferencia=detalle.diferencia,
         )
         if "habia_error" not in self.request.POST:
-            # Lo normal: solo el resultado (hx-target="#resultado-N" del <form>)
+            # Lo normal: solo el resultado (hx-target="#resultado-N" del <form>), que no usa el
+            # campo: ni la Fila ni el contexto (form=None evita el get_form() de FormMixin)
+            # arman un CapturaForm (revisión de d54807e, N6)
             return render(
                 self.request,
                 "conteos/_resultado.html",
-                self.get_context_data(fila=self.fila(renglon)),
+                self.get_context_data(form=None, fila=self.fila(renglon, con_campo=False)),
             )
         contexto = self.get_context_data(fila=self.fila(renglon), oob=True)
         return self.responder_formulario(
@@ -377,7 +408,9 @@ class CierreConteoView(
     """Confirmación (GET) y cierre (POST) del conteo (HU-03, paso 5).
 
     La confirmación lista lo contado con su cifra y lo que queda sin contar: si el operador
-    pulsó "Cerrar conteo" sin salir del último campo, ve si esa captura llegó (m5).
+    pulsó "Cerrar conteo" sin salir del último campo, ve si esa captura llegó (m5). Cada
+    renglón contado lleva además lo registrado contra su diferencia (filas_capturadas, una Fila
+    por renglón capturado, sin campo; revisión manual de TK-07, 1.5).
     """
 
     permission_required = "conteos.change_conteofisico"
@@ -392,6 +425,7 @@ class CierreConteoView(
             conteo=self.conteo,
             cerrado=self.cerrado(),
             capturados=capturados,
+            filas_capturadas=[self.fila(r, con_campo=False) for r in capturados],
             pendientes=[r for r in renglones if r.pendiente],
             con_diferencia=[r for r in capturados if r.diferencia],
             url_detalle=self.url_detalle(),

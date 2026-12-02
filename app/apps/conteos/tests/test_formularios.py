@@ -5,7 +5,8 @@ llaman como los argumentos del servicio de TK-06 y no aplican sus reglas (ADR-00
 período al revés o el conteo en proceso los rechaza el servicio, y la pantalla pone su error en
 el campo. Los que leen la base usan el mock como app_user (como_app_user).
 
-Cubre los Scenarios del delta openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos:
+Cubre los Scenarios del delta
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs/conteos:
 - "Cantidad contada inválida" y "Formato estricto de la cantidad contada": CantidadContadaField
   acepta el 0 y las medias, y rechaza los negativos (MENSAJE_NEGATIVA) y lo que Decimal sí acepta
   pero no es una cantidad escrita a mano (MENSAJE_FORMATO: "1_0", "1e2", dígitos de otros

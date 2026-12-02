@@ -11,7 +11,8 @@ detectaría el olvido (revisión de f064942, M3). Al terminar cada test,
 v_conciliacion_existencia queda vacía.
 
 Cubre el Scenario "CSRF real en los 8 POST" del delta
-openspec/changes/tk-07-pantallas-conteo-captura/specs/inventario: los 3 formularios de
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs/inventario: los 3
+formularios de
 Movimientos y la corrección de #24 (TK-04), e iniciar, la captura, agregar y el cierre del
 conteo (TK-07, parte 2). El action de cada formulario del conteo es exactamente su ruta, sin
 query (design, decisión 8); los de TK-04 se envían a su propia URL, que aquí no lleva query.

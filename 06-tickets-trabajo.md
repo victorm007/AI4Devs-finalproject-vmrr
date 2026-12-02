@@ -3059,6 +3059,34 @@ Implementar TK-07 parte 2. (Tras las 3 preguntas del plan:) Una sola parte 2; "A
 
 ---
 
+## Prompt 105 — Usuario
+
+(Tras `/commit` y `/push` de `d54807e` y su revisión adversarial, aprobable, con 5 menores y 6 *nits*:) ¿Existen hallazgos? (Tras la recomendación:) Sí, por favor; inicio la revisión manual. (Con los hallazgos de la revisión manual:)
+- 1.1: se creó el conteo #3, sin ser un error.
+- 1.2: guardar la baja lleva al historial y no al conteo, y el faltante de 32.5 sigue igual después de registrar bajas de 32.5 y 0.5.
+- 1.3: no puedo desconectar la red.
+- 1.5: al cerrar, el conteo sigue con el faltante.
+- 2 a 6: bien, Lighthouse 95 y la consola limpia.
+
+(Tras las 2 preguntas:) Volver al conteo; el total contra la diferencia. (Tras la explicación de la prueba sin conexión:) La desconexión funcionó. Apruebo el plan.
+
+---
+
+## Respuesta 105 — Claude
+
+**Atendí la revisión de `d54807e` y la revisión manual** con el cambio de OpenSpec `tk-07-ajustes-revision-2` y la skill `implementar-ticket`:
+- **M1 y M2, tests que faltaban:** la carrera de la captura con el servicio, una captura alterada (`400`), el rechazo del Medicamento al agregar y los permisos parciales de escritura. Nacieron en verde, como se declaró. Los validé con 4 mutaciones: quitar el `except ConteoCerrado` o el `400`, o cambiar un permiso, los hace fallar.
+- **M3, "Ya registrado":** cuenta solo las bajas de la Entidad (faltante) o las entradas a la Entidad (sobrante), no las Transferencias. Muestra la cantidad ("#29 (1 dosis)") y solo lo ve quien tiene `view_movimiento`. `movimientos_del_conteo` devuelve `Resolucion`.
+- **Revisión manual, 1.2 y 1.5:** el renglón y la confirmación del cierre muestran lo registrado contra la diferencia, por ejemplo "Registrado: 33 de 32.5 dosis · 0.5 de más". Eso deja ver lo que pasó en tu prueba: la baja de 0.5 fue de más, y las Existencias de Carmen quedaron en 0 con 0.5 en el anaquel. La foto del renglón no cambia.
+- **Revisión manual, 1.2:** guardar la baja o la entrada vuelve al conteo, porque los formularios de TK-04 aceptan `siguiente`. Supersede la decisión 1 y amplía el punto 15. Sin `siguiente`, todo sigue igual.
+- **1.1 y 1.3 no eran errores.** Los conteos 1 y 2 vienen del mock, y el aviso sin conexión solo vigila la captura de un conteo en proceso. Con *Offline* en las herramientas del navegador, el aviso apareció.
+- **M4, M5, N1, N3 y N6:** la fila 19 del readme, `pendientes.md`, las rutas archivadas en los *docstrings*, el filtro de la hora de inicio con su test, y la respuesta de la captura sin un formulario de más.
+- **Quedaron fuera:** N2, porque un escenario modificado no se renombra; N4, porque el cambio archivado es historia; y N5, que ya acepta ADR-0028.
+
+**Verificación:** la huella de los 8 tests congelados está intacta. CI con 99.04 % de cobertura; cobertura del ticket 98.82 %; 11 `lento` y 44 e2e en verde. El escaneo de secretos dio 0 hallazgos.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3201,11 +3229,11 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
-| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad | `test_prellenado_por_la_url` y los tests de `volver` de TK-04 |
+| 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad o, desde TK-07, a `siguiente` si es una ruta del mismo sitio (el renglón del conteo lo usa para volver al conteo) | `test_prellenado_por_la_url`, los tests de `volver` de TK-04 y `test_siguiente_al_guardar` |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`); TK-07 le suma `FormularioHtmxMixin` y `url_segura` | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin`. Desde TK-07, también `FormularioHtmxMixin` (con HTMX, un error responde solo el formulario, y guardar responde `HX-Redirect`) y `url_segura` (el parámetro `volver`), que se mueven sin cambios desde `inventario/views.py` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL; `test_views_csrf.py` (TK-07): cada `POST` nuevo |
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
 | 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` y `change_detalleconteo` para capturar (la misma pantalla crea el renglón o lo recaptura) y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
-| 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1") y `resultado` ("Faltante", "Sobrante" o "Cuadra"), porque en blanco y negro el color no se ve | `test_templatetags.py` y los tests de vista de TK-07 |
+| 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1"), `resultado` ("Faltante", "Sobrante" o "Cuadra", porque en blanco y negro el color no se ve) y `clase_diferencia` (el color); y las funciones `url_para_resolver` (el formulario de TK-04 que resuelve una diferencia), `nota_de_resolucion` ("Diferencia del conteo #N") y `resumen_de_lo_registrado` ("Registrado: 33 de 32.5 dosis · 0.5 de más") | `test_templatetags.py` y los tests de vista de TK-07 |
 | 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
 
 #### Prueba de integración final
@@ -4107,7 +4135,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 4. **El renglón** (`conteos/_renglon.html`, con `_captura_form.html` y `_resultado.html`), una cuadrícula que en el celular se lee como tarjeta y desde 768 px como tabla, con una fila de encabezados. Es una sola representación, porque cada campo de captura debe existir una vez (ADR-0028). Al guardar solo cambia el resultado: HTMX 2 solo devuelve el foco por `id` y descarta la petición en cola de un elemento reemplazado, así que reemplazar el campo perdería el foco y la última cifra:
    - **Pendiente:** el campo "Contadas", sin lo registrado ni la diferencia (el `Renglon` no los trae).
    - **Capturado:** contadas, registradas y la diferencia con signo, color y palabra: "−1 · Faltante" en rojo, "+2 · Sobrante" en amarillo y "0 · Cuadra" en verde.
-   - **Con diferencia:** "Movimientos del período" y, con `add_movimiento`, "Registrar baja" (faltante) o "Registrar entrada" (sobrante, solo si la Entidad y el Medicamento están activos). Abren el formulario de TK-04 prellenado (punto 15): la baja con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N"; la entrada, además, con origen `OTRO` y "Conteo físico #N" como quien la entregó. `volver` hace que "Cancelar" regrese al conteo. Si ya hay un Movimiento con la nota del conteo, el renglón dice "Ya registrado: #29" (`movimientos_del_conteo`, nuevo en `conteos/selectors.py`, sin contar los Movimientos ya corregidos), para no resolver 2 veces la misma diferencia.
+   - **Con diferencia:** "Movimientos del período" y, con `add_movimiento`, "Registrar baja" (faltante) o "Registrar entrada" (sobrante, solo si la Entidad y el Medicamento están activos). Abren el formulario de TK-04 prellenado (punto 15): la baja con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N"; la entrada, además, con origen `OTRO` y "Conteo físico #N" como quien la entregó. `volver` hace que "Cancelar" regrese al conteo, y `siguiente`, que guardar también regrese. Con `view_movimiento`, si ya hay una baja (faltante) o una entrada (sobrante) de la Entidad con la nota del conteo, el renglón dice "Ya registrado: #29 (1 dosis)" y "Registrado: 1 de 1 dosis · completo", o lo que falta o sobra (`movimientos_del_conteo`, nuevo en `conteos/selectors.py`, sin contar los Movimientos ya corregidos), para no resolver 2 veces la misma diferencia. La foto del renglón no cambia.
    - **Un Medicamento dado de baja** lleva la marca "Dado de baja".
 
    Un conteo cerrado no tiene campos, "Agregar" ni "Cerrar conteo". Sí conserva "Registrar baja/entrada": resolver una diferencia registra un Movimiento y no modifica el conteo.
@@ -4122,7 +4150,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
    - Las 6 pantallas nuevas en `test_views_sin_cache.py`.
 
 7. **Decisiones** (guía, sección 0.4; la 1 y la 2, confirmadas por el dueño del producto):
-   1. Guardar la baja o la entrada que resuelve una diferencia lleva al historial de la Entidad, como cualquier Movimiento: el punto 15 no cambia.
+   1. ~~Guardar la baja o la entrada que resuelve una diferencia lleva al historial de la Entidad.~~ Supersedida por la revisión manual del 1 de diciembre de 2026: guardar vuelve al conteo (`siguiente`, punto 15).
    2. Un Medicamento dado de baja con saldo 0 sigue como pendiente, marcado, para confirmar que no queda nada.
    3. El detalle usa una cuadrícula y no tabla más tarjetas (ADR-0028).
    4. Se acepta que las 2 consultas de los renglones no sean una lectura consistente: la siguiente petición lo corrige.
@@ -4135,7 +4163,6 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - La API de conteos (`/api/v1/conteos`, V2).
 - Quitar un renglón capturado (V2): en el MVP se recaptura.
 - Marcar una diferencia como "resuelta": el conteo es la evidencia de lo que se encontró, y los Movimientos, de cómo se resolvió (HU-03).
-- Volver al conteo después de guardar la baja o la entrada (decisión 1).
 - Las reglas de formato de la cantidad dentro de `conteos/services.py`, que esperan a la API V2 (pendiente de TK-05).
 
 **Criterios de aceptación** (con el mock de la sección 3.4; los Gherkin de HU-03 que dependen de la pantalla)
@@ -4181,7 +4208,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que la pantalla muestre lo registrado de un pendiente** y el conteo deje de ser a ciegas. Se cubre con el `Renglon` sin cantidades (TK-06) y con tests que exigen que el pendiente no tenga registradas ni diferencia.
 - **Que guardar al salir del campo pierda o desordene capturas** (2 cambios rápidos, o el foco que salta a `<body>`). Se cubre con no reemplazar el campo al guardar, con `hx-sync="this:queue last"` y con los e2e del foco y de 2 cambios rápidos. Queda un caso aceptado: después de un error, una cifra escrita mientras viaja la respuesta se descarta, pero la pantalla muestra lo que tiene la base y un e2e lo fija.
 - **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
-- **Que una diferencia se resuelva 2 veces.** Se mitiga con "Ya registrado: #N" en el renglón, que busca la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
+- **Que una diferencia se resuelva 2 veces, o de más.** Se mitiga con "Ya registrado: #N (x dosis)" y "Registrado: … de … dosis" en el renglón, que buscan las bajas o entradas con la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
 - **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos.
 
 ---

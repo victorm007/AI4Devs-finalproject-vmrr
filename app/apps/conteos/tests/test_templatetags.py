@@ -4,7 +4,8 @@ Capa de servicio, sin HTTP: los filtros de apps.conteos.templatetags.conteos_ext
 integración 19, que también usará el conteo impreso de TK-11) solo dan formato. Los que leen el
 conteo del mock usan la base (datos_demo); los demás no la tocan.
 
-Cubre los Scenarios del delta openspec/changes/tk-07-pantallas-conteo-lectura/specs/conteos:
+Cubre los Scenarios del delta
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-lectura/specs/conteos:
 - "Diferencia con signo, palabra y color": con_signo, resultado y clase_diferencia (el menos es
   U+2212, y un pendiente, None, no muestra ninguna de las 3 cosas).
 - "Período y cierre en palabras": periodo (del mismo mes, entre meses, entre años y de un solo
@@ -19,7 +20,7 @@ Rojo esperado: apps.conteos.templatetags no existe, así que falla la importaci�
 TK-07, parte 2 (al final del archivo): url_para_resolver(*, renglon, conteo, volver) y
 nota_de_resolucion(conteo), que amplían el punto de integración 19. Cubren el Scenario "Resolver
 una diferencia" y "Resolver un sobrante" del delta
-openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos:
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs/conteos:
 - test_url_para_resolver_un_faltante: Omeprazol del conteo 2 (−1) da exactamente la baja
   prellenada de TK-04 (punto de integración 15), con la nota y volver.
 - test_url_para_resolver_un_sobrante: Ventolin agregado con 2 a un conteo de Carmen (+2) da la
@@ -27,6 +28,19 @@ openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos:
 - test_url_para_resolver_sin_diferencia: un pendiente (None) y un 0, nada.
 Los nombres nuevos se importan dentro de cada test, para que los de la parte 1 sigan en verde.
 Rojo esperado: ImportError (cannot import name 'url_para_resolver') en esos 3 tests.
+
+Ajustes de la revisión de d54807e y revisión manual de TK-07 (tk-07-ajustes-revision-2; design,
+decisiones 9 y 10; delta openspec/changes/tk-07-ajustes-revision-2/specs):
+- test_url_para_resolver_un_faltante y test_url_para_resolver_un_sobrante: la URL lleva además
+  siguiente, con la misma ruta que volver y después de él ("...&volver=%2Fconteos%2F2%2F
+  &siguiente=%2Fconteos%2F2%2F"), para que guardar vuelva al conteo (Scenario "Volver al conteo
+  al guardar"). La firma no cambia. Rojo esperado: la URL de hoy no tiene siguiente.
+- test_resumen_de_lo_registrado: resumen_de_lo_registrado(*, diferencia, resoluciones) -> str
+  (Scenarios "Registrado de más", "Registrado completo" y "Falta por registrar"): "" sin
+  diferencia o sin resoluciones; si no, "Registrado: {suma} de {|diferencia|} dosis · " y
+  "completo", "faltan {x} por registrar" o "{x} de más", con el formato del filtro dosis (sin
+  ceros sobrantes). Las resoluciones son Resolucion de apps.conteos.selectors, importada dentro
+  del test. Rojo esperado: ImportError (cannot import name 'resumen_de_lo_registrado').
 """
 
 from datetime import UTC, date, datetime
@@ -173,9 +187,11 @@ def test_url_para_resolver_un_faltante(como_app_user):
     # Control: el renglón del mock, con −1
     assert omeprazol.diferencia == Decimal("-1")
     assert nota_de_resolucion(conteo) == "Diferencia del conteo #2"
+    # siguiente, después de volver y con la misma ruta: guardar vuelve al conteo (revisión
+    # manual de TK-07, 1.2)
     assert url_para_resolver(renglon=omeprazol, conteo=conteo, volver="/conteos/2/") == (
         "/inventario/bajas/?origen=1&medicamento=5&cantidad=1"
-        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F"
+        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F&siguiente=%2Fconteos%2F2%2F"
     )
 
 
@@ -210,8 +226,11 @@ def test_url_para_resolver_un_sobrante(como_app_user):
         "entregado_por": [f"Conteo físico #{n}"],
         "nota": [f"Diferencia del conteo #{n}"],
         "volver": [volver],
+        "siguiente": [volver],
     }, url
     assert f"entregado_por=Conteo+f%C3%ADsico+%23{n}" in partes.query, url
+    # siguiente va al final, después de volver (revisión manual de TK-07, 1.2)
+    assert partes.query.endswith(f"&volver=%2Fconteos%2F{n}%2F&siguiente=%2Fconteos%2F{n}%2F"), url
 
     # Carmen egresa: una entrada para ella no se puede registrar, así que no se ofrece
     ejecutar_sql(
@@ -251,3 +270,88 @@ def test_url_para_resolver_sin_diferencia(como_app_user):
     # Control: en el mismo conteo, el faltante sí tiene enlace
     conteo, omeprazol = renglon_de(2, "Omeprazol")
     assert url_para_resolver(renglon=omeprazol, conteo=conteo, volver="/conteos/2/")
+
+
+# ---------------------------------------------------------------------------------------------
+# Revisión manual de TK-07 (tk-07-ajustes-revision-2): lo registrado contra la diferencia
+# ---------------------------------------------------------------------------------------------
+
+# (diferencia, [(tipo, cantidad)], esperado). Las cantidades, también como llegan de la base
+# (numeric(10,2)), para que el formato sea el del filtro dosis, sin ceros sobrantes
+RESUMENES = [
+    # Registrado de más: Eutirox de Carmen, 0.5 contadas contra 33 registradas
+    (
+        Decimal("-32.5"),
+        [("BAJA", "32.5"), ("BAJA", "0.5")],
+        "Registrado: 33 de 32.5 dosis · 0.5 de más",
+    ),
+    (
+        Decimal("-32.50"),
+        [("BAJA", "32.50"), ("BAJA", "0.50")],
+        "Registrado: 33 de 32.5 dosis · 0.5 de más",
+    ),
+    # Registrado completo: Omeprazol del conteo 2
+    (Decimal("-1"), [("BAJA", "1")], "Registrado: 1 de 1 dosis · completo"),
+    (Decimal("-1.00"), [("BAJA", "1.00")], "Registrado: 1 de 1 dosis · completo"),
+    # Falta por registrar: un faltante y un sobrante
+    (
+        Decimal("-32.5"),
+        [("BAJA", "0.5")],
+        "Registrado: 0.5 de 32.5 dosis · faltan 32 por registrar",
+    ),
+    (Decimal("5"), [("ENTRADA", "2")], "Registrado: 2 de 5 dosis · faltan 3 por registrar"),
+    (Decimal("5.00"), [("ENTRADA", "2.00")], "Registrado: 2 de 5 dosis · faltan 3 por registrar"),
+    # Un sobrante completo y uno de más
+    (Decimal("2"), [("ENTRADA", "2")], "Registrado: 2 de 2 dosis · completo"),
+    (
+        Decimal("2"),
+        [("ENTRADA", "1.5"), ("ENTRADA", "1")],
+        "Registrado: 2.5 de 2 dosis · 0.5 de más",
+    ),
+    # Sin resoluciones, sin diferencia (cuadra) o pendiente: nada
+    (Decimal("-1"), [], ""),
+    (Decimal("0"), [("BAJA", "1")], ""),
+    (Decimal("0.00"), [], ""),
+    (None, [("BAJA", "1")], ""),
+    (None, [], ""),
+]
+
+
+@pytest.mark.parametrize(
+    ("diferencia", "resoluciones", "esperado"),
+    RESUMENES,
+    ids=[
+        "de-mas",
+        "de-mas-de-la-base",
+        "completo",
+        "completo-de-la-base",
+        "faltan-en-un-faltante",
+        "faltan-en-un-sobrante",
+        "faltan-de-la-base",
+        "sobrante-completo",
+        "sobrante-de-mas",
+        "sin-resoluciones",
+        "cuadra",
+        "cuadra-sin-resoluciones",
+        "pendiente",
+        "pendiente-sin-resoluciones",
+    ],
+)
+def test_resumen_de_lo_registrado(diferencia, resoluciones, esperado):
+    # Scenario: Registrado de más (revisión manual de TK-07, 1.2 y 1.5)
+    # Scenario: Registrado completo (revisión manual de TK-07)
+    # Scenario: Falta por registrar (revisión manual de TK-07)
+    from apps.conteos.selectors import Resolucion
+    from apps.conteos.templatetags.conteos_extras import resumen_de_lo_registrado
+    from apps.inventario.models import Movimiento
+
+    lista = [
+        Resolucion(movimiento_id=29 + i, tipo=Movimiento.Tipo[tipo], cantidad=Decimal(cantidad))
+        for i, (tipo, cantidad) in enumerate(resoluciones)
+    ]
+    assert resumen_de_lo_registrado(diferencia=diferencia, resoluciones=lista) == esperado
+    # Las cantidades no cambian el texto si llegan en otro orden
+    assert (
+        resumen_de_lo_registrado(diferencia=diferencia, resoluciones=list(reversed(lista)))
+        == esperado
+    )

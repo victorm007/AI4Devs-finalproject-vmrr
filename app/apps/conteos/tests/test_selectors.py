@@ -29,16 +29,35 @@ Ajustes de la revisión de TK-06 (410c1cb):
 - test_los_renglones_sin_n_mas_1 no cambia: siguen siendo 2 consultas.
 
 TK-07, parte 2 (al final del archivo; Scenario "Ya registrado" del delta
-openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos): movimientos_del_conteo(conteo=)
-devuelve {medicamento_id: [ids]} con los Movimientos de la Entidad del conteo que llevan su nota
-("Diferencia del conteo #N") y no están corregidos, en una sola consulta. Las bajas se registran
-con apps.inventario.services (TK-02), como app_user. Rojo esperado: AttributeError (module
-'apps.conteos.selectors' has no attribute 'movimientos_del_conteo') solo en esos 2 tests; los
-demás siguen en verde.
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs/conteos):
+movimientos_del_conteo(conteo=) devolvía {medicamento_id: [ids]} con los Movimientos de la
+Entidad del conteo que llevan su nota ("Diferencia del conteo #N") y no están corregidos, en una
+sola consulta. Las bajas se registran con apps.inventario.services (TK-02), como app_user. Rojo
+esperado (entonces): AttributeError (module 'apps.conteos.selectors' has no attribute
+'movimientos_del_conteo') solo en esos 2 tests; los demás siguieron en verde.
+
+Ajustes de la revisión de d54807e (tk-07-ajustes-revision-2; design, decisiones 1 y 8; Scenarios
+"Ya registrado", "Ya registrado solo con lo que resuelve" y "Un Movimiento anterior al conteo no
+cuenta" del delta openspec/changes/tk-07-ajustes-revision-2/specs/conteos):
+- test_movimientos_del_conteo y test_movimientos_del_conteo_en_una_consulta se reescriben con la
+  forma nueva: movimientos_del_conteo(*, conteo) -> dict[int, list[Resolucion]], donde
+  Resolucion(movimiento_id, tipo, cantidad) es una dataclass congelada de
+  apps.conteos.selectors. Cuentan solo las Bajas con origen en la Entidad y las Entradas con
+  destino en la Entidad, con la nota exacta, desde creado_en (>=) y sin corregir; una
+  Transferencia con la nota, desde o hacia la Entidad, no cuenta. Sigue siendo una consulta.
+  Rojo esperado: ImportError (cannot import name 'Resolucion'), dentro de cada test.
+- test_un_movimiento_anterior_al_conteo_no_cuenta (N3): una baja de Carmen con la nota
+  "Diferencia del conteo #3", registrada antes de iniciar el conteo 3. creado_en se fija con
+  ejecutar_sql (como app_owner) un segundo después de la baja, y después en su mismo instante:
+  así el test no depende de si la base pone la hora de la transacción o la de la sentencia
+  (dentro de la transacción del test, las 2 pueden coincidir). Con el conteo posterior, {}; en
+  el mismo instante, sí cuenta (control positivo del límite >=). El filtro por creado_en ya
+  existe: la primera parte (el {}) pasa hoy, y el rojo es solo el ImportError de Resolucion en
+  el control positivo, que va después.
 """
 
 import dataclasses
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -289,52 +308,164 @@ def test_los_renglones_usan_uq_detalle_conteo(demo):
 # ---------------------------------------------------------------------------------------------
 
 NOTA_CONTEO_2 = "Diferencia del conteo #2"
+MOVIMIENTOS_DEL_MOCK = 28
+BAJA = Movimiento.Tipo.BAJA
+ENTRADA = Movimiento.Tipo.ENTRADA
 
 
-def baja(demo, origen, nombre: str, nota: str):
-    """Una baja de 1 dosis por merma, con el servicio de TK-02 (como app_user)."""
+def baja(demo, origen, nombre: str, nota: str, cantidad: Decimal = Decimal("1")):
+    """Una baja por merma (1 dosis si no se dice otra cosa), con el servicio de TK-02."""
     return inventario.dar_de_baja(
         usuario=demo.operador,
         origen=origen,
         medicamento=demo.med[nombre],
-        cantidad=Decimal("1"),
+        cantidad=cantidad,
         motivo=demo.motivo["MERMA"],
         nota=nota,
     )
 
 
+def entrada(demo, destino, nombre: str, nota: str, cantidad: Decimal):
+    """Una entrada comprada por el hogar, con el servicio de TK-02 (como app_user)."""
+    return inventario.registrar_entrada(
+        usuario=demo.operador,
+        destino=destino,
+        medicamento=demo.med[nombre],
+        cantidad=cantidad,
+        origen_entrada="HOGAR",
+        entregado_por="Compra del hogar - farmacia local",
+        nota=nota,
+    )
+
+
+def transferencia(demo, origen, destino, nombre: str, nota: str):
+    """Una transferencia de 1 dosis, con el servicio de TK-02 (como app_user)."""
+    return inventario.transferir(
+        usuario=demo.operador,
+        origen=origen,
+        destino=destino,
+        medicamento=demo.med[nombre],
+        cantidad=Decimal("1"),
+        nota=nota,
+    )
+
+
+def fijar_inicio_del_conteo(conteo_id: int, instante) -> ConteoFisico:
+    """Pone creado_en del conteo en ese instante (como app_owner) y lo devuelve releído."""
+    ejecutar_sql(
+        "UPDATE conteo_fisico SET creado_en = %s WHERE id = %s",
+        [instante, conteo_id],
+        rol="app_owner",
+    )
+    return ConteoFisico.objects.get(pk=conteo_id)
+
+
 def test_movimientos_del_conteo(demo):
     # Scenario: Ya registrado (revisiones de f064942, m7, y de 5e7d800, m4)
+    # Scenario: Ya registrado solo con lo que resuelve (revisión de d54807e, M3)
+    from apps.conteos.selectors import Resolucion
+
     conteo = ConteoFisico.objects.get(pk=2)
+    omeprazol, aspirina = demo.med["Omeprazol"], demo.med["Aspirina Protect"]
     # Sin Movimientos con la nota del conteo: nada (la rotura 28 tiene otra nota)
     assert selectors.movimientos_del_conteo(conteo=conteo) == {}
 
     # La baja que resuelve el −1 de Omeprazol del Hogar, con la nota del conteo: la 29
     resuelve = baja(demo, demo.hogar, "Omeprazol", NOTA_CONTEO_2)
-    assert resuelve.pk == 29  # control: el siguiente Movimiento del mock
-    assert selectors.movimientos_del_conteo(conteo=conteo) == {demo.med["Omeprazol"].pk: [29]}
+    assert resuelve.pk == MOVIMIENTOS_DEL_MOCK + 1  # control: el siguiente Movimiento del mock
+    resultado = selectors.movimientos_del_conteo(conteo=conteo)
+    assert resultado == {
+        omeprazol.pk: [Resolucion(movimiento_id=resuelve.pk, tipo=BAJA, cantidad=Decimal("1"))]
+    }
+    # Resolucion es una dataclass congelada, con el tipo de Movimiento y la cantidad en Decimal
+    (unica,) = resultado[omeprazol.pk]
+    assert isinstance(unica, Resolucion)
+    assert dataclasses.is_dataclass(Resolucion)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        unica.cantidad = Decimal("2")
+    assert unica.tipo == Movimiento.Tipo.BAJA
+    assert isinstance(unica.cantidad, Decimal)
 
-    # No cuentan: la misma nota en otra Entidad, la nota de otro conteo (#20 empieza como #2) ni
-    # una nota distinta
+    # Una Entrada al Hogar con la nota también cuenta (resolvería un sobrante), con su cantidad
+    a_favor = entrada(demo, demo.hogar, "Aspirina Protect", NOTA_CONTEO_2, Decimal("2"))
+    esperado = {
+        omeprazol.pk: [Resolucion(movimiento_id=resuelve.pk, tipo=BAJA, cantidad=Decimal("1"))],
+        aspirina.pk: [Resolucion(movimiento_id=a_favor.pk, tipo=ENTRADA, cantidad=Decimal("2"))],
+    }
+    assert selectors.movimientos_del_conteo(conteo=conteo) == esperado
+
+    # No cuentan: la misma nota en otra Entidad (una baja de María y una entrada a Carmen), la
+    # nota de otro conteo (#20 empieza como #2), una nota distinta, ni las Transferencias con la
+    # nota, desde el Hogar o hacia él (con Paracetamol, que no tiene ninguna baja ni entrada con
+    # la nota: si una Transferencia contara, aparecería su clave)
     baja(demo, demo.maria, "Metformina", NOTA_CONTEO_2)
+    entrada(demo, demo.carmen, "Eutirox", NOTA_CONTEO_2, Decimal("1"))
     baja(demo, demo.hogar, "Paracetamol", "Diferencia del conteo #20")
     baja(demo, demo.hogar, "Aspirina Protect", "Diferencia del conteo #1")
     baja(demo, demo.hogar, "Omeprazol", "Cápsula rota")
-    assert Movimiento.objects.count() == 33  # control: las 5 bajas se registraron
-    assert selectors.movimientos_del_conteo(conteo=conteo) == {demo.med["Omeprazol"].pk: [29]}
+    transferencia(demo, demo.hogar, demo.carmen, "Paracetamol", NOTA_CONTEO_2)
+    transferencia(demo, demo.carmen, demo.hogar, "Paracetamol", NOTA_CONTEO_2)
+    # Control: los 9 Movimientos se registraron, y las 2 Transferencias llevan la nota exacta
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 9
+    con_la_nota = Movimiento.objects.filter(nota=NOTA_CONTEO_2, tipo=Movimiento.Tipo.TRANSFERENCIA)
+    assert con_la_nota.count() == 2
+    assert selectors.movimientos_del_conteo(conteo=conteo) == esperado
 
     # Corregir la 29 la anula: su corrección no lleva la nota del conteo y ya no cuenta
-    inventario.corregir(usuario=demo.operador, movimiento=Movimiento.objects.get(pk=29))
-    assert Movimiento.objects.filter(corrige_a_id=29).count() == 1  # control
-    assert selectors.movimientos_del_conteo(conteo=conteo) == {}
+    inventario.corregir(usuario=demo.operador, movimiento=Movimiento.objects.get(pk=resuelve.pk))
+    assert Movimiento.objects.filter(corrige_a_id=resuelve.pk).count() == 1  # control
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {
+        aspirina.pk: [Resolucion(movimiento_id=a_favor.pk, tipo=ENTRADA, cantidad=Decimal("2"))]
+    }
 
 
 def test_movimientos_del_conteo_en_una_consulta(demo, django_assert_num_queries):
     # Scenario: Ya registrado (sin N+1: una consulta para todos los renglones del conteo)
+    from apps.conteos.selectors import Resolucion
+
     conteo = ConteoFisico.objects.get(pk=2)
-    baja(demo, demo.hogar, "Omeprazol", NOTA_CONTEO_2)
-    baja(demo, demo.hogar, "Paracetamol", NOTA_CONTEO_2)
+    de_omeprazol = baja(demo, demo.hogar, "Omeprazol", NOTA_CONTEO_2)
+    de_paracetamol = baja(demo, demo.hogar, "Paracetamol", NOTA_CONTEO_2, Decimal("0.5"))
+    a_aspirina = entrada(demo, demo.hogar, "Aspirina Protect", NOTA_CONTEO_2, Decimal("2"))
+    # Una Transferencia con la nota, que no cuenta
+    transferencia(demo, demo.hogar, demo.carmen, "Omeprazol", NOTA_CONTEO_2)
     with django_assert_num_queries(1):
         resueltos = selectors.movimientos_del_conteo(conteo=conteo)
-    # Control: los 2 Movimientos, cada uno en su Medicamento
-    assert resueltos == {demo.med["Omeprazol"].pk: [29], demo.med["Paracetamol"].pk: [30]}
+    # Control: los 3 Movimientos que resuelven, cada uno en su Medicamento, con su tipo y cantidad
+    assert resueltos == {
+        demo.med["Omeprazol"].pk: [
+            Resolucion(movimiento_id=de_omeprazol.pk, tipo=BAJA, cantidad=Decimal("1"))
+        ],
+        demo.med["Paracetamol"].pk: [
+            Resolucion(movimiento_id=de_paracetamol.pk, tipo=BAJA, cantidad=Decimal("0.5"))
+        ],
+        demo.med["Aspirina Protect"].pk: [
+            Resolucion(movimiento_id=a_aspirina.pk, tipo=ENTRADA, cantidad=Decimal("2"))
+        ],
+    }
+
+
+def test_un_movimiento_anterior_al_conteo_no_cuenta(demo):
+    # Scenario: Un Movimiento anterior al conteo no cuenta (revisión de d54807e, N3)
+    # El Hogar ya tiene el conteo 2 en proceso: el conteo 3 es de Carmen (103), que tiene 33
+    # Eutirox
+    eutirox = demo.med["Eutirox"]
+    anterior = baja(demo, demo.carmen, "Eutirox", "Diferencia del conteo #3")
+    services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+    # Control: el conteo nuevo es el 3, el de la nota
+    assert ConteoFisico.objects.filter(entidad=demo.carmen, estado="EN_PROCESO").get().pk == 3
+    registrada_en = Movimiento.objects.get(pk=anterior.pk).fecha_hora
+
+    # El conteo empezó un segundo después de la baja: no cuenta
+    conteo = fijar_inicio_del_conteo(3, registrada_en + timedelta(seconds=1))
+    assert registrada_en < conteo.creado_en  # control
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {}
+
+    # Control positivo: con el conteo iniciado en el mismo instante (>=), la misma baja sí cuenta
+    from apps.conteos.selectors import Resolucion
+
+    conteo = fijar_inicio_del_conteo(3, registrada_en)
+    assert conteo.creado_en == registrada_en  # control
+    assert selectors.movimientos_del_conteo(conteo=conteo) == {
+        eutirox.pk: [Resolucion(movimiento_id=anterior.pk, tipo=BAJA, cantidad=Decimal("1"))]
+    }

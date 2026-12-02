@@ -868,6 +868,18 @@ Con el conteo `EN_PROCESO` y los permisos de captura, cada renglón DEBE (MUST) 
 - **THEN** Tempra sigue como pendiente, con "Dado de baja"
 - **AND** se captura con 0
 
+#### Scenario: El servicio rechaza la captura en plena petición (revisión de `d54807e`, M1)
+
+- **GIVEN** el conteo 2 en proceso cuando empieza la captura
+- **WHEN** otro usuario lo cierra antes de que el servicio guarde el renglón
+- **THEN** con HTMX, la respuesta es `HX-Redirect` al detalle, que muestra en rojo "El conteo #2 está cerrado y ya no se puede modificar."
+- **AND** si el servicio rechaza la cantidad, el campo muestra su mensaje, con el foco, y no se guarda nada
+
+#### Scenario: Una captura alterada (revisión de `d54807e`, M1)
+
+- **WHEN** llega una captura con el Medicamento "abc", 999 o uno dado de baja del catálogo sin existencia de la Entidad
+- **THEN** la respuesta es `400` y no se guarda ningún renglón
+
 ### Requirement: Agregar un Medicamento al conteo
 
 Con el conteo `EN_PROCESO` y los permisos de captura, el detalle DEBE (MUST) permitir agregar un Medicamento activo que no está en el conteo, con su cantidad contada y registrado 0, y volver al detalle (*Post/Redirect/Get*). Con HTMX, `HX-Redirect` DEBE (MUST) ir al detalle sin ancla, para que la página se recargue con el renglón nuevo y el mensaje. En un conteo cerrado no se ofrece.
@@ -896,9 +908,14 @@ Con el conteo `EN_PROCESO` y los permisos de captura, el detalle DEBE (MUST) per
 - **WHEN** abro agregar del conteo 1, cerrado
 - **THEN** la respuesta es `302` al detalle, con el mensaje del conteo cerrado
 
+#### Scenario: El servicio rechaza el Medicamento (revisión de `d54807e`, M1)
+
+- **WHEN** el Medicamento elegido se da de baja del catálogo entre el formulario y el guardado
+- **THEN** el campo "Medicamento que no está en la lista" muestra "El medicamento está dado de baja del catálogo." y no se agrega nada
+
 ### Requirement: Resolver una diferencia desde el renglón
 
-Con `inventario.add_movimiento`, un renglón con faltante DEBE (MUST) ofrecer "Registrar baja", y uno con sobrante, "Registrar entrada" si la Entidad y el Medicamento están activos. Abren el formulario de TK-04 llenado con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N" (la entrada, con origen `OTRO` y "Conteo físico #N"), y "Cancelar" vuelve al conteo. Si ya hay un Movimiento sin corregir con esa nota, el renglón dice "Ya registrado".
+Con `inventario.add_movimiento`, un renglón con faltante DEBE (MUST) ofrecer "Registrar baja", y uno con sobrante, "Registrar entrada" si la Entidad y el Medicamento están activos, llenados con la Entidad, el Medicamento, la cantidad y la nota "Diferencia del conteo #N"; "Cancelar" vuelve al conteo. Con `inventario.view_movimiento`, "Ya registrado" DEBE (MUST) listar con su cantidad las bajas (faltante) o entradas (sobrante) de la Entidad con esa nota, desde el inicio del conteo y sin corregir.
 
 #### Scenario: Resolver una diferencia (HU-03)
 
@@ -920,13 +937,32 @@ Con `inventario.add_movimiento`, un renglón con faltante DEBE (MUST) ofrecer "R
 
 - **GIVEN** una baja de 1 Omeprazol del Hogar con la nota "Diferencia del conteo #2"
 - **WHEN** abro el conteo 2
-- **THEN** el renglón dice "Ya registrado: #29" y sigue ofreciendo "Registrar baja"
+- **THEN** el renglón dice "Ya registrado: #29 (1 dosis)" y sigue ofreciendo "Registrar baja"
 - **AND** después de corregir la 29, ya no dice "Ya registrado"
 
 #### Scenario: Sin permiso de registrar (HU-03, "Usuario de solo lectura")
 
 - **WHEN** "consulta.demo" abre el conteo 2
 - **THEN** no ve "Registrar baja"
+
+#### Scenario: Ya registrado solo con lo que resuelve (revisión de `d54807e`, M3)
+
+- **GIVEN** una transferencia de Omeprazol del Hogar a Carmen y una entrada de Omeprazol al Hogar, las 2 con la nota "Diferencia del conteo #2"
+- **WHEN** abro el conteo 2, con Omeprazol −1
+- **THEN** el renglón no dice "Ya registrado"
+- **AND** una baja de 1 Omeprazol del Hogar con esa nota sí lo marca, con su cantidad
+
+#### Scenario: Ya registrado sin permiso de ver Movimientos (revisión de `d54807e`, M3)
+
+- **GIVEN** una baja de 1 Omeprazol del Hogar con la nota "Diferencia del conteo #2"
+- **WHEN** abre el conteo 2 un usuario con `conteos.view_conteofisico` y sin `inventario.view_movimiento`
+- **THEN** el renglón no dice "Ya registrado"
+
+#### Scenario: Un Movimiento anterior al conteo no cuenta (revisión de `d54807e`, N3)
+
+- **GIVEN** una baja del Hogar con la nota "Diferencia del conteo #3", registrada antes de iniciar el conteo 3
+- **WHEN** abro el conteo 3
+- **THEN** ningún renglón dice "Ya registrado"
 
 ### Requirement: Confirmación del cierre
 
@@ -958,6 +994,12 @@ Cerrar un conteo DEBE (MUST) pedir confirmación, que lista lo contado con su ci
 - **WHEN** escribo 20 en Losartán y pulso "Cerrar conteo" sin salir del campo
 - **THEN** la confirmación muestra Losartán entre lo contado (con 20) o entre lo que queda sin contar, nunca en ninguna
 
+#### Scenario: Lo registrado en la confirmación (revisión manual de TK-07, 1.5)
+
+- **GIVEN** un conteo con Eutirox −32.5 y bajas de 32.5 y 0.5 dosis con la nota del conteo
+- **WHEN** abro la confirmación del cierre
+- **THEN** el renglón de Eutirox muestra también "Registrado: 33 de 32.5 dosis · 0.5 de más"
+
 ### Requirement: Acceso a las pantallas de escritura del conteo
 
 Iniciar DEBE (MUST) exigir `conteos.add_conteofisico`; capturar y agregar, `conteos.add_detalleconteo` y `conteos.change_detalleconteo`; cerrar, `conteos.change_conteofisico`. Sin permiso, `403` sin cambios, comprobado antes de buscar el conteo; con permiso, un conteo inexistente da `404`. Sin sesión, redirigen al login, y con HTMX, `HX-Redirect`. Las pantallas solo escriben con el servicio del conteo, una vez por petición (ADR-0011).
@@ -980,6 +1022,14 @@ Iniciar DEBE (MUST) exigir `conteos.add_conteofisico`; capturar y agregar, `cont
 - **WHEN** "consulta.demo" abre el cierre de `/conteos/999/`
 - **THEN** la respuesta es `403`
 - **AND** para "operador.demo", la captura, agregar y el cierre de `/conteos/999/` responden `404`
+
+#### Scenario: Permisos parciales de escritura (revisión de `d54807e`, M2)
+
+- **GIVEN** un usuario con `conteos.view_conteofisico` y solo uno de `conteos.add_detalleconteo` o `conteos.change_detalleconteo`
+- **WHEN** captura o agrega en el conteo 2
+- **THEN** la respuesta es `403` sin cambios, y su detalle no tiene campos ni "Agregar"
+- **AND** con `conteos.add_conteofisico` y sin `conteos.change_conteofisico`, inicia un conteo pero el cierre responde `403` y el detalle no ofrece "Cerrar conteo"
+- **AND** con `conteos.change_conteofisico` y sin `conteos.add_conteofisico`, abre el cierre pero iniciar responde `403` y la lista no ofrece "Iniciar conteo"
 
 ### Requirement: Aviso cuando una captura no se guarda
 
@@ -1010,3 +1060,38 @@ La captura y el cierre desde las pantallas del conteo, y la baja que resuelve su
 - **GIVEN** el navegador con la sesión de "operador.demo"
 - **WHEN** abro "Conteos" en el menú y el conteo 2, capturo 20 Losartán y 0 Tempra y lo cierro con la confirmación
 - **THEN** el detalle queda "Cerrado" y sin campos
+
+### Requirement: Lo registrado contra la diferencia
+
+Con `inventario.view_movimiento`, un renglón con diferencia y con Movimientos que la resuelven DEBE (MUST) mostrar la suma de sus cantidades contra la diferencia y cuánto falta o sobra ("Registrado: 33 de 32.5 dosis · 0.5 de más"), también en la confirmación del cierre. Se calcula al mostrar: la foto del renglón no cambia, y el renglón no se marca como resuelto (HU-03).
+
+#### Scenario: Registrado de más (revisión manual de TK-07, 1.2 y 1.5)
+
+- **GIVEN** un conteo de Carmen con Eutirox 0.5 contadas contra 33 registradas
+- **WHEN** registro desde el renglón bajas de 32.5 y de 0.5 dosis
+- **THEN** el renglón sigue diciendo "−32.5 · Faltante"
+- **AND** dice "Registrado: 33 de 32.5 dosis · 0.5 de más"
+
+#### Scenario: Registrado completo (revisión manual de TK-07)
+
+- **GIVEN** el conteo 2, con Omeprazol −1, y una baja de 1 Omeprazol del Hogar con la nota del conteo
+- **WHEN** abro el conteo 2
+- **THEN** el renglón dice "Registrado: 1 de 1 dosis · completo"
+
+#### Scenario: Falta por registrar (revisión manual de TK-07)
+
+- **GIVEN** un renglón de Ventolin con +5 en un conteo de Carmen y una entrada de 2 Ventolin a Carmen con la nota del conteo
+- **WHEN** abro el conteo
+- **THEN** el renglón dice "Registrado: 2 de 5 dosis · faltan 3 por registrar"
+- **AND** sin Movimientos que la resuelvan, el renglón no muestra esa línea
+
+### Requirement: Guardar la resolución vuelve al conteo
+
+"Registrar baja" y "Registrar entrada" del renglón DEBEN (MUST) llevar la ruta del conteo en `siguiente`, y al guardar, el formulario DEBE (MUST) volver al conteo con el mensaje de éxito (con HTMX, `HX-Redirect`). Supersede la decisión 1 de TK-07: lo pidió la revisión manual del 1 de diciembre de 2026.
+
+#### Scenario: Volver al conteo al guardar (revisión manual de TK-07, 1.2)
+
+- **GIVEN** el conteo 2, con Omeprazol −1
+- **WHEN** elijo "Registrar baja" en ese renglón y la guardo con motivo MERMA
+- **THEN** la respuesta es `302` a `/conteos/2/`
+- **AND** el conteo muestra el mensaje "Baja registrada: …" y "Registrado: 1 de 1 dosis · completo"

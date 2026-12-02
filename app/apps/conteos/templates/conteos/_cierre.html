@@ -17,11 +17,15 @@
     </p>
     {% if capturados %}
       <ul data-test="contados">
-        {% for r in capturados %}
-          <li>
-            {{ r.medicamento }}: {{ r.cantidad_fisica|dosis }}
-            {% if r.diferencia %}({{ r.diferencia|con_signo }} · {{ r.diferencia|resultado }}){% endif %}
-          </li>
+        {% for fila in filas_capturadas %}
+          {% with r=fila.renglon %}
+            <li>
+              {{ r.medicamento }}: {{ r.cantidad_fisica|dosis }}
+              {% if r.diferencia %}({{ r.diferencia|con_signo }} · {{ r.diferencia|resultado }}){% endif %}
+              {% if fila.resumen %}<span class="d-block small"
+                                         data-test="registrado">{{ fila.resumen }}</span>{% endif %}
+            </li>
+          {% endwith %}
         {% endfor %}
       </ul>
     {% endif %}

@@ -1378,3 +1378,101 @@ def test_existencias_de_un_egresado_sin_entrada(operador, demo):
         ruta, valores = parametros(a["attrs"].get("href") or "")
         if ruta == url("entrada"):
             assert valores.get("destino") != [str(demo.jose.pk)], a["attrs"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Revisión manual de TK-07 (tk-07-ajustes-revision-2; design, decisión 9; Scenario "Volver a
+# siguiente al guardar" del delta openspec/changes/tk-07-ajustes-revision-2/specs/inventario)
+#
+# Los 3 formularios aceptan siguiente, una ruta del mismo sitio: al guardar vuelven a ella (302,
+# o HX-Redirect con HTMX) en vez de ir al historial de la Entidad. Llega en la query también en
+# el POST, porque el formulario se envía a su propia URL (action y hx-post), igual que volver.
+# Con siguiente de otro sitio, o sin siguiente, el destino de siempre: el historial.
+#
+# Rojo esperado:
+# - test_siguiente_al_guardar[...-conteo] (página y HTMX): hoy guardar va siempre al historial.
+# - test_siguiente_en_los_3_formularios (3 casos): ídem, en la entrada, la transferencia y la
+#   baja.
+# Regresión (nacen en verde; su control positivo son los casos de arriba, que hoy fallan):
+# - test_siguiente_al_guardar con siguiente de otro sitio (4 por cabecera) o sin siguiente: hoy
+#   guardar ya va al historial de la Entidad.
+# ---------------------------------------------------------------------------------------------
+
+CONTEO_2 = "/conteos/2/"
+SIGUIENTE_DE_OTRO_SITIO = [
+    "https://otro.example/",
+    "//otro.example/",
+    "/\\otro.example/",  # el navegador lo trata como //otro.example/
+    "javascript:alert(1)",
+]
+SIGUIENTES = [(CONTEO_2, CONTEO_2)] + [(s, None) for s in SIGUIENTE_DE_OTRO_SITIO] + [(None, None)]
+IDS_SIGUIENTES = [
+    "conteo",
+    "https",
+    "doble-barra",
+    "barra-invertida",
+    "javascript",
+    "sin-siguiente",
+]
+
+
+def con_siguiente(ruta: str, siguiente: str | None) -> str:
+    return ruta if siguiente is None else f"{ruta}?{urlencode({'siguiente': siguiente})}"
+
+
+@pytest.mark.parametrize(
+    ("cabeceras", "codigo", "cabecera"),
+    [({}, 302, "Location"), (HTMX, 200, "HX-Redirect")],
+    ids=["pagina", "htmx"],
+)
+@pytest.mark.parametrize(("siguiente", "destino"), SIGUIENTES, ids=IDS_SIGUIENTES)
+def test_siguiente_al_guardar(operador, demo, cabeceras, codigo, cabecera, siguiente, destino):
+    # Scenario: Volver a siguiente al guardar (TK-07, revisión manual): una baja abierta con
+    # ?siguiente=/conteos/2/ vuelve al conteo; de otro sitio, o sin siguiente, al historial
+    destino = destino or historial_de(demo.hogar.pk)
+    ruta = con_siguiente(url("baja"), siguiente)
+    # Control: la página del formulario existe y, con un siguiente válido, se envía a su propia
+    # URL con él (de otro sitio no se exige nada del action: basta con que guardar lo ignore)
+    pagina = operador.get(ruta)
+    assert pagina.status_code == 200
+    if siguiente == CONTEO_2:
+        formulario = uno(arbol(pagina), "form", id="formulario-movimiento")["attrs"]
+        for atributo in ("action", "hx-post"):
+            valores = parametros(formulario.get(atributo) or "")[1]
+            assert valores.get("siguiente") == [siguiente], (atributo, formulario)
+
+    respuesta = operador.post(ruta, baja_de_paracetamol_del_hogar(demo), headers=cabeceras)
+    assert respuesta.status_code == codigo
+    assert respuesta[cabecera] == destino
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
+    assert saldo(demo.hogar, demo.med["Paracetamol"]) == Decimal("79")
+    # Ningún destino de otro sitio
+    assert "otro.example" not in respuesta[cabecera]
+    assert not respuesta[cabecera].startswith("javascript:")
+    # El mensaje de éxito queda para la página de destino
+    if siguiente == CONTEO_2:
+        conteo = operador.get(CONTEO_2)
+        assert conteo.status_code == 200
+        exitos = [texto_de(n) for n in buscar(arbol(conteo), role="status")]
+        assert any(m.startswith("Baja registrada:") for m in exitos), exitos
+
+
+@pytest.mark.parametrize("nombre", FORMULARIOS)
+def test_siguiente_en_los_3_formularios(operador, demo, nombre):
+    # Requirement: Formularios prellenados por la URL (con siguiente, al guardar vuelven a ella):
+    # el mismo mecanismo en la Entrada, la Transferencia y la Baja
+    datos = {
+        "entrada": entrada_de_eutirox_para_carmen(demo),
+        "transferencia": transferencia_de_paracetamol_a_carmen(demo),
+        "baja": baja_de_paracetamol_del_hogar(demo),
+    }[nombre]
+    ruta = con_siguiente(url(nombre), CONTEO_2)
+    respuesta = operador.post(ruta, datos)
+    assert respuesta.status_code == 302, nombre
+    assert respuesta["Location"] == CONTEO_2, nombre
+    # Control: se registró el Movimiento
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 1
+    con_htmx = operador.post(ruta, datos, headers=HTMX)
+    assert con_htmx.status_code == 200, nombre
+    assert con_htmx["HX-Redirect"] == CONTEO_2, nombre
+    assert Movimiento.objects.count() == MOVIMIENTOS_DEL_MOCK + 2

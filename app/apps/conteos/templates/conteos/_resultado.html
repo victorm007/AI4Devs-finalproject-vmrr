@@ -34,11 +34,16 @@
              data-test="ver-movimientos">Movimientos del período</a>
         {% endif %}
       </span>
+      {# Solo lo que resuelve la diferencia, con su cantidad, y lo registrado contra ella; sin #}
+      {# inventario.view_movimiento, fila.resuelto_con llega vacío (revisión de d54807e, M3) #}
       {% if fila.resuelto_con %}
         <span class="small text-body-secondary" data-test="resuelto-con">
-          Ya registrado: #{{ fila.resuelto_con|join:", #" }}
+          Ya registrado:
+          {% for resolucion in fila.resuelto_con %}#{{ resolucion.movimiento_id }} ({{ resolucion.cantidad|dosis }} dosis){% if not forloop.last %}, {% endif %}{% endfor %}
         </span>
       {% endif %}
+      {# Debajo, en su propia línea: la suma de lo registrado contra la diferencia #}
+      {% if fila.resumen %}<span class="small w-100" data-test="registrado">{{ fila.resumen }}</span>{% endif %}
     {% endif %}
   </div>
 {% endwith %}

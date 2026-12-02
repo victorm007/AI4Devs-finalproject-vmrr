@@ -15,7 +15,7 @@ está pensado para transaction=True). Una marca en la ventana (window.__sin_reca
 la página no se recargó.
 
 Parte 1 (los 3 primeros tests), Scenarios del delta
-openspec/changes/tk-07-pantallas-conteo-lectura:
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-lectura:
 - test_movimientos_del_periodo_sin_recargar: conteos, "Sin recargar la página" (y "Revisar los
   movimientos del período").
 - test_el_foco_va_al_error_general_de_la_correccion: inventario, "El error general recibe el
@@ -34,8 +34,8 @@ Rojo esperado (parte 1):
   1200 px, a 991 o 1199 px tampoco se vería el botón del menú.)
 
 Parte 2 (después de la línea "TK-07, parte 2"), Scenarios del delta
-openspec/changes/tk-07-pantallas-conteo-captura/specs (conteos, salvo los 2 del menú, que son de
-inventario):
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs (conteos, salvo los 2
+del menú, que son de inventario):
 - test_guion_de_demo_paso_6: "Paso 6 del guion de demo".
 - test_captura_al_salir_del_campo_sin_recargar: "Sin recargar y sin perder el foco".
 - test_dos_cambios_rapidos_guardan_el_ultimo: "2 cambios rápidos guardan el último".
@@ -78,6 +78,15 @@ Rojo esperado (parte 2):
 - test_menu_con_un_nombre_largo: puede nacer en verde. Si el nombre largo ya cabe en la barra a
   1200 px, es de regresión (fija la decisión 6); si la parte la barra en 2 líneas, falla en la
   altura a 1200 px (y se corrige en app.css con text-truncate y un ancho máximo).
+
+Ajustes de la revisión de d54807e y revisión manual de TK-07 (tk-07-ajustes-revision-2; delta
+openspec/changes/tk-07-ajustes-revision-2/specs/conteos, Scenarios "Volver al conteo al
+guardar", "Ya registrado" y "Registrado completo"): test_resolver_una_diferencia_desde_el_renglon
+ya no termina en el historial. Tras "Guardar" la baja, la página es /conteos/2/, con el mensaje
+de éxito ("Baja registrada: ...") y, en el renglón de Omeprazol, "Ya registrado: #29 (1 dosis)"
+y "Registrado: 1 de 1 dosis · completo", con la diferencia "−1 · Faltante" sin cambiar. Rojo
+esperado: después de guardar, la página es el historial del Hogar
+(/inventario/movimientos/?entidad=1), así que falla la espera de la URL /conteos/2/.
 """
 
 import contextlib
@@ -638,6 +647,7 @@ def test_lo_capturado_no_se_pierde(pagina_operador, live_server, demo_e2e, brows
 
 def test_resolver_una_diferencia_desde_el_renglon(pagina_operador, live_server, demo_e2e):
     # Scenario: Resolver una diferencia (HU-03) y Ya registrado, en el navegador
+    # Scenario: Volver al conteo al guardar (revisión manual de TK-07, 1.2)
     pagina = pagina_operador
     hogar, omeprazol = demo_e2e.hogar, demo_e2e.med["Omeprazol"]
     abrir(pagina, live_server, "/conteos/2/")
@@ -660,20 +670,26 @@ def test_resolver_una_diferencia_desde_el_renglon(pagina_operador, live_server, 
     merma = MotivoBaja.objects.get(clave="MERMA")
     pagina.get_by_label("Motivo").select_option(str(merma.pk))
     pagina.get_by_role("button", name="Guardar").click()
-    expect(pagina).to_have_url(re.compile(rf"/inventario/movimientos/\?entidad={hogar}$"))
+    # Guardar vuelve al conteo, no al historial (revisión manual de TK-07, 1.2)
+    expect(pagina).to_have_url(re.compile(r"/conteos/2/$"))
     pagina.wait_for_load_state("load")
-    expect(pagina.locator('[role="status"]').filter(has_text="Omeprazol").first).to_be_visible()
-    expect(pagina.locator('[data-test="movimiento"][data-movimiento="29"]:visible')).to_have_count(
-        1
-    )
+    assert urlsplit(pagina.url).path == "/conteos/2/"
+    # Con el mensaje de éxito
+    expect(
+        pagina.locator('[role="status"]').filter(has_text=re.compile(r"^\s*Baja registrada:")).first
+    ).to_be_visible()
     baja = Movimiento.objects.get(pk=29)
     assert (baja.nota, baja.motivo_baja_id) == ("Diferencia del conteo #2", merma.pk)
     assert Existencia.objects.get(entidad_id=hogar, medicamento_id=omeprazol).saldo == Decimal("58")
-    # De vuelta en el conteo: "Ya registrado: #29"
-    abrir(pagina, live_server, "/conteos/2/")
-    expect(pagina.locator(f'#renglon-{omeprazol} [data-test="resuelto-con"]')).to_contain_text(
-        "Ya registrado: #29"
+    # Y, en el renglón de Omeprazol, lo registrado con su cantidad y contra la diferencia
+    expect(pagina.locator(f'#renglon-{omeprazol} [data-test="resuelto-con"]')).to_have_text(
+        "Ya registrado: #29 (1 dosis)"
     )
+    expect(pagina.locator(f'#resultado-{omeprazol} [data-test="registrado"]')).to_have_text(
+        "Registrado: 1 de 1 dosis · completo"
+    )
+    # La foto no cambia
+    expect(diferencia_de(pagina, omeprazol)).to_have_text(f"{MENOS}1 · Faltante")
 
 
 def test_agregar_un_medicamento(pagina_operador, live_server, demo_e2e):

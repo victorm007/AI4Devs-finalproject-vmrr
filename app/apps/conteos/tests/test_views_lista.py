@@ -5,9 +5,10 @@ como app_user (los fixtures operador y consulta de conftest.py usan como_app_use
 cada test, v_conciliacion_existencia queda vacía (todo_cuadra_al_terminar, leída como
 app_owner, como en test_views_sin_cache.py): la lista no escribe en el inventario.
 
-Cubre los Scenarios del delta openspec/changes/tk-07-pantallas-conteo-lectura/specs/conteos:
-"Lista de conteos", "Filtros de la lista", "Filtros en vivo", "La lista sin N+1", "Usuario de
-solo lectura" (la lista), "Sin sesión" y "Conteos en el menú". Lo de iniciar un conteo
+Cubre los Scenarios del delta
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-lectura/specs/conteos: "Lista de
+conteos", "Filtros de la lista", "Filtros en vivo", "La lista sin N+1", "Usuario de solo
+lectura" (la lista), "Sin sesión" y "Conteos en el menú". Lo de iniciar un conteo
 (test_iniciar_*, test_permisos_de_iniciar) es de la parte 2.
 
 Conteos del mock (sección 3.4): el 2 es del Hogar, EN_PROCESO, del 1 al 15 de octubre de 2026;
@@ -34,7 +35,8 @@ Ajustes de la revisión de db36a5b (tk-07-ajustes-revision, m2): al final del ar
 
 TK-07, parte 2 (al final del archivo): iniciar un conteo (conteos:iniciar, /conteos/nuevo/,
 permiso conteos.add_conteofisico). Cubre los Scenarios del delta
-openspec/changes/tk-07-pantallas-conteo-captura/specs/conteos "Iniciar un conteo", "Un segundo
+openspec/changes/archive/2026-12-01-tk-07-pantallas-conteo-captura/specs/conteos "Iniciar un
+conteo", "Un segundo
 conteo de la misma entidad", "Período inválido", "Contar a un residente egresado", "Iniciar
 prellenado", "Iniciar con HTMX", "Usuario de solo lectura" (no inicia) e "Iniciar conteo desde
 la lista". El conteo nuevo es el #3 (cargar_mock.sql repone las secuencias en cada test). Los
@@ -42,6 +44,14 @@ errores del servicio van a su campo (periodo_fin) o al aviso general data-test="
 con role="alert", tabindex="-1" y autofocus, y el enlace data-test="abrir-conteo".
 Rojo esperado: NoReverseMatch ('iniciar' is not a valid view function or pattern name) en cada
 uno de los 7; los tests de la parte 1 siguen en verde.
+
+Ajustes de la revisión de d54807e (tk-07-ajustes-revision-2, M2; Scenario "Permisos parciales
+de escritura" del delta openspec/changes/tk-07-ajustes-revision-2/specs/conteos), al final del
+archivo: test_iniciar_conteo_segun_el_permiso. Usuarios sin grupo con permisos sueltos: con
+conteos.view_conteofisico solo, o con conteos.change_conteofisico sin conteos.add_conteofisico,
+la lista no ofrece "Iniciar conteo"; con conteos.add_conteofisico, sí, con el enlace a
+/conteos/nuevo/. Nace en verde: es de regresión (la plantilla ya lo condiciona al permiso de
+iniciar); su control positivo es el usuario con conteos.add_conteofisico.
 """
 
 import calendar
@@ -699,3 +709,58 @@ def test_permisos_de_iniciar(client, como_app_user):
     assert all(parse_qs(d.query) == {"entidad": ["101"]} for d in destinos), destinos
     # Y abre el formulario
     assert client.get(url_iniciar()).status_code == 200
+
+
+# ---------------------------------------------------------------------------------------------
+# Ajustes de la revisión de d54807e (tk-07-ajustes-revision-2, M2)
+# ---------------------------------------------------------------------------------------------
+
+
+def usuario_con_permisos(username: str, *permisos: str):
+    """Un usuario sin grupo con esos permisos sueltos ("app.codename"), releído sin caché."""
+    from django.contrib.auth.models import Permission
+
+    usuario = get_user_model().objects.create_user(username, password="Prueba-demo-lista-2026")
+    for permiso in permisos:
+        app, codename = permiso.split(".")
+        usuario.user_permissions.add(
+            Permission.objects.get(content_type__app_label=app, codename=codename)
+        )
+    # Releído: el objeto anterior guarda en caché los permisos que tenía al consultarlos
+    usuario = get_user_model().objects.get(pk=usuario.pk)
+    assert not usuario.groups.exists()
+    return usuario
+
+
+def test_iniciar_conteo_segun_el_permiso(client, como_app_user):
+    # Scenario: Permisos parciales de escritura (revisión de d54807e, M2): la lista ofrece
+    # "Iniciar conteo" solo con conteos.add_conteofisico
+    sin_iniciar = {
+        "prueba.solo.ver": ("conteos.view_conteofisico",),
+        "prueba.solo.cerrar": ("conteos.view_conteofisico", "conteos.change_conteofisico"),
+    }
+    for username, permisos in sin_iniciar.items():
+        usuario = usuario_con_permisos(username, *permisos)
+        assert not usuario.has_perm("conteos.add_conteofisico")  # control
+        client.force_login(usuario)
+        lista = client.get(url_lista())
+        assert lista.status_code == 200, username
+        # Control: es la lista real, con los 2 conteos del mock
+        assert ids(lista) == [2, 1], username
+        assert "Iniciar conteo" not in texto_de(arbol(lista)), username
+        rutas = [urlsplit(a["attrs"].get("href") or "").path for a in buscar(arbol(lista), "a")]
+        assert url_iniciar() not in rutas, (username, rutas)
+
+    # Con conteos.add_conteofisico, sí
+    iniciador = usuario_con_permisos(
+        "prueba.puede.iniciar", "conteos.view_conteofisico", "conteos.add_conteofisico"
+    )
+    assert iniciador.has_perm("conteos.add_conteofisico")  # control
+    client.force_login(iniciador)
+    lista = client.get(url_lista())
+    assert lista.status_code == 200
+    destinos = [
+        urlsplit(a.get("href") or "").path for a in enlaces(arbol(lista)).get("Iniciar conteo", [])
+    ]
+    assert destinos, texto(lista)
+    assert set(destinos) == {"/conteos/nuevo/"}, destinos

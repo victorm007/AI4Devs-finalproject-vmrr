@@ -112,7 +112,10 @@ class RegistrarMovimientoView(
     """Base de los 3 formularios de HU-01. Cada hija dice qué servicio llama y a dónde vuelve.
 
     Un error responde 200 (HTMX 2 no reemplaza el contenido con un 4xx), con el mensaje en su
-    campo; guardar redirige al historial de la Entidad afectada (design, decisiones 4 y 5).
+    campo; guardar redirige al historial de la Entidad afectada (design, decisiones 4 y 5) o, si
+    la URL trae siguiente con una ruta del mismo sitio (url_segura), a esa ruta: así el renglón
+    del conteo que abrió el formulario recibe de vuelta al usuario (TK-07, revisión manual,
+    1.2; punto de integración 15). Como volver, siguiente llega en la query también en el POST.
     """
 
     permission_required = "inventario.add_movimiento"  # solo Lectura y escritura
@@ -144,7 +147,8 @@ class RegistrarMovimientoView(
             form.add_error(CAMPO_DEL_ERROR.get(type(error)), error.mensaje)
             return self.form_invalid(form)
         messages.success(self.request, self.mensaje_exito(movimiento))
-        return self.redirigir(url_historial(self.entidad_afectada(movimiento)))
+        siguiente = url_segura(self.request, self.request.GET.get("siguiente"))
+        return self.redirigir(siguiente or url_historial(self.entidad_afectada(movimiento)))
 
 
 class EntradaView(RegistrarMovimientoView):

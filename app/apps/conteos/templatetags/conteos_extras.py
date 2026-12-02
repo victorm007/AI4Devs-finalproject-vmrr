@@ -5,6 +5,7 @@ impreso de TK-11: en blanco y negro el color no se ve. url_para_resolver y nota_
 (parte 2) arman el enlace al formulario de TK-04 que resuelve una diferencia (punto 15).
 """
 
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django import template
@@ -105,12 +106,13 @@ def url_para_resolver(*, renglon, conteo, volver: str) -> str:
     Faltante: una Baja de la diferencia, con el motivo por elegir (merma, rotura, consumo no
     registrado...). Sobrante: una Entrada con origen OTRO y "Conteo físico #N" como quien la
     entregó, solo si la Entidad y el Medicamento están activos (como "Entrada" en Existencias:
-    si no, el servicio la rechazaría). Las 2 llevan la nota "Diferencia del conteo #N" y volver,
-    para que "Cancelar" regrese al conteo. Sin diferencia, o pendiente, "".
+    si no, el servicio la rechazaría). Las 2 llevan la nota "Diferencia del conteo #N", volver,
+    para que "Cancelar" regrese al conteo, y siguiente, con la misma ruta, para que guardar
+    también vuelva a él (revisión manual de TK-07, 1.2). Sin diferencia, o pendiente, "".
 
     Ejemplo, con el mock (conteo 2, Omeprazol 58 contra 59):
         "/inventario/bajas/?origen=1&medicamento=5&cantidad=1"
-        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F"
+        "&nota=Diferencia+del+conteo+%232&volver=%2Fconteos%2F2%2F&siguiente=%2Fconteos%2F2%2F"
     """
     diferencia = renglon.diferencia
     if not diferencia:  # None (pendiente) o 0 (cuadra)
@@ -136,7 +138,7 @@ def url_para_resolver(*, renglon, conteo, volver: str) -> str:
             "entregado_por": f"Conteo físico #{conteo.pk}",
             "nota": nota,
         }
-    return f"{ruta}?{urlencode({**datos, 'volver': volver})}"
+    return f"{ruta}?{urlencode({**datos, 'volver': volver, 'siguiente': volver})}"
 
 
 def nota_de_resolucion(conteo) -> str:
@@ -146,3 +148,29 @@ def nota_de_resolucion(conteo) -> str:
     test_movimientos_del_conteo falla.
     """
     return f"Diferencia del conteo #{conteo.pk}"
+
+
+def resumen_de_lo_registrado(*, diferencia, resoluciones) -> str:
+    """Lo registrado contra la diferencia del renglón (revisión manual de TK-07, 1.2 y 1.5).
+
+    Solo da formato: no decide si la diferencia está resuelta, y la foto del renglón no cambia
+    (HU-03). resoluciones son las Resolucion que ya eligió la pantalla por el signo (bajas para
+    un faltante, entradas para un sobrante). Sin diferencia (None o 0) o sin resoluciones, "".
+    Vive aquí, y no en views.py, para probarlo sin HTTP y para que lo reutilice TK-11.
+
+    Ejemplos:
+        "Registrado: 1 de 1 dosis · completo"
+        "Registrado: 2 de 5 dosis · faltan 3 por registrar"
+        "Registrado: 33 de 32.5 dosis · 0.5 de más"
+    """
+    if not diferencia or not resoluciones:
+        return ""
+    objetivo = abs(diferencia)
+    suma = sum((r.cantidad for r in resoluciones), start=Decimal("0"))
+    if suma == objetivo:
+        estado = "completo"
+    elif suma < objetivo:
+        estado = f"faltan {dosis(objetivo - suma)} por registrar"
+    else:
+        estado = f"{dosis(suma - objetivo)} de más"
+    return f"Registrado: {dosis(suma)} de {dosis(objetivo)} dosis · {estado}"

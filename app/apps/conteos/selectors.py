@@ -2,7 +2,8 @@
 
 renglones_del_conteo es la consulta 2a más los pendientes; listar_conteos usa
 ix_conteo_entidad_periodo; movimientos_del_conteo (TK-07, parte 2) da los Movimientos que ya
-resolvieron una diferencia ("Ya registrado"). Ninguna escribe.
+resolvieron una diferencia ("Ya registrado"), cada uno como una Resolucion con su tipo y su
+cantidad (revisión de d54807e, M3). Ninguna escribe.
 """
 
 from dataclasses import dataclass
@@ -104,31 +105,49 @@ def listar_conteos(
     return conteos.order_by("-periodo_fin", "-id")
 
 
-def movimientos_del_conteo(*, conteo: ConteoFisico) -> dict[int, list[int]]:
-    """Los Movimientos que resuelven diferencias del conteo, por Medicamento: {id: [ids]}.
+@dataclass(frozen=True)
+class Resolucion:
+    """Un Movimiento que resuelve una diferencia del conteo: su id, su tipo y su cantidad."""
 
-    Son los de la Entidad del conteo con la nota que pone url_para_resolver ("Diferencia del
-    conteo #2"), registrados desde que se inició el conteo y sin corregir. Uno corregido no
-    cuenta: su corrección (con la nota "Corrige el movimiento N" de services.corregir) lo
-    anula, y la diferencia vuelve a estar sin resolver (revisión de 5e7d800, m4). Es una
-    ayuda: si el usuario cambió la nota en el formulario, el Movimiento no aparece aquí, pero
-    sí en el historial. Una consulta, por los índices de Entidad de la consulta c (sin N+1).
-    El texto de la nota es el de nota_de_resolucion (templatetags/conteos_extras.py).
+    movimiento_id: int
+    tipo: str  # Movimiento.Tipo: BAJA (resuelve un faltante) o ENTRADA (un sobrante)
+    cantidad: Decimal
+
+
+def movimientos_del_conteo(*, conteo: ConteoFisico) -> dict[int, list[Resolucion]]:
+    """Los Movimientos que resuelven diferencias del conteo, por Medicamento.
+
+    Solo los que pueden resolver una diferencia de la Entidad: las Bajas con origen en ella (un
+    faltante) y las Entradas con destino en ella (un sobrante). Una Transferencia no cuenta,
+    aunque lleve la nota (revisión de d54807e, M3). Llevan la nota que pone url_para_resolver
+    ("Diferencia del conteo #2"), registrados desde que se inició el conteo y sin corregir. Uno
+    corregido no cuenta: su corrección (con la nota "Corrige el movimiento N" de
+    services.corregir) lo anula, y la diferencia vuelve a estar sin resolver (revisión de
+    5e7d800, m4). Es una ayuda: si el usuario cambió la nota en el formulario, el Movimiento no
+    aparece aquí, pero sí en el historial. Cuál de los 2 tipos resuelve cada renglón lo elige la
+    pantalla por el signo de la diferencia (views.ConteoMixin.fila). Una consulta, por los
+    índices de Entidad de la consulta c (sin N+1), ordenada por id. El texto de la nota es el de
+    nota_de_resolucion (templatetags/conteos_extras.py).
 
     Ejemplo, con el mock y una baja de 1 Omeprazol del Hogar con esa nota:
-        movimientos_del_conteo(conteo=conteo_2)   # {5: [29]}; tras corregir la 29: {}
+        movimientos_del_conteo(conteo=conteo_2)
+        # {5: [Resolucion(movimiento_id=29, tipo="BAJA", cantidad=Decimal("1.00"))]}
+        # tras corregir la 29: {}
     """
     filas = (
         Movimiento.objects.filter(
-            Q(entidad_origen_id=conteo.entidad_id) | Q(entidad_destino_id=conteo.entidad_id),
+            Q(tipo=Movimiento.Tipo.BAJA, entidad_origen_id=conteo.entidad_id)
+            | Q(tipo=Movimiento.Tipo.ENTRADA, entidad_destino_id=conteo.entidad_id),
             nota=f"Diferencia del conteo #{conteo.pk}",
             fecha_hora__gte=conteo.creado_en,
             correcciones__isnull=True,  # corrige_a, related_name="correcciones" (TK-01)
         )
         .order_by("id")
-        .values_list("medicamento_id", "id")
+        .values_list("medicamento_id", "id", "tipo", "cantidad")
     )
-    resueltos: dict[int, list[int]] = {}
-    for medicamento_id, movimiento_id in filas:
-        resueltos.setdefault(medicamento_id, []).append(movimiento_id)
+    resueltos: dict[int, list[Resolucion]] = {}
+    for medicamento_id, movimiento_id, tipo, cantidad in filas:
+        resueltos.setdefault(medicamento_id, []).append(
+            Resolucion(movimiento_id=movimiento_id, tipo=tipo, cantidad=cantidad)
+        )
     return resueltos
