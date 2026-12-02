@@ -6,13 +6,20 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20, y el escenario 11 también el 2 y el 8. Del punto 20 cambia 1 cosa: cada parámetro da un solo error. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 11.
 
-> ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, en una copia de `ead6d97` fuera del repositorio y con su propia base de pruebas.
-> - **Se siguió completa, paso por paso,** sobre una copia limpia de `81e693f`, con el escenario 11 y el test del contrato. Cada "Comprueba" y los comandos 2 y 3 de la sección 5 se corrieron enteros, salvo la cobertura general del CI.
-> - **Al terminar:** 1165 tests en verde (13 lentos) y 1 omitido, sin los e2e. Cobertura de 99.62 % y, en `catalogo/selectors.py`, 100 %.
-> - **Los 44 e2e,** en verde.
-> - **El test del contrato** falla si se quita `minItems`, el código o el mensaje.
-> - **Ya incluye los arreglos** de las revisiones de `a602520` y `81e693f`.
-> - **No se corrió** la prueba de humo por nginx.
+> ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, paso por paso, en una copia limpia de `81e693f` con su propia base de pruebas. La copia está fuera del repositorio.
+>
+> | Qué | Resultado |
+> |---|---|
+> | Los "Comprueba" de los pasos 0 a 3 | Como dice la guía |
+> | Comando 1 de la sección 5 | `verificar.py` no; sí sus 4 comprobaciones de ruff y djLint, en verde |
+> | Comando 2 | 1165 en verde (13 lentos) y 1 omitido |
+> | Comando 3 | 99.62 % y 100 %; la general del CI, 99.11 % |
+> | Comandos 4, 5 y 6 | Como dice la guía. Redocly y OpenSpec se corrieron con `npx`, y las 8 specs pasan después de archivar |
+> | Comandos 7 y 8 | 44 e2e y 11 escenarios en verde |
+> | Las 3 roturas del contrato (sección 3.5) | El test falla en las 3 |
+> | Prueba de humo con curl | **No se corrió** |
+>
+> Al final se agregaron `activo=1` y `activo=0` a un test y se corrigió una cita en un texto de OpenSpec. Después de eso se repitieron ruff, djLint, los comandos 4, 5 y 6, los 239 tests de la API y del catálogo, y toda la suite sin los lentos ni los e2e (1152 en verde). Lo demás es de antes de ese cambio.
 >
 > Aun así, `implementar-ticket` sigue su orden completo: tests, rojo, huella, verde.
 
@@ -104,7 +111,7 @@ Los textos de los 2 requisitos nuevos:
 
 ### Requirement: Una sola búsqueda por texto del catálogo
 
-La búsqueda por texto de Medicamentos DEBE (MUST) vivir en `catalogo/selectors.py` y usarse desde la pantalla de Existencias y las 2 consultas de la API. El panel `/admin/` tiene la suya, por palabras (ADR-0020). Cada rama DEBE (MUST) filtrar `activo` y comparar con `f_unaccent(lower(...))`, unidas con `UNION`, para que PostgreSQL use los índices trigram (ADR-0017).
+La búsqueda por texto de Medicamentos DEBE (MUST) vivir en `catalogo/selectors.py` y usarse desde la pantalla de Existencias y las 2 consultas de la API. El panel `/admin/` tiene la suya, por palabras (ADR-0017, precisión de HB-09). Cada rama DEBE (MUST) filtrar `activo` y comparar con `f_unaccent(lower(...))`, unidas con `UNION`, para que PostgreSQL use los índices trigram (ADR-0017).
 
 #### Scenario: Las 3 consultas encuentran lo mismo (TK-10, criterio 15; escenario 11)
 
@@ -164,6 +171,9 @@ Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los 
 | `buscar_existencias` deja de llamar a `medicamentos_por_texto` | Sí, la salvaguarda 2 | No se corrió |
 | `catalogo/selectors.py` importa de `inventario` (con `import` o con `from`) | Sí, la salvaguarda 2 | No |
 | Salen todos los errores de un parámetro, o un error sin lista rompe la API | Sí, los 2 tests de `test_errores.py` | No |
+| En `openapi.yaml`, se quita `minItems` de los 2 `principios_activos_ids` | Sí, los 2 casos de la sección 3.5 | No |
+| En `openapi.yaml`, `codigo: CAMPO_VACIO` de esos 2 campos cambia por otro | Sí, los 2 casos de la sección 3.5 | No |
+| En `openapi.yaml`, el mensaje de esos 2 campos cambia por otro | Sí, los 2 casos de la sección 3.5 | No |
 
 **El margen del test con 5000 Medicamentos:** se corrió solo y en una base recién creada, 3 de 3 veces en verde. Con 5000 Medicamentos y 5000 principios activos, cada índice cuesta unas 16 veces menos que leer su tabla (86 contra 1401 y 86 contra 1385). Con 500 principios activos, el segundo margen era de solo 2.5 veces.
 
@@ -862,7 +872,7 @@ def busca_por_texto(arbol):
 
 
 def test_una_sola_busqueda_por_texto():
-    # panel.py es la búsqueda por palabras de /admin/ (ADR-0020). Si un ticket agrega una búsqueda
+    # panel.py es la búsqueda por palabras de /admin/ (ADR-0017). Si un ticket agrega una búsqueda
     # sobre otra tabla, se suma aquí; la de Medicamentos se reutiliza
     codigo = codigo_de_las_apps()
     con_busqueda = {ruta for ruta, arbol in codigo.items() if busca_por_texto(arbol)}
@@ -1093,10 +1103,12 @@ def test_activo_da_los_vigentes_o_los_dados_de_baja(cliente):
         "UPDATE medicamento SET activo = false WHERE nombre_comercial = 'Tempra'", rol="app_owner"
     )
     vigentes = [n for n in TODOS if n != "Tempra"]
-    # Omitido, vacío o true: los vigentes. Un BooleanField sin default se leería como false
-    for parametros in ({}, {"activo": ""}, {"activo": "true"}):
+    # Omitido, vacío, true o 1: los vigentes. Un BooleanField sin default se leería como false
+    for parametros in ({}, {"activo": ""}, {"activo": "true"}, {"activo": "1"}):
         _, datos = consultar(cliente, **parametros)
         assert nombres(datos) == vigentes
+    _, datos = consultar(cliente, activo="0")
+    assert nombres(datos) == ["Tempra"]
     _, datos = consultar(cliente, activo="false")
     assert nombres(datos) == ["Tempra"]
     assert datos["resultados"][0]["activo"] is False
@@ -1368,6 +1380,22 @@ def test_la_v2_rechaza_un_medicamento_sin_principios_activos(esquema):
     assert SIN_PRINCIPIO_ACTIVO in descripcion
 ```
 
+`_nodo` es una función interna de `pruebas.py`. Se usa así para no cambiar ese archivo: la descripción del contrato no se puede leer con `validar_esquema`.
+
+**Cómo comprobar que el test sirve.** Haz un cambio a la vez en `docs/api/openapi.yaml`, en `MedicamentoCrear` y `MedicamentoActualizar`, y corre el archivo:
+
+| Cambio | Resultado esperado |
+|---|---|
+| Ninguno | 11 en verde |
+| Quitar `minItems: 1` de `principios_activos_ids` | 2 failed, 9 passed |
+| Cambiar `codigo: CAMPO_VACIO` por `codigo: OTRO` en su descripción | 2 failed, 9 passed |
+| Cambiar el mensaje en su descripción | 2 failed, 9 passed |
+
+```bash
+dtest apps/api/tests/test_contrato.py -q
+git restore docs/api/openapi.yaml      # después de cada cambio: el contrato no cambia en este ticket
+```
+
 ---
 
 ## 4. Criterios de calidad
@@ -1469,7 +1497,8 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/medicamentos" | grep -i "^cache-
 
 - [ ] Todos los comandos de la sección 5 dan el resultado esperado.
 - [ ] Los tests `lento` pasan antes y después, con su salida en el PR.
-- [ ] Las 3 primeras roturas a propósito de la sección 0.4 se repitieron, y los tests fallaron como dice la tabla.
+- [ ] Las 3 primeras roturas a propósito de la sección 0.4 y las 3 del contrato (sección 3.5) se repitieron, y los tests fallaron como dice cada tabla. `openapi.yaml` quedó como estaba.
+- [ ] Después de archivar, `openspec validate --specs --strict` pasa las 8 specs.
 - [ ] Ningún test que ya existía se editó: a `test_errores.py` solo se le agregaron 2; a `test_contrato.py`, 1 y sus imports, y a `test_integracion.py`, el escenario 11.
 - [ ] La definición de hecho común y la del ticket se cumplen.
 - [ ] La descripción del PR incluye la salida de la cobertura y de la prueba de humo.

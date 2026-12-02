@@ -3567,6 +3567,38 @@ Apliqué la propuesta. Solo cambian documentos.
 
 ---
 
+## Prompt 132 — Usuario
+
+prepara los archivos, haz commit y luego push para la revision acotada
+
+---
+
+## Respuesta 132 — Claude
+
+Commit `e345c87`, subido al PR #3. El CI terminó en verde.
+
+La revisión acotada fue aprobable con ajustes: 2 menores y 4 detalles. Uno de los menores es mío: en la respuesta 131 dije "todos los pasos de la guía, completos", pero no había corrido todos los comandos de la sección 5.
+
+---
+
+## Prompt 133 — Usuario
+
+aplicalo
+
+---
+
+## Respuesta 133 — Claude
+
+Corregí los 2 menores y los 4 detalles, solo en documentos y sin otra revisión.
+
+- **El inicio de la guía** nombra una sola copia y dice, comando por comando, qué se corrió.
+- **El test del contrato** explica cómo comprobar que falla cuando debe.
+- **`activo`** ahora se prueba también con `1` y `0`.
+- **Corrí los comandos de la sección 5 que faltaban.** Salen como dice la guía. La cobertura general del CI es de 99.11 %.
+- **No se corrió** la prueba con curl, y `verificar.py` solo por partes.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
