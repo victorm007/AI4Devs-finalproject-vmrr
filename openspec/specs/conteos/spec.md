@@ -964,6 +964,12 @@ Con `inventario.add_movimiento`, un renglón con faltante DEBE (MUST) ofrecer "R
 - **WHEN** abro el conteo 3
 - **THEN** ningún renglón dice "Ya registrado"
 
+#### Scenario: Un sobrante no cuenta las bajas (revisión acotada de `587f388`, nit 2)
+
+- **GIVEN** un renglón de Ventolin con +2 en un conteo de Carmen y una baja de Ventolin de Carmen con la nota del conteo
+- **WHEN** abro el conteo
+- **THEN** el renglón de Ventolin no dice "Ya registrado" ni "Movimientos registrados"
+
 ### Requirement: Confirmación del cierre
 
 Cerrar un conteo DEBE (MUST) pedir confirmación, que lista lo contado con su cifra y su diferencia, lo que queda sin contar y que las Existencias no cambian. Al confirmar, el conteo queda `CERRADO` con su fecha y hora y sin campos, "Agregar" ni "Cerrar conteo" (*Post/Redirect/Get*). Los errores del servicio DEBEN (MUST) ir al aviso general, con el foco; un conteo ya cerrado lo dice, sin formulario.
@@ -998,7 +1004,7 @@ Cerrar un conteo DEBE (MUST) pedir confirmación, que lista lo contado con su ci
 
 - **GIVEN** un conteo con Eutirox −32.5 y bajas de 32.5 y 0.5 dosis con la nota del conteo
 - **WHEN** abro la confirmación del cierre
-- **THEN** el renglón de Eutirox muestra también "Registrado: 33 de 32.5 dosis · 0.5 de más"
+- **THEN** el renglón de Eutirox muestra también "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más"
 
 ### Requirement: Acceso a las pantallas de escritura del conteo
 
@@ -1052,7 +1058,8 @@ La captura y el cierre desde las pantallas del conteo, y la baja que resuelve su
 - **GIVEN** la sesión de "operador.demo" y la base como `app_user`
 - **WHEN** capturo 18 Losartán en el conteo 2 y lo cierro desde sus pantallas
 - **THEN** Existencias sigue mostrando 20 Losartán del Hogar
-- **AND** al guardar la baja de 2 que ofrece el renglón, con motivo MERMA, muestra 18
+- **AND** al guardar la baja de 2 que ofrece el renglón, con motivo MERMA, vuelve al conteo (`302` a `/conteos/2/`) y Existencias muestra 18
+- **AND** el renglón dice "Movimientos registrados: 2 de 2 dosis · completo"
 - **AND** el renglón conserva 20 registradas y −2, y `v_conciliacion_existencia` queda vacía
 
 #### Scenario: Paso 6 del guion de demo (HU-03, definición de terminado)
@@ -1063,26 +1070,26 @@ La captura y el cierre desde las pantallas del conteo, y la baja que resuelve su
 
 ### Requirement: Lo registrado contra la diferencia
 
-Con `inventario.view_movimiento`, un renglón con diferencia y con Movimientos que la resuelven DEBE (MUST) mostrar la suma de sus cantidades contra la diferencia y cuánto falta o sobra ("Registrado: 33 de 32.5 dosis · 0.5 de más"), también en la confirmación del cierre. Se calcula al mostrar: la foto del renglón no cambia, y el renglón no se marca como resuelto (HU-03).
+Con `inventario.view_movimiento`, un renglón con diferencia y con Movimientos que la resuelven DEBE (MUST) mostrar la suma de sus cantidades contra la diferencia y cuánto falta o sobra ("Movimientos registrados: 33 de 32.5 dosis · 0.5 de más"), también en la confirmación del cierre. Se calcula al mostrar: la foto del renglón no cambia, y el renglón no se marca como resuelto (HU-03).
 
 #### Scenario: Registrado de más (revisión manual de TK-07, 1.2 y 1.5)
 
 - **GIVEN** un conteo de Carmen con Eutirox 0.5 contadas contra 33 registradas
 - **WHEN** registro desde el renglón bajas de 32.5 y de 0.5 dosis
 - **THEN** el renglón sigue diciendo "−32.5 · Faltante"
-- **AND** dice "Registrado: 33 de 32.5 dosis · 0.5 de más"
+- **AND** dice "Movimientos registrados: 33 de 32.5 dosis · 0.5 de más"
 
 #### Scenario: Registrado completo (revisión manual de TK-07)
 
 - **GIVEN** el conteo 2, con Omeprazol −1, y una baja de 1 Omeprazol del Hogar con la nota del conteo
 - **WHEN** abro el conteo 2
-- **THEN** el renglón dice "Registrado: 1 de 1 dosis · completo"
+- **THEN** el renglón dice "Movimientos registrados: 1 de 1 dosis · completo"
 
 #### Scenario: Falta por registrar (revisión manual de TK-07)
 
 - **GIVEN** un renglón de Ventolin con +5 en un conteo de Carmen y una entrada de 2 Ventolin a Carmen con la nota del conteo
 - **WHEN** abro el conteo
-- **THEN** el renglón dice "Registrado: 2 de 5 dosis · faltan 3 por registrar"
+- **THEN** el renglón dice "Movimientos registrados: 2 de 5 dosis · faltan 3 por registrar"
 - **AND** sin Movimientos que la resuelvan, el renglón no muestra esa línea
 
 ### Requirement: Guardar la resolución vuelve al conteo
@@ -1094,4 +1101,4 @@ Con `inventario.view_movimiento`, un renglón con diferencia y con Movimientos q
 - **GIVEN** el conteo 2, con Omeprazol −1
 - **WHEN** elijo "Registrar baja" en ese renglón y la guardo con motivo MERMA
 - **THEN** la respuesta es `302` a `/conteos/2/`
-- **AND** el conteo muestra el mensaje "Baja registrada: …" y "Registrado: 1 de 1 dosis · completo"
+- **AND** el conteo muestra el mensaje "Baja registrada: …" y "Movimientos registrados: 1 de 1 dosis · completo"

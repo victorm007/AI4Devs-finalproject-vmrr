@@ -196,18 +196,18 @@ La parte 2 los conserva.
 - **La captura sin HTMX con un error** responde el detalle completo, con ese renglón marcado, y no `formulario.html`, que queda solo para agregar. Por eso `CapturarRenglonView.fragmento` es `_captura_form.html`, y `ConteoMixin` tiene `cerrado()` y `contexto_del_detalle()`, que usa también `DetalleConteoView`.
 - **`con_diferencia` del cierre** es la lista de renglones con diferencia, no un número (la plantilla usa `|length`).
 - **"Iniciar conteo"** va en `_lista_resultados.html`, así su `?entidad=` sigue al filtro en vivo.
-- **El menú:** por debajo de 1200 px, el botón, las entradas, el desplegable y "Cerrar sesión" miden 44 px (`app.css`), y el nombre del usuario se recorta con `text-truncate` y lleva el nombre completo en `title`. Lo fijan 2 e2e nuevos, `test_menu_en_el_celular` y `test_menu_con_un_nombre_largo`. El segundo nació en verde: con 40 caracteres la barra ya cabía.
+- **El menú:** por debajo de 1200 px, el botón, las entradas, el desplegable y "Cerrar sesión" miden 44 px (`app.css`), y el nombre del usuario se recorta con `text-truncate` y lleva el nombre completo en `title`. Lo fijan 2 e2e nuevos, `test_menu_en_el_celular` y `test_menu_con_un_nombre_largo`. El segundo nació en verde en local, pero falló en el CI (`ubuntu-latest`, fuente DejaVu Sans): lo corrigió `tk-07-ajustes-revision-3` (más abajo).
 - **Disputa aceptada:** en `test_agregar_un_medicamento`, `wait_for_function` recibe una función (`"() => ..."`). Con una expresión suelta, Playwright usa `eval`, y la CSP (sin `'unsafe-eval'`) la bloquea.
 
 **Ajustes de la revisión de `d54807e` y de la revisión manual** (`tk-07-ajustes-revision-2`, 1 de diciembre de 2026):
 - **"Ya registrado"** cuenta solo lo que resuelve la diferencia: las bajas de la Entidad para un faltante y las entradas a la Entidad para un sobrante, no las Transferencias. Muestra la cantidad ("#29 (1 dosis)") y solo lo ve, y solo se consulta, con `inventario.view_movimiento`. `movimientos_del_conteo` devuelve `Resolucion` (id, tipo y cantidad).
-- **Lo registrado contra la diferencia** se muestra en el renglón y en la confirmación del cierre: "Registrado: 33 de 32.5 dosis · 0.5 de más". Lo pidió la revisión manual, en la que 2 bajas resolvieron de más un faltante sin que la pantalla lo mostrara. La foto del renglón no cambia.
+- **Lo registrado contra la diferencia** se muestra en el renglón y en la confirmación del cierre: "Registrado: 33 de 32.5 dosis · 0.5 de más". Lo pidió la revisión manual, en la que 2 bajas resolvieron de más un faltante sin que la pantalla lo mostrara. La foto del renglón no cambia. *(Desde la ronda 3, el texto es "Movimientos registrados: …".)*
 - **La decisión 1 queda superada.** "Registrar baja/entrada" lleva `siguiente`, y guardar vuelve al conteo. Los 3 formularios de TK-04 aceptan `siguiente`, una ruta del mismo sitio: sin él, van al historial como antes. Esto amplía el punto 15.
 - **Tests nuevos:** la carrera de la captura con el servicio, una captura alterada (`400`) y los permisos parciales de escritura. Se validaron con mutaciones: sin un `except` o con un permiso cambiado, fallan.
 
 **Ajustes de la revisión acotada de `587f388`** (`tk-07-ajustes-revision-3`):
 - La línea de lo registrado pasa a decir "Movimientos registrados: …", para que no se confunda con "Registradas: 33", la foto del saldo.
-- **Tests nuevos:** un sobrante no cuenta las bajas, el escenario 9 vuelve al conteo con `siguiente`, y la captura no construye un formulario de más. Los 2 primeros nacieron en verde y se validaron con mutaciones.
+- **Tests nuevos:** un sobrante no cuenta las bajas, el escenario 9 vuelve al conteo con `siguiente`, y la captura no construye un formulario de más. El del sobrante y el de la captura nacieron en verde (el escenario 9 falló por el texto del resumen) y se validaron con mutaciones.
 - **El menú con un nombre largo en el CI:** `test_menu_con_un_nombre_largo` fallaba en `ubuntu-latest` desde `d54807e` (68 px a 1200). Su fuente `system-ui`, DejaVu Sans, es más ancha que la de la imagen local, y "Cerrar sesión" se partía. Ahora lleva `text-nowrap`, y el nombre se recorta a `10rem`. Se reprodujo en local instalando `fonts-dejavu-core` en caliente en `web`.
 - **Límite aceptado:** si se recaptura un renglón después de registrar una baja, la baja se sigue contando contra la nueva foto, y con diferencia 0 desaparecen "Ya registrado" y "Movimientos del período". `detalle_conteo` no guarda cuándo se capturó el renglón (`pendientes.md`).
 
@@ -2000,6 +2000,8 @@ def test_con_el_token_del_formulario_responde_normal(operador_csrf, nombre, ruta
 > Un `POST` que el servicio rechaza responde `200` con el error: también cuenta como "respuesta normal", porque pasó el CSRF. Comprueba el rojo de verdad: quita un `{% csrf_token %}` de una plantilla y `test_con_el_token_del_formulario_responde_normal` debe fallar con "no tiene {% csrf_token %}"; anótalo en el PR.
 
 ### 3.8 `apps/inventario/tests/test_integracion.py`: escenario 9 (se agrega)
+
+> **Superado en parte** por los ajustes de la parte 2 (sección 0.6, `tk-07-ajustes-revision-3`): la baja se guarda por `fila.url_resolver`, que lleva `siguiente`; el test espera `302` a `/conteos/2/` y "Movimientos registrados: 2 de 2 dosis · completo" en el renglón. El código de abajo es el original.
 
 El *fixture* `cliente` de este archivo es `consulta.demo`, porque los escenarios de TK-03 solo consultan. Como en los escenarios 6 y 7 de TK-04, el escenario 9 cambia de usuario con `force_login(demo.operador)`; la base sigue como `app_user`. Los modelos del conteo se importan dentro del test, como en el escenario 8, para que un error de importación solo haga fallar este escenario:
 

@@ -1120,7 +1120,7 @@ Las respuestas de la consulta NO DEBEN (MUST NOT) guardarse en la caché del nav
 
 ### Requirement: Formulario de Entrada
 
-El formulario `/inventario/entradas/` DEBE (MUST) pedir "Para (residente u Hogar)" (solo el Hogar y los residentes activos), "Medicamento" (solo los activos), "Cantidad (dosis)", "Quién lo entregó" (Familiar, Hogar u Otro), "Nombre de quien lo entregó" (obligatorio, de hasta 150 caracteres) y "Nota" (opcional). Al guardar DEBE (MUST) registrar la Entrada con el servicio y llevar al historial de la Entidad de destino con el mensaje de éxito.
+El formulario `/inventario/entradas/` DEBE (MUST) pedir "Para (residente u Hogar)" (solo el Hogar y los residentes activos), "Medicamento" (solo los activos), "Cantidad (dosis)", "Quién lo entregó" (Familiar, Hogar u Otro), "Nombre de quien lo entregó" (obligatorio, de hasta 150 caracteres) y "Nota" (opcional). Al guardar DEBE (MUST) registrar la Entrada con el servicio y llevar al historial de la Entidad de destino con el mensaje de éxito, o a `siguiente` (punto de integración 15).
 
 #### Scenario: Entrada entregada por un familiar (HU-01; TK-04, criterio 1)
 
@@ -1140,7 +1140,7 @@ El formulario `/inventario/entradas/` DEBE (MUST) pedir "Para (residente u Hogar
 
 ### Requirement: Formulario de Transferencia
 
-El formulario `/inventario/transferencias/` DEBE (MUST) pedir "De" (todas las entidades, también los residentes egresados o fallecidos, que ceden sus sobrantes), "Para" (solo entidades activas), "Medicamento" (solo los activos), "Cantidad (dosis)" y "Nota". Al guardar DEBE (MUST) registrar un solo Movimiento `TRANSFERENCIA` con el servicio y llevar al historial de la Entidad de origen.
+El formulario `/inventario/transferencias/` DEBE (MUST) pedir "De" (todas las entidades, también los residentes egresados o fallecidos, que ceden sus sobrantes), "Para" (solo entidades activas), "Medicamento" (solo los activos), "Cantidad (dosis)" y "Nota". Al guardar DEBE (MUST) registrar un solo Movimiento `TRANSFERENCIA` con el servicio y llevar al historial de la Entidad de origen, o a `siguiente` (punto de integración 15).
 
 #### Scenario: Transferencia del Hogar a un residente (HU-01; TK-04, criterio 2)
 
@@ -1163,7 +1163,7 @@ El formulario `/inventario/transferencias/` DEBE (MUST) pedir "De" (todas las en
 
 ### Requirement: Formulario de Baja
 
-El formulario `/inventario/bajas/` DEBE (MUST) pedir "De (residente u Hogar)" (todas las entidades), "Medicamento" (también los dados de baja del catálogo, para retirar sus sobrantes), "Cantidad (dosis)", "Motivo" (obligatorio, de los motivos activos y sin `CORRECCION`, reservado a las correcciones) y "Nota". Al guardar DEBE (MUST) registrar la Baja con el servicio y llevar al historial de la Entidad de origen.
+El formulario `/inventario/bajas/` DEBE (MUST) pedir "De (residente u Hogar)" (todas las entidades), "Medicamento" (también los dados de baja del catálogo, para retirar sus sobrantes), "Cantidad (dosis)", "Motivo" (obligatorio, de los motivos activos y sin `CORRECCION`, reservado a las correcciones) y "Nota". Al guardar DEBE (MUST) registrar la Baja con el servicio y llevar al historial de la Entidad de origen, o a `siguiente` (punto de integración 15).
 
 #### Scenario: Baja mayor que la existencia (HU-01; TK-04, criterio 3)
 
@@ -1226,7 +1226,7 @@ Los formularios NO DEBEN (MUST NOT) decidir las reglas de negocio (saldo suficie
 
 ### Requirement: Post/Redirect/Get y fragmento HTMX en los formularios
 
-Al guardar, el formulario DEBE (MUST) redirigir al historial de la Entidad afectada: con HTMX, con la cabecera `HX-Redirect`; sin HTMX, con `302`. Con HTMX, un formulario con errores DEBE (MUST) responder solo el `<form>`, sin la página completa. Sin HTMX, el mismo formulario DEBE (MUST) funcionar con un envío normal.
+Al guardar, el formulario DEBE (MUST) redirigir al historial de la Entidad afectada, o a `siguiente` si es una ruta del mismo sitio (punto de integración 15): con HTMX, con la cabecera `HX-Redirect`; sin HTMX, con `302`. Con HTMX, un formulario con errores DEBE (MUST) responder solo el `<form>`, sin la página completa. Sin HTMX, el mismo formulario DEBE (MUST) funcionar con un envío normal.
 
 #### Scenario: Guardar con HTMX responde HX-Redirect (TK-04, descripción técnica 3)
 

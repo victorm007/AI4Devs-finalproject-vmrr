@@ -3131,6 +3131,36 @@ El cambio queda sin archivar hasta ver el *job* `e2e` del CI en verde.
 
 ---
 
+## Prompt 107 — Usuario
+
+(Tras `/commit` y `/push` de `c2140a1`, con el CI en verde, y su revisión acotada, no aprobable por un mayor de documentación, con 6 menores y 5 *nits*:) ¿Cómo los atenderías? (Tras la propuesta:) Grupos 1 y 2: documentación y pendientes, para no ejecutar `implementar-ticket`, como propones, para cerrar TK-07.
+
+---
+
+## Respuesta 107 — Claude
+
+**Cerré la revisión acotada de `c2140a1`** con un commit de solo documentación y el archivado de `tk-07-ajustes-revision-3`:
+- **M1:** la fila de TK-12 del readme y `pendientes.md` dicen que, antes de implementarlo, hace falta un ADR nuevo que supersede en parte a ADR-0015, porque `CANCELADO` es un tercer estado. También piden revisar `uq_conteo_en_proceso` y los *triggers* del conteo. El ADR se escribe cuando se planee TK-12.
+- **m1:** el cambio se archivó el mismo 1 de diciembre, como `2026-12-01-tk-07-ajustes-revision-3/`, la ruta que ya citan los 7 tests. No hubo que tocar los tests congelados.
+- **m2:** el *delta* de `inventario` incluye "Formulario de Transferencia" con `siguiente`, antes de sincronizar.
+- **m3, m4 y m6:**
+  - el escenario 9 en el readme, `integracion.md` y la guía (3.8);
+  - los restos de la guía, marcados o corregidos;
+  - el riesgo del menú, con la dependencia de la fuente;
+  - y una nota de la V2 en HU-03.
+- ***Nits* 1, 2, 3 y 5:**
+  - TK-12, con "5 (provisional)", fuera de la tabla por historia;
+  - "TK-01 a TK-12" en `CLAUDE.md` y `openspec/config.yaml`;
+  - qué nació en verde, corregido;
+  - el orden de `pendientes.md`.
+- **A `pendientes.md`:**
+  - m5, el recorte del nombre a `10rem` en todos los anchos, va a TK-09, que agrega su entrada al menú y tiene que volver a medir la barra;
+  - el *nit* 4 (3 aserciones que ya no pueden fallar) y `_LoRegistrado` duplicado, a "Al tocar el archivo".
+
+Con esto, TK-07 queda cerrado. Solo falta la lectura acotada de este commit.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3164,11 +3194,11 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
-**Después del MVP** (propuesto en la revisión manual de TK-07, 1 de diciembre de 2026; no suma a los 66 puntos):
+**Después del MVP** (propuesto en la revisión manual de TK-07, 1 de diciembre de 2026; no suma a los 66 puntos ni a la tabla por historia de abajo):
 
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
-| TK-12 | Backend y frontend | HU-03 | 3 a 5 | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). Sin guía todavía |
+| TK-12 | Backend y frontend | HU-03 | 5 (provisional) | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). **Antes de implementarlo:** un ADR nuevo que supersede en parte a ADR-0015 (que fija 2 estados del conteo) y la sección 3 del readme al día; revisar `uq_conteo_en_proceso`, `tg_conteo_cerrado` y `tg_detalle_conteo_cerrado`. Sin guía todavía |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
@@ -3301,7 +3331,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 6 | TK-04, por HTTP como `app_user`: entrada de 30 Eutirox a Carmen desde el formulario y corrección desde el historial | La pantalla muestra 63 y después 33; la conciliación queda vacía |
 | 7 | TK-04: baja de 5 Atorvastatina de María desde el formulario | El formulario responde con el error y la pantalla sigue mostrando 1 |
 | 8 | TK-06: en el conteo 2 se capturan 18 Losartán (registradas 20) y se cierra; después, una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" | Al cerrar, la pantalla sigue mostrando 20 en el Hogar (el conteo no ajusta); tras la baja, 18; el renglón conserva 20 registradas y diferencia −2 |
-| 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2 y la nota "Diferencia del conteo #2" |
+| 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2, la nota "Diferencia del conteo #2" y `siguiente`; guardar vuelve a `/conteos/2/`, y el renglón dice "Movimientos registrados: 2 de 2 dosis · completo" |
 | 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
@@ -4260,7 +4290,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que guardar al salir del campo pierda o desordene capturas** (2 cambios rápidos, o el foco que salta a `<body>`). Se cubre con no reemplazar el campo al guardar, con `hx-sync="this:queue last"` y con los e2e del foco y de 2 cambios rápidos. Queda un caso aceptado: después de un error, una cifra escrita mientras viaja la respuesta se descarta, pero la pantalla muestra lo que tiene la base y un e2e lo fija.
 - **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
 - **Que una diferencia se resuelva 2 veces, o de más.** Se mitiga con "Ya registrado: #N (x dosis)" y "Movimientos registrados: … de … dosis" en el renglón, que buscan las bajas o entradas con la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
-- **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos.
+- **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos. El ancho depende de la fuente del sistema: en `ubuntu-latest` (DejaVu Sans) un nombre de 40 caracteres partía "Cerrar sesión", y por eso el botón lleva `text-nowrap` y el nombre se recorta a `10rem` (se reproduce en local instalando `fonts-dejavu-core` en `web`).
 
 ---
 

@@ -66,3 +66,26 @@ Al guardar, el formulario DEBE (MUST) redirigir al historial de la Entidad afect
 - **GIVEN** el formulario de Baja abierto en el navegador
 - **WHEN** intento dar de baja 5 Atorvastatina de María
 - **THEN** el mensaje aparece en el campo "Cantidad" sin que la página se recargue ni cambie la URL
+
+### Requirement: Formulario de Transferencia
+
+El formulario `/inventario/transferencias/` DEBE (MUST) pedir "De" (todas las entidades, también los residentes egresados o fallecidos, que ceden sus sobrantes), "Para" (solo entidades activas), "Medicamento" (solo los activos), "Cantidad (dosis)" y "Nota". Al guardar DEBE (MUST) registrar un solo Movimiento `TRANSFERENCIA` con el servicio y llevar al historial de la Entidad de origen, o a `siguiente` (punto de integración 15).
+
+#### Scenario: Transferencia del Hogar a un residente (HU-01; TK-04, criterio 2)
+
+- **GIVEN** que el Hogar tiene 80 dosis de Paracetamol 500 mg y Carmen tiene 14
+- **WHEN** transfiero desde el formulario 10 dosis de Paracetamol del Hogar a Carmen
+- **THEN** el saldo del Hogar es 70 y el de Carmen es 24
+- **AND** se registra un solo movimiento de tipo TRANSFERENCIA
+
+#### Scenario: Transferencia a la misma entidad (HU-01; TK-04, criterio 5)
+
+- **WHEN** intento transferir del Hogar al Hogar
+- **THEN** veo el mensaje "El origen y el destino deben ser distintos." en el campo "Para"
+- **AND** no se crea ningún Movimiento
+
+#### Scenario: Un residente egresado cede sus sobrantes (TK-04, criterio 6)
+
+- **GIVEN** que José Luis Ramírez Ortega egresó y tiene 32 dosis de Cozaar
+- **WHEN** transfiero desde el formulario 10 dosis de Cozaar de José Luis al Hogar
+- **THEN** el Movimiento se registra y la pantalla lleva al historial de José Luis

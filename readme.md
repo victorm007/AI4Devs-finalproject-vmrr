@@ -2455,6 +2455,8 @@ Escenario: Usuario de solo lectura
 
 **Definición de terminado:** tests de la diferencia calculada (18 contra 20 = −2, sección 2.6), test del *trigger* que impide modificar un conteo cerrado, test de `CONTEO_EN_PROCESO` en el servicio y de `uq_conteo_en_proceso` en la base, test de permisos, y el paso 6 del guion de demo (sección 3.4) ejecutado de extremo a extremo con Playwright.
 
+**Para la V2** (revisión manual de TK-07, 1 de diciembre de 2026): el conteo a ciegas se mantiene. Un modo "con referencia", opcional y elegido al iniciar el conteo, mostraría lo registrado desde el principio; queda como historia futura (`docs/tickets/pendientes.md`). Cancelar un conteo en proceso es TK-12, fuera del MVP (sección 6).
+
 ---
 
 **Historia de Usuario 4**
@@ -2667,11 +2669,11 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6) |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
-**Después del MVP** (propuesto en la revisión manual de TK-07, 1 de diciembre de 2026; no suma a los 66 puntos):
+**Después del MVP** (propuesto en la revisión manual de TK-07, 1 de diciembre de 2026; no suma a los 66 puntos ni a la tabla por historia de abajo):
 
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
-| TK-12 | Backend y frontend | HU-03 | 3 a 5 | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). Sin guía todavía |
+| TK-12 | Backend y frontend | HU-03 | 5 (provisional) | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). **Antes de implementarlo:** un ADR nuevo que supersede en parte a ADR-0015 (que fija 2 estados del conteo) y la sección 3 del readme al día; revisar `uq_conteo_en_proceso`, `tg_conteo_cerrado` y `tg_detalle_conteo_cerrado`. Sin guía todavía |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
@@ -2804,7 +2806,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 6 | TK-04, por HTTP como `app_user`: entrada de 30 Eutirox a Carmen desde el formulario y corrección desde el historial | La pantalla muestra 63 y después 33; la conciliación queda vacía |
 | 7 | TK-04: baja de 5 Atorvastatina de María desde el formulario | El formulario responde con el error y la pantalla sigue mostrando 1 |
 | 8 | TK-06: en el conteo 2 se capturan 18 Losartán (registradas 20) y se cierra; después, una baja de 2 con motivo `MERMA` y la nota "Diferencia del conteo #2" | Al cerrar, la pantalla sigue mostrando 20 en el Hogar (el conteo no ajusta); tras la baja, 18; el renglón conserva 20 registradas y diferencia −2 |
-| 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2 y la nota "Diferencia del conteo #2" |
+| 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2, la nota "Diferencia del conteo #2" y `siguiente`; guardar vuelve a `/conteos/2/`, y el renglón dice "Movimientos registrados: 2 de 2 dosis · completo" |
 | 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
@@ -3763,7 +3765,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que guardar al salir del campo pierda o desordene capturas** (2 cambios rápidos, o el foco que salta a `<body>`). Se cubre con no reemplazar el campo al guardar, con `hx-sync="this:queue last"` y con los e2e del foco y de 2 cambios rápidos. Queda un caso aceptado: después de un error, una cifra escrita mientras viaja la respuesta se descarta, pero la pantalla muestra lo que tiene la base y un e2e lo fija.
 - **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
 - **Que una diferencia se resuelva 2 veces, o de más.** Se mitiga con "Ya registrado: #N (x dosis)" y "Movimientos registrados: … de … dosis" en el renglón, que buscan las bajas o entradas con la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
-- **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos.
+- **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos. El ancho depende de la fuente del sistema: en `ubuntu-latest` (DejaVu Sans) un nombre de 40 caracteres partía "Cerrar sesión", y por eso el botón lleva `text-nowrap` y el nombre se recorta a `10rem` (se reproduce en local instalando `fonts-dejavu-core` en `web`).
 
 ---
 

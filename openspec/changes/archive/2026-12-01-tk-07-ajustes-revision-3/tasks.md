@@ -10,7 +10,7 @@
   - las rutas archivadas en los *docstrings* de `test_selectors.py`, `test_templatetags.py`, `test_views_conteo.py`, `test_views_lista.py`, `test_views_movimientos.py` y `e2e/test_conteos.py`, y la línea larga del *docstring* de `test_views_conteo.py`.
 
   Verificar con `python scripts/verificar.py --corregir`.
-- [x] 1.2 Comprobar el rojo: los del texto fallan. El de N6, el del sobrante y el escenario 9 nacen en verde y se validan con mutación. Congelar por la huella.
+- [x] 1.2 Comprobar el rojo: los del texto fallan. El de N6 y el del sobrante nacen en verde y se validan con mutación; el escenario 9 falla por el texto del resumen. Congelar por la huella.
 
 ## 2. Implementación
 
@@ -25,7 +25,7 @@
 ## 4. Verde y cierre
 
 - [x] 4.1 Huella intacta, `python scripts/verificar.py`, `make test-ci`, la cobertura del ticket (≥ 90 %), `make e2e` y `dj makemigrations --check --dry-run`.
-- [ ] 4.2 El transcript `06` con su anexo, `python .claude/hooks/bloquear_secretos.py --escanear-repo`, `/openspec-verify-change` y `/openspec-archive-change`.
+- [x] 4.2 El transcript `06` con su anexo, `python .claude/hooks/bloquear_secretos.py --escanear-repo`, `/openspec-verify-change` y `/openspec-archive-change`.
 
 ## Workflow follow-up
 
