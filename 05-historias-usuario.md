@@ -698,18 +698,15 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
-**Avance al 30 de noviembre de 2026:**
-- **Terminado:** 14 tickets (HB-01 a HB-09, TK-01 a TK-04 y TK-06), con 46 puntos, unos 3 puntos por ticket.
-- **Pendiente:** 7 tickets con 20 puntos (18 sin HU-05). TK-04 y TK-06 pasaron de 3 a 5 puntos al detallarse.
-- **Ritmo:** al ritmo observado, de unos 1.5 tickets por día (unos 4.5 puntos), lo pendiente cabe hasta el 5 de diciembre con un margen de 2 a 7 puntos: son de 22 a 27 puntos en 5 o 6 días, contra 20 pendientes. Si no alcanza, HU-05 es lo primero que sale.
-- **Margen:** esos 2 a 7 puntos son poco, por 3 motivos:
-  - HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
-  - TK-07 y HB-10 valen 5 puntos cada uno.
-  - TK-01, TK-02 y TK-03 tuvieron de 3 a 4 rondas de revisión adversarial cada uno.
+**Avance al 2 de diciembre de 2026:**
+- **Terminado:** 16 tickets (HB-01 a HB-09 y TK-01 a TK-07), con 53 puntos.
+- **Pendiente:** 5 tickets con 13 puntos (11 sin HU-05): HB-10, con su parte A ya hecha, y TK-08 a TK-11.
+- **Ritmo:** el 1 y el 2 de diciembre se cerraron 2 tickets, TK-07 y TK-05, con 7 puntos: unos 3.5 por día. A ese ritmo caben de 10.5 a 14 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 13 pendientes. El plan queda muy justo.
+- **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
-  1. HB-10, parte A: hecha el 30 de noviembre. Falta ver en verde el *job* `respaldos` en el PR; el ticket se cierra con las partes B y C.
-  2. TK-07 (cierra HU-03).
-  3. TK-05 → TK-10 (completan HU-02), después de TK-07 y no en paralelo: comparten tests, `config/urls.py` e `integracion.md`.
+  1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
+  2. TK-07: cerrado el 1 de diciembre (cierra HU-03).
+  3. TK-05: cerrado el 2 de diciembre. Sigue TK-10, que completa HU-02.
   4. HB-10, parte B, en el servidor del hogar.
   5. TK-08 → TK-09 (HU-04).
   6. TK-11 (HU-05), si alcanza.

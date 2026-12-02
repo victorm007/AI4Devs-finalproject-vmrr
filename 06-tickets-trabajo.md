@@ -3393,6 +3393,34 @@ Escribí la guía y la ficha de TK-10. El código de la guía se ejecutó antes 
 
 ---
 
+## Prompt 121 — Usuario
+
+puedes volver a revisar? parece que el CI si se ejecuto
+
+---
+
+## Respuesta 121 — Claude
+
+Sí: el CI de `ead6d97` corrió y terminó en verde (corrida 46951008900). GitHub lo inició con retraso. Faltaba corregir el PR, marcar sus casillas y cerrar TK-05 en los documentos.
+
+---
+
+## Prompt 122 — Usuario
+
+haz 1,2 y 3, en la otra sesion ya hicimos commit y push de todos los archivos y esperara a que cerremos antes de tocar nada mas.
+
+---
+
+## Respuesta 122 — Claude
+
+Cerré TK-05.
+
+- **PR:** la descripción y el comentario ya no dicen que `ead6d97` no tuvo CI. Las casillas pendientes de TK-05 quedaron marcadas.
+- **Documentos:** la ficha y la guía de TK-05 quedan marcadas como cerradas, y el orden de ejecución está al día.
+- **Avance del readme:** decía 30 de noviembre, con TK-07 pendiente. Al 2 de diciembre hay 16 tickets terminados (53 puntos) y faltan 5 (13 puntos).
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3497,10 +3525,10 @@ flowchart LR
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
 4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va ahora, antes de TK-07 (paso 5).
-5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 30 de noviembre de 2026: TK-04 y TK-06 están cerrados):
-   1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. Solo falta ver en verde el *job* `respaldos` en el PR.
-   2. **TK-07 (HU-03).** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02).** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 están cerrados):
+   1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
+   2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
+   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -4165,7 +4193,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.50 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.50 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`. La revisión acotada de `b05a593` se atendió en `ead6d97`. **Cerrado el 2 de diciembre de 2026,** con el CI de `ead6d97` en verde.
 
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
@@ -4258,14 +4286,14 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - `tests/test_compose.py`: `./docs/api` montado de solo lectura en `web`.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
 - [x] La guía reconciliada con el cierre de HB-10, parte A (sección 0.5), antes de implementar.
 - [x] Cobertura ≥ 95 % de `apps/api`, con ramas.
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
-- [ ] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
+- [x] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
 - [x] El cambio de OpenSpec con la *capability* nueva `api` y el requisito MODIFIED "Servicio web disponible" de `infraestructura` (el montaje de `docs/api`).
 - [x] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10.
-- [ ] El PR avisa a TK-10 y TK-08 del punto de integración 20.
+- [x] El PR avisa a TK-10 y TK-08 del punto de integración 20.
 
 **Riesgos**
 - **Que un test de contrato pase sin probar nada** (un *helper* que acepta cualquier cosa, o un esquema que no se resuelve). Se cubre con `test_contrato.py`, que exige que el *helper* rechace un cuerpo, un código y un tipo que no cumplen.

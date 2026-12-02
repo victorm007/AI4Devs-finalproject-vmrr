@@ -6,6 +6,8 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 20 (la base común de la API y el *helper* de los tests de contrato, que reutilizan TK-10 y TK-08) y **consume** los puntos 4, 7, 8, 9 y 11. No cambies un punto que provees sin avisar en el PR. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 10: la API y la pantalla dicen lo mismo después de una entrada.
 
+> ✅ **Ticket cerrado el 2 de diciembre de 2026** (`f734e86`, `b05a593` y `ead6d97`), con el CI de `ead6d97` en verde.
+
 > ✅ **Reconciliada con el cierre de HB-10, parte A** (archivada en `86174c3`), y con los 2 cambios que siguieron: `hb-10-registro-y-estaticos` (`9dbf793`, `0cb1f5f`) y `hb-10-registro-db-y-errores` (`c7c39cb`, `eb44355`). La guía se escribió el 30 de noviembre de 2026, mientras otra sesión implementaba esa parte, y se revisó contra su cierre con la lista de la **sección 0.5**. El resultado: el diseño no cambia. Ajusté el registro del `500`, que ahora se escribe sin el mensaje de la excepción y se comprueba con un test; la prueba de humo, por el candado del `Makefile`; y el aviso sobre exportar `.env`.
 
 **Resultado al terminar:**
@@ -1705,9 +1707,9 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/existencias" | grep -iE "^(cache
 - [x] Si hubo commits de infraestructura después de `eb44355` (`docker-compose.yml`, `Makefile`, `LOGGING`, `ci.yml`), la sección 0.5 se repasó contra ellos.
 - [x] Todos los comandos de la sección 5 dan el resultado esperado.
 - [x] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 5) están marcados.
-- [ ] La definición de hecho común y la del ticket se cumplen.
-- [ ] La descripción del PR incluye la salida de la cobertura y de la prueba de humo, y explica en 2 líneas las trampas 1 y 2 (401 y 405).
-- [ ] El PR avisa a TK-10 y TK-08 del punto de integración 20: `ConsultaApiMixin`, `ConsultaPaginada`, `PaginacionHogar`, `manejador_de_errores` (los `NotFound` con su `detail`) y `validar_contrato` y `validar_problema`.
+- [x] La definición de hecho común y la del ticket se cumplen.
+- [x] La descripción del PR incluye la salida de la cobertura y de la prueba de humo, y explica en 2 líneas las trampas 1 y 2 (401 y 405).
+- [x] El PR avisa a TK-10 y TK-08 del punto de integración 20: `ConsultaApiMixin`, `ConsultaPaginada`, `PaginacionHogar`, `manejador_de_errores` (los `NotFound` con su `detail`) y `validar_contrato` y `validar_problema`.
 - [x] Los pendientes de TK-05 de `pendientes.md` atendidos o movidos a "API V2 (sin ticket)"; el de Swagger UI, en TK-10.
 
 ## 7. Si te bloqueas
