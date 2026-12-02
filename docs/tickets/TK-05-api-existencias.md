@@ -834,7 +834,7 @@ dtest apps/api apps/inventario -q -m "not lento"       # todo en verde
 ```
 
 Después, la sección 5 completa. En el cierre (`implementar-ticket`, sección 8):
-- **`pendientes.md`:** quita el pendiente de `q` de la sección TK-05; mueve los 3 de la V2 a una sección nueva "API V2 (sin ticket)"; confirma que el pendiente de Swagger UI está en TK-10, y agrega los que deje este ticket, con su destino.
+- **`pendientes.md`:** quita el pendiente de `q` de la sección TK-05; mueve los 3 de la V2 a una sección nueva "API V2 (sin ticket)"; confirma que el pendiente de Swagger UI está en TK-10 (después pasó a TK-13), y agrega los que deje este ticket, con su destino.
 - **`CLAUDE.md`:** el párrafo de estado (la app `api`, el punto 20, el montaje de `docs/api`) y la capa de `test_errores.py` y `test_contrato.py`.
 - **El readme:** marca los criterios de la ficha, la fila 20 de los puntos de integración y la 10 de la prueba de integración.
 
@@ -1710,7 +1710,7 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/existencias" | grep -iE "^(cache
 - [x] La definición de hecho común y la del ticket se cumplen.
 - [x] La descripción del PR incluye la salida de la cobertura y de la prueba de humo, y explica en 2 líneas las trampas 1 y 2 (401 y 405).
 - [x] El PR avisa a TK-10 y TK-08 del punto de integración 20: `ConsultaApiMixin`, `ConsultaPaginada`, `PaginacionHogar`, `manejador_de_errores` (los `NotFound` con su `detail`) y `validar_contrato` y `validar_problema`.
-- [x] Los pendientes de TK-05 de `pendientes.md` atendidos o movidos a "API V2 (sin ticket)"; el de Swagger UI, en TK-10.
+- [x] Los pendientes de TK-05 de `pendientes.md` atendidos o movidos a "API V2 (sin ticket)"; el de Swagger UI, en TK-10 (después pasó a TK-13).
 
 ## 7. Si te bloqueas
 

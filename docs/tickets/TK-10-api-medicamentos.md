@@ -4,11 +4,11 @@
 >
 > Esta guía explica **cómo** hacerlo. El **qué** y el **porqué** están en el ticket, en HU-02 (sección 5), en la sección 4 (la API) y en ADR-0017 y ADR-0019. El contrato es `docs/api/openapi.yaml`: si el código y el contrato no coinciden, manda el contrato. Si algo de esta guía contradice al readme, manda el readme: avisa en el PR.
 >
-> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados.
+> **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20. Del punto 20 cambia 1 cosa: cada parámetro da un solo error. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados.
 
 > ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, en una copia de `ead6d97` fuera del repositorio y con su propia base de pruebas.
-> - **Toda la suite sin los e2e:** 1155 tests en verde, 13 de ellos lentos.
-> - **Los 2 últimos ajustes** (un error por parámetro y `UNION ALL`) se hicieron después. Se comprobaron con los 141 tests de `apps/api` y del selector, y con los 13 lentos.
+> - **Toda la suite sin los e2e:** 1161 tests en verde, 13 de ellos lentos.
+> - **Ya incluye los arreglos** de la revisión de `a602520`.
 > - **No se corrieron** los e2e ni la prueba de humo por nginx.
 >
 > Aun así, `implementar-ticket` sigue su orden completo: tests, rojo, huella, verde.
@@ -51,7 +51,7 @@ dtest apps/inventario apps/api apps/conteos -q -m "not lento"     # todo en verd
 > La línea que exporta `.env` lleva las contraseñas: los cuidados de la guía de TK-05, sección 0.2, valen aquí igual.
 
 **Cambio de OpenSpec** (`implementar-ticket`): `tk-10-api-medicamentos`, con la línea `**Historia:** HU-02 · **Ticket:** TK-10 · **Épica:** EP-03`. Las *capabilities*:
-- **`api` (ADDED):** la consulta de Medicamentos, sus parámetros y su respuesta, con un *Scenario* por criterio de aceptación. Y **MODIFIED** "Parámetros validados en un solo 400", con el *Scenario* del pendiente 2 de la sección 0.3.
+- **`api` (ADDED):** la consulta de Medicamentos, sus parámetros y su respuesta, con un *Scenario* por criterio de aceptación. Y **MODIFIED** "Parámetros validados en un solo 400", con los *Scenarios* de los pendientes 2 y 5 de la sección 0.3.
 - **`catalogo` (ADDED):** "Una sola búsqueda por texto del catálogo", con los *Scenarios* de las salvaguardas. Y **MODIFIED** "Principios activos en la pantalla del medicamento", por el pendiente 3 de la sección 0.3.
 
 ### 0.3 Pendientes que retoma este ticket
@@ -62,6 +62,7 @@ dtest apps/inventario apps/api apps/conteos -q -m "not lento"     # todo en verd
 | 2. Un `q` de más de 100 caracteres con un carácter nulo da 2 errores de `q` | **Se atiende:** `_errores_de_campo` deja el primer error de cada parámetro, como dice el requisito "un error por parámetro" |
 | 3. `openspec validate --specs --strict` falla en `catalogo` por un requisito de 665 caracteres (el límite es 500) | **Se atiende,** porque este ticket toca esa spec: las 2 últimas frases del requisito pasan a un *Scenario*. Sin cambio de comportamiento |
 | 4. Una ruta desconocida bajo `/api/v1/` responde el `404` HTML de Django | **Se queda igual** (decisión 2). Pasa a "API V2 (sin ticket)" |
+| 5. Un error de campo sin lista, como `ValidationError({"mes": "texto"})`, rompe `_errores_de_campo` y da un `500`. Hoy ninguna consulta lo lanza, pero TK-08 podría (revisión de `a602520`) | **Se atiende:** la función acepta el error con lista o sin ella. Los errores anidados siguen siendo de la V2 |
 
 ### 0.4 Que la búsqueda no se vuelva lenta (lee esto antes de mover código)
 
@@ -69,14 +70,14 @@ La búsqueda por nombre es rápida porque usa el índice `ix_medicamento_nombre_
 
 **El peligro:** si el filtro se pierde al mover el código, los resultados siguen siendo correctos, porque `buscar_existencias` y `buscar_medicamentos` filtran `activo` por su cuenta. La búsqueda solo se vuelve lenta, y ningún test de resultados lo nota.
 
-Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los `lento` no corren en los PR, y el CI nocturno corre sobre la rama por omisión del repositorio, no sobre la de trabajo (GitHub ejecuta `schedule` solo ahí). En esta rama, nadie lo habría notado.
+Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los `lento` no corren en los PR ni al lanzar el CI a mano (`workflow_dispatch`). El CI nocturno sí los corre, pero sobre la rama por omisión del repositorio, no sobre la de trabajo (GitHub ejecuta `schedule` solo ahí). En esta rama, nadie lo habría notado.
 
 **Las 5 salvaguardas:**
 
 | # | Salvaguarda | Cuándo corre |
 |---|---|---|
 | 1 | `test_la_busqueda_conserva_la_forma_que_usan_los_indices`: revisa el SQL de las 3 búsquedas. Cada rama lleva `activo` y `f_unaccent(lower(...))`, unidas con `UNION` y sin `OR` | **En cada PR** |
-| 2 | `test_una_sola_busqueda_por_texto`: `inventario` no tiene su propia copia, y `catalogo/selectors.py` no importa de `inventario` | **En cada PR** |
+| 2 | `test_una_sola_busqueda_por_texto`: revisa el código de todas las apps; solo `catalogo/selectors.py` y el panel buscan con "contiene", y `buscar_existencias` llama a `medicamentos_por_texto`. `test_el_selector_del_catalogo_no_importa_de_inventario`: lo que dice su nombre | **En cada PR** |
 | 3 | `test_con_un_catalogo_grande_se_eligen_los_indices_trigram`: con 5000 Medicamentos, PostgreSQL elige los 2 índices sin que el test le apague nada | Con `lento`, a mano |
 | 4 | Los 2 `EXPLAIN` de TK-03, sin cambios | Con `lento`, a mano |
 | 5 | Mover primero, sin cambiar nada más (paso 1), y ver en verde los tests que ya existían, sin editarlos | Al implementar |
@@ -95,6 +96,12 @@ Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los 
 | Se quita el `id` del orden, el orden es por bytes, o los principios activos no van por `id` | Sí | No |
 | Se quita el `Prefetch` o el `select_related` | Sí, los 2 `test_sin_n_mas_1` | No |
 | `activo` sin `default=True` en la API | Sí, 12 tests | No |
+| Otra app copia la búsqueda (con `filter()` o con un diccionario) | Sí, la salvaguarda 2 | No |
+| `buscar_existencias` deja de llamar a `medicamentos_por_texto` | Sí, la salvaguarda 2 | No se corrió |
+| `catalogo/selectors.py` importa de `inventario` (con `import` o con `from`) | Sí, la salvaguarda 2 | No |
+| Salen todos los errores de un parámetro, o un error sin lista rompe la API | Sí, los 2 tests de `test_errores.py` | No |
+
+**El margen del test con 5000 Medicamentos:** se corrió solo y en una base recién creada, 3 de 3 veces en verde. Con 5000 Medicamentos y 5000 principios activos, cada índice cuesta unas 16 veces menos que leer su tabla (86 contra 1401 y 86 contra 1385). Con 500 principios activos, el segundo margen era de solo 2.5 veces.
 
 **El SQL es el mismo:** con `activo=True`, la consulta que genera el código nuevo es idéntica a la anterior, carácter por carácter.
 
@@ -117,8 +124,9 @@ Antes de este ticket, solo lo notaba el `EXPLAIN` de TK-03, que es `lento`. Los 
 6. **Los principios activos de cada Medicamento van por `id`,** como el ejemplo del contrato (Hyzaar: Losartán y después Hidroclorotiazida).
 7. **Un filtro que no existe da una lista vacía; uno vacío equivale a omitirlo; uno desconocido se ignora.** Igual que `GET /existencias`. `presentacion_id` acepta hasta 2^63 − 1 aunque la columna sea `smallint`: se comprobó que da una lista vacía y no un `500`.
 8. **`activo` omitido o vacío es `true`.** El `default=True` es obligatorio: sin él, DRF no lo agrega a los datos validados.
-9. **Un Medicamento sin principios activos** incumpliría el contrato (`minItems: 1`). La base no lo impide, pero el panel sí, y es la única vía de alta del MVP. No se filtra: es un límite aceptado.
-10. **Sin escenario nuevo en `integracion.md`.** Esta consulta no escribe ni lee Existencias. El escenario 10 sigue cubriendo la búsqueda movida.
+9. **Un Medicamento sin principios activos** incumpliría el contrato (`minItems: 1`). La base no lo impide, pero el panel sí, y es la única vía de alta del MVP. No se filtra: es un límite aceptado, y un test fija que sale con la lista vacía.
+10. **`medicamentos_por_texto` solo sirve dentro de `id__in`.** Es una `UNION`: Django no deja agregarle otro `.filter()`.
+11. **Sin escenario nuevo en `integracion.md`.** Esta consulta no escribe ni lee Existencias. El escenario 10 sigue cubriendo la búsqueda movida.
 
 ---
 
@@ -129,12 +137,12 @@ app/apps/expresiones.py                         # MODIFICAR: recibe normalizar
 app/apps/catalogo/selectors.py                  # NUEVO: medicamentos_por_texto y buscar_medicamentos
 app/apps/inventario/selectors.py                # MODIFICAR: usa medicamentos_por_texto
 app/apps/api/serializers.py                     # MODIFICAR: ConsultaConTexto, ConsultaMedicamentos, MedicamentoSerializer
-app/apps/api/errores.py                         # MODIFICAR: un error por parámetro (pendiente 2)
+app/apps/api/errores.py                         # MODIFICAR: un error por parámetro (pendientes 2 y 5)
 app/apps/api/views.py                           # MODIFICAR: MedicamentosApi
 app/apps/api/urls.py                            # MODIFICAR: la ruta medicamentos
 app/apps/catalogo/tests/test_selectors.py       # NUEVO
 app/apps/api/tests/test_views_medicamentos.py   # NUEVO
-app/apps/api/tests/test_errores.py              # MODIFICAR: 1 test (pendiente 2)
+app/apps/api/tests/test_errores.py              # MODIFICAR: 2 tests (pendientes 2 y 5)
 ```
 
 **No cambian:** `openapi.yaml`, `pruebas.py`, `conftest.py`, `conteos/`, la pantalla de Existencias, `inventario/tests/` ni `test_views_existencias.py`. Si alguno de esos tests falla, el error está en el código movido, no en el test.
@@ -447,19 +455,19 @@ class MedicamentosApi(ConsultaApiMixin, ListAPIView):
     path("medicamentos", views.MedicamentosApi.as_view(), name="medicamentos"),
 ```
 
-`app/apps/api/errores.py`, en `_errores_de_campo`, la última línea (pendiente 2). Agrega al *docstring*: "De cada campo sale solo el primer error: el contrato pide uno por parámetro."
+`app/apps/api/errores.py`, en `_errores_de_campo`, la última línea (pendientes 2 y 5). Agrega al *docstring*: "De cada campo sale solo el primer error: el contrato pide uno por parámetro (TK-10)."
 
 ```python
         for campo, errores in detalle.items()
-        for error in errores[:1]
+        for error in (errores if isinstance(errores, list) else [errores])[:1]
 ```
 
 ### Paso 4. Verde, verificación y documentos (≈ 30 min)
 
 1. Corre la sección 5 completa.
-2. Marca los criterios de la ficha (readme, Ticket 10) y los párrafos que cambian en `CLAUDE.md` ("Estado del repositorio").
-3. `pendientes.md`: la sección TK-10 queda sin pendientes, y se quita la fila del `q` con 2 errores y la de `openspec validate --specs --strict`.
-4. En el PR: la salida de los `lento`, antes y después, y el aviso del punto 21.
+2. Marca los criterios de la ficha (readme, Ticket 10) y los párrafos que cambian en `CLAUDE.md` ("Estado del repositorio"), también el que dice que el código de esta guía se ejecutó en una copia.
+3. `pendientes.md`: se quitan las 3 filas de la sección TK-10. La fila de los `lento` en el CI está en "Al tocar el archivo" y se queda: este ticket no la resuelve.
+4. En el PR: la salida de los `lento`, antes y después, y el aviso de los puntos 20 y 21.
 
 ---
 
@@ -469,7 +477,7 @@ class MedicamentosApi(ConsultaApiMixin, ListAPIView):
 |---|---|---|
 | `apps/catalogo/tests/test_selectors.py` | El selector, las salvaguardas 1 y 2, y la 3 (`lento`) | `ModuleNotFoundError` o `ImportError` (`apps.catalogo.selectors` no existe): ningún test corre |
 | `apps/api/tests/test_views_medicamentos.py` | La API, por HTTP, contra `openapi.yaml` | `NoReverseMatch` al recolectar: ningún test corre |
-| `apps/api/tests/test_errores.py`, 1 test | Un error por parámetro (también `q-larga-y-con-nulo`, del archivo anterior) | Falla: llegan 2 errores |
+| `apps/api/tests/test_errores.py`, 2 tests | Un error por parámetro (también `q-larga-y-con-nulo`, del archivo anterior) y un error sin lista | Fallan: llegan 2 errores, y `AttributeError` |
 
 > **Regresión:** la salvaguarda 1 para `buscar_existencias` describe algo que hoy ya se cumple. Está en rojo solo porque el módulo no se importa. Se valida con las roturas a propósito de la sección 0.4: al cerrar, repite al menos las 3 primeras y anota el resultado en el PR.
 
@@ -486,9 +494,9 @@ ejecución (lento) corre como app_owner, porque ANALYZE exige ser el dueño de l
 Los 15 Medicamentos del mock son vigentes. Tempra (Paracetamol) tiene una Existencia con saldo 0,
 así que admite la baja (tg_medicamento_baja).
 
-Los 2 tests de la forma del SQL y de la búsqueda única no llevan lento: corren en cada PR. Cuidan que
-la búsqueda siga usando sus índices trigram, que ningún test de resultados comprueba (guía,
-sección 0.4).
+Los tests de la forma del SQL, de la búsqueda única y de las importaciones no llevan lento: corren
+en cada PR. Cuidan que la búsqueda siga usando sus índices trigram, que ningún test de resultados
+comprueba (guía, sección 0.4).
 """
 
 import ast
@@ -657,27 +665,69 @@ def test_la_busqueda_conserva_la_forma_que_usan_los_indices(consulta):
     assert sql.count("%losartan%") == 2, sql  # normalizado en Python: un literal constante
 
 
+APPS = Path(selectors.__file__).resolve().parents[1]
+LOOKUPS_DE_TEXTO = ("__contains", "__icontains")
+CLASES_DE_TEXTO = {"Contains", "IContains"}
+
+
+def codigo_de_las_apps():
+    """{ruta: árbol} de cada .py de apps/, sin tests ni migraciones."""
+    rutas = [r.relative_to(APPS) for r in APPS.rglob("*.py")]
+    rutas = [r for r in rutas if not {"tests", "migrations"} & set(r.parts)]
+    return {r.as_posix(): ast.parse((APPS / r).read_text(encoding="utf-8")) for r in rutas}
+
+
+def busca_por_texto(arbol):
+    """Si el código usa un "contiene": filter(x__contains=...), {"x__contains": ...} o Contains."""
+    for nodo in ast.walk(arbol):
+        textos = [getattr(nodo, "arg", None), getattr(nodo, "value", None)]
+        if any(isinstance(x, str) and x.endswith(LOOKUPS_DE_TEXTO) for x in textos):
+            return True
+        if getattr(nodo, "id", getattr(nodo, "attr", None)) in CLASES_DE_TEXTO:
+            return True
+    return False
+
+
 def test_una_sola_busqueda_por_texto():
-    # inventario no tiene su propia copia, y catalogo/selectors.py no importa de inventario
-    catalogo = Path(selectors.__file__)
-    inventario = catalogo.parents[1] / "inventario" / "selectors.py"
-    assert "medicamentos_por_texto(q)" in inventario.read_text(encoding="utf-8")
-    assert "__contains" not in inventario.read_text(encoding="utf-8")
-    arbol = ast.parse(catalogo.read_text(encoding="utf-8"))
-    modulos = {n.module or "" for n in ast.walk(arbol) if isinstance(n, ast.ImportFrom)}
-    assert "apps.expresiones" in modulos  # control: la lista no está vacía
-    assert not [m for m in modulos if "inventario" in m]
+    # panel.py es la búsqueda por palabras de /admin/ (ADR-0020). Si un ticket agrega una búsqueda
+    # sobre otra tabla, se suma aquí; la de Medicamentos se reutiliza
+    codigo = codigo_de_las_apps()
+    con_busqueda = {ruta for ruta, arbol in codigo.items() if busca_por_texto(arbol)}
+    assert con_busqueda == {"catalogo/selectors.py", "panel.py"}
+    (existencias,) = [
+        n
+        for n in ast.walk(codigo["inventario/selectors.py"])
+        if isinstance(n, ast.FunctionDef) and n.name == "buscar_existencias"
+    ]
+    llamadas = {
+        n.func.id
+        for n in ast.walk(existencias)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+    }
+    assert "medicamentos_por_texto" in llamadas
+
+
+def test_el_selector_del_catalogo_no_importa_de_inventario():
+    # Al revés sí: si los 2 se importaran uno al otro, la aplicación no arrancaría
+    importados = set()
+    for nodo in ast.walk(codigo_de_las_apps()["catalogo/selectors.py"]):
+        if isinstance(nodo, ast.Import):
+            importados |= {a.name for a in nodo.names}
+        elif isinstance(nodo, ast.ImportFrom):
+            importados |= {f"{nodo.module or ''}.{a.name}" for a in nodo.names}
+    assert "apps.expresiones.normalizar" in importados  # control: la lista no está vacía
+    assert not [m for m in importados if "inventario" in m]
 
 
 # ---------- Plan de ejecución (lento) ----------
 
 
 def cargar_catalogo_grande():
-    """5000 Medicamentos vigentes, cada uno con 1 de 500 principios activos, y las estadísticas al
-    día: así el planificador elige por costo, sin apagar enable_seqscan."""
+    """5000 Medicamentos vigentes, cada uno con su principio activo, y las estadísticas al día: así
+    el planificador elige por costo, sin apagar enable_seqscan."""
     ejecutar_sql(
         "INSERT INTO principio_activo (nombre) "
-        "SELECT 'Principio ' || md5('p' || n) FROM generate_series(1, 500) n"
+        "SELECT 'Principio ' || md5('p' || n) FROM generate_series(1, 5000) n"
     )
     ejecutar_sql(
         "INSERT INTO medicamento (nombre_comercial, tipo, presentacion_id, concentracion) "
@@ -687,9 +737,9 @@ def cargar_catalogo_grande():
     ejecutar_sql(
         "INSERT INTO medicamento_principio_activo (medicamento_id, principio_activo_id) "
         "SELECT m.id, p.id FROM "
-        "(SELECT id, row_number() OVER (ORDER BY id) % 500 AS n FROM medicamento "
+        "(SELECT id, row_number() OVER (ORDER BY id) AS n FROM medicamento "
         "WHERE left(nombre_comercial, 6) = 'Marca ') m JOIN "
-        "(SELECT id, row_number() OVER (ORDER BY id) % 500 AS n FROM principio_activo "
+        "(SELECT id, row_number() OVER (ORDER BY id) AS n FROM principio_activo "
         "WHERE left(nombre, 10) = 'Principio ') p USING (n)"
     )
     # Lo que hace el autovacuum después de una carga: sin esto, las filas nuevas siguen en la lista
@@ -725,6 +775,7 @@ Rojo esperado: URL = reverse("api:medicamentos") falla al recolectar el módulo 
 """
 
 import logging
+import re
 from datetime import datetime, timedelta
 
 import pytest
@@ -793,7 +844,8 @@ def test_sin_sesion_responde_401(client):
 def test_los_2_grupos_consultan(client, como_app_user):
     for usuario in ("consulta.demo", "operador.demo"):
         client.force_login(Usuario.objects.get(username=usuario))
-        assert client.get(URL).status_code == 200
+        _, datos = consultar(client)
+        assert nombres(datos) == TODOS
 
 
 @pytest.mark.parametrize("metodo", ["post", "put", "patch", "delete", "options"])
@@ -903,6 +955,12 @@ def test_un_filtro_inexistente_da_una_lista_vacia_y_uno_vacio_no_filtra(cliente)
     assert nombres(datos) == TODOS
 
 
+def test_q_acepta_hasta_100_caracteres(cliente):
+    respuesta, datos = consultar(cliente, q="x" * 100)
+    assert respuesta.status_code == 200
+    assert datos["total"] == 0
+
+
 # ---------- La respuesta ----------
 
 
@@ -925,6 +983,20 @@ def test_la_forma_de_cada_medicamento(cliente, como_app_user):
         "principios_activos": [{"id": p.pk, "nombre": p.nombre} for p in esperados.order_by("id")],
         "activo": True,
     }
+
+
+def test_un_medicamento_sin_principios_activos_da_la_lista_vacia(cliente):
+    # Límite aceptado (guía, decisión 9): el contrato pide al menos 1 y la base no lo impide, pero el
+    # panel sí, y es la única vía de alta. Sin validar_contrato, que lo rechazaría
+    ejecutar_sql(
+        "DELETE FROM medicamento_principio_activo WHERE medicamento_id = "
+        "(SELECT id FROM medicamento WHERE nombre_comercial = 'Tempra')",
+        rol="app_owner",
+    )
+    respuesta = cliente.get(URL, {"q": "tempra"})
+    assert respuesta.status_code == 200
+    (tempra,) = respuesta.json()["resultados"]
+    assert tempra["principios_activos"] == []
 
 
 def test_paginacion(cliente):
@@ -1003,16 +1075,22 @@ def test_una_consulta_valida_si_toca_medicamento(cliente):
 
 def test_un_error_inesperado_responde_500_sin_detalles(cliente, monkeypatch, caplog):
     def fallar(**argumentos):
-        raise RuntimeError("detalle interno")
+        raise RuntimeError("detalle interno: Carmen Torres Vega")
 
     monkeypatch.setattr(selectors, "buscar_medicamentos", fallar)
     with caplog.at_level(logging.ERROR, logger="apps.api"):
         respuesta = cliente.get(URL)
-    validar_problema(respuesta, status=500, code="ERROR_INTERNO")
-    assert "detalle interno" not in respuesta.content.decode()
+    datos = validar_problema(respuesta, status=500, code="ERROR_INTERNO")
+    assert "Carmen" not in respuesta.content.decode()
+    assert "no-store" in respuesta["Cache-Control"]
+    # El registro lleva la misma referencia que la respuesta
+    (registro,) = [x for x in caplog.records if x.getMessage() == "error_interno_api"]
+    coincidencia = re.search(r"Referencia ([0-9a-f]{6})\.", datos["detail"])
+    assert coincidencia, datos["detail"]
+    assert registro.referencia == coincidencia.group(1)
 ```
 
-### 3.3 `apps/api/tests/test_errores.py` (1 test, después de `test_varios_errores_y_un_error_sin_campo`)
+### 3.3 `apps/api/tests/test_errores.py` (2 tests, después de `test_varios_errores_y_un_error_sin_campo`)
 
 ```python
 def test_de_cada_parametro_sale_un_solo_error():
@@ -1033,6 +1111,16 @@ def test_de_cada_parametro_sale_un_solo_error():
         {"campo": "pagina", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "C."},
     ]
     assert r.data["detail"] == "La petición tiene 2 errores de validación."
+
+
+def test_un_error_de_campo_sin_lista():
+    # ValidationError({"mes": "texto"}): DRF no lo pone en una lista. Así podría lanzarlo TK-08
+    exc = exceptions.ValidationError({"mes": "El mes aún no comienza."}, code="max_value")
+    r = manejar(exc)
+    assert r.status_code == 400
+    assert r.data["errores"] == [
+        {"campo": "mes", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "El mes aún no comienza."}
+    ]
 ```
 
 ---
@@ -1043,12 +1131,12 @@ def test_de_cada_parametro_sale_un_solo_error():
 |---|---|
 | Existencias da lo mismo que antes | Los tests de `inventario`, `conteos` y `test_views_existencias.py`, sin editar |
 | La búsqueda usa sus índices | Las 5 salvaguardas de la sección 0.4 |
-| Una sola búsqueda por texto | `test_una_sola_busqueda_por_texto` |
+| Una sola búsqueda por texto | Los 2 tests de la salvaguarda 2 |
 | La API solo lee y no decide reglas | Comando 4 de la sección 5; criterio **API** de la sección 6 del readme |
 | Cada código HTTP, contra `openapi.yaml` | `validar_contrato` o `validar_problema` en cada test de vista |
 | Sin N+1 | `test_sin_n_mas_1`, en el selector y en la vista |
 | Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas | Comando 3 de la sección 5 |
-| El contrato no cambia | `git diff --stat docs/api` vacío |
+| El contrato no cambia | `git diff --stat HEAD -- docs/api` vacío |
 
 ---
 
@@ -1065,6 +1153,7 @@ dtest apps -q -m lento                       # 13: los 11 de antes, más 2
 # 3. Cobertura del ticket y la del CI
 dtest apps/api apps/catalogo/tests/test_selectors.py --cov=apps.api --cov=apps.catalogo.selectors \
     --cov-branch --cov-report=term-missing --cov-fail-under=95
+dtest apps/catalogo/tests/test_selectors.py -m "not lento" --cov=apps.catalogo.selectors --cov-branch --cov-fail-under=100   # 100 % en la copia
 dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
 # 4. Solo lee, y hay una sola búsqueda. --untracked: catalogo/selectors.py aún no está en el índice
@@ -1077,7 +1166,7 @@ git grep --untracked -n "def normalizar" -- app/apps
 # 1 línea: app/apps/expresiones.py
 
 # 5. Los tests que no debían cambiar
-git diff --stat -- app/apps/inventario/tests app/apps/conteos app/apps/api/tests/test_views_existencias.py \
+git diff --stat HEAD -- app/apps/inventario/tests app/apps/conteos app/apps/api/tests/test_views_existencias.py \
     app/conftest.py app/pruebas.py docs/api
 # (vacío)
 
@@ -1095,12 +1184,12 @@ make e2e
 
 ```bash
 login consulta.demo 'DemoLectura2026!'                                    # login: 302
-$CURL -b "$JAR" "$BASE/api/v1/medicamentos?q=losartan" | python -m json.tool | grep -E "total|nombre_comercial"
+$CURL -b "$JAR" "$BASE/api/v1/medicamentos?q=losartan" | python -X utf8 -m json.tool --no-ensure-ascii | grep -E "total|nombre_comercial"
 # "total": 3, Cozaar, Hyzaar y Losartán
-$CURL -b "$JAR" "$BASE/api/v1/medicamentos?tipo=ORIGINAL" | python -m json.tool | grep total       # "total": 7
-$CURL -b "$JAR" "$BASE/api/v1/medicamentos?por_pagina=500" | python -m json.tool | grep codigo
+$CURL -b "$JAR" "$BASE/api/v1/medicamentos?tipo=ORIGINAL" | python -X utf8 -m json.tool --no-ensure-ascii | grep total       # "total": 7
+$CURL -b "$JAR" "$BASE/api/v1/medicamentos?por_pagina=500" | python -X utf8 -m json.tool --no-ensure-ascii | grep codigo
 # "codigo": "VALOR_FUERA_DE_RANGO"
-$CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -m json.tool | grep total           # "total": 3, como antes
+$CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -X utf8 -m json.tool --no-ensure-ascii | grep total           # "total": 3, como antes
 ```
 
 > En una base que ya se usó (por ejemplo, con Medicamentos dados de alta en `/admin/`), los totales pueden ser otros. Con el mock recién cargado son estos.
@@ -1112,10 +1201,10 @@ $CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -m json.tool | gr
 - [ ] Todos los comandos de la sección 5 dan el resultado esperado.
 - [ ] Los tests `lento` pasan antes y después, con su salida en el PR.
 - [ ] Las 3 primeras roturas a propósito de la sección 0.4 se repitieron, y los tests fallaron como dice la tabla.
-- [ ] Ningún test que ya existía se editó, salvo el agregado a `test_errores.py`.
+- [ ] Ningún test que ya existía se editó: a `test_errores.py` solo se le agregaron 2.
 - [ ] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 10) están marcados.
 - [ ] Los pendientes de la sección 0.3, atendidos o movidos.
-- [ ] El PR avisa del punto 21 a quien use `buscar_existencias` (punto 9).
+- [ ] El PR avisa del punto 21 a quien use `buscar_existencias` (punto 9), y del cambio del punto 20 a TK-08: un solo error por parámetro, con lista o sin ella.
 
 ## 7. Si te bloqueas
 
@@ -1128,5 +1217,6 @@ $CURL -b "$JAR" "$BASE/api/v1/existencias?q=losartan" | python -m json.tool | gr
 | El test del catálogo grande muestra `Seq Scan` | Falta `gin_clean_pending_list` o `ANALYZE` | `cargar_catalogo_grande` (sección 3.1) |
 | `?activo=` o sin `activo` responde `500` (`KeyError`) | Falta `default=True` | Decisión 8 |
 | La lista repite un Medicamento | Se filtró por principio activo con un `JOIN` sin el índice único, o con `OR` en lugar de `UNION` | `id__in=medicamentos_por_texto(...)` |
+| Falla `test_una_sola_busqueda_por_texto` y no tocaste la búsqueda | Otro archivo usa `__contains` o `Contains` | Si busca Medicamentos, usa `medicamentos_por_texto`; si busca en otra tabla, suma su archivo a la lista del test |
 | `test_por_tipo` da otro total | Hay Medicamentos que no son del mock | Los tests corren con el mock recién cargado; revisa que uses `como_app_user` |
 | El test de los principios activos falla si se corre con otros | Se compararon `id` fijos | Búscalos por nombre |

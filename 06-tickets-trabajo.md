@@ -3421,6 +3421,44 @@ Cerré TK-05.
 
 ---
 
+## Prompt 123 — Usuario
+
+haz el push, mientras tanto la otra sesion que trabajo en TK-05 cerrara y archivara basado en que el CI de github corrio en verde y era el ultimo pendiente.
+
+---
+
+## Respuesta 123 — Claude
+
+Subí `a602520` y lancé la revisión adversarial. El resultado fue aprobable con ajustes, sin bloqueantes. El CI de `a602520` se canceló porque la otra sesión subió `d9acff6`, que lo incluye y terminó en verde.
+
+- **M1:** el test de "una sola búsqueda" revisaba poco. Se refuerza.
+- **M2:** el test con 5000 Medicamentos podía ser inestable. Se comprobó y se descartó.
+- **Un error real, que ya existía:** un error de campo sin lista da un `500` en la API. Se reprodujo en la copia.
+- **7 menores:** textos, comandos y tests débiles.
+
+Propuse corregir la guía en un solo commit de documentos, sumar el error de la API a TK-10, dejarlo en 1 punto y hacer solo una revisión corta.
+
+---
+
+## Prompt 124 — Usuario
+
+Si aplica la propuesta. Toma en cuenta que otra sesion empezo a escribir la guia TK-08 ,  pero solo tocara un archivo que seria TK-08*
+
+---
+
+## Respuesta 124 — Claude
+
+Apliqué la propuesta. Solo cambian documentos, sin tocar `TK-08*`.
+
+- **El test de "una sola búsqueda"** ahora revisa el código de todas las apps, y otro test cuida las importaciones. Con 5 roturas a propósito, los 2 fallan como deben.
+- **El error de la API** entra en TK-10, con su test. Primero falló, como se esperaba.
+- **El test con 5000 Medicamentos** carga también 5000 principios activos, para tener más margen.
+- **Comprobado en la copia:** 1161 tests en verde, 13 de ellos lentos. No se corrieron los e2e ni la prueba con curl.
+- **El CI sin tests `lento`** queda en `pendientes.md`, aparte de TK-10.
+- **La revisión corta** fue aprobable: 6 menores de texto, corregidos antes del commit. Se midió el margen del test grande (16 veces) y el 100 % de cobertura del selector.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3459,7 +3497,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
 | TK-12 | Backend y frontend | HU-03 | 5 (provisional) | TK-07 | Cancelar un conteo en proceso: estado lógico `CANCELADO` (nunca un borrado), con quién, cuándo y por qué; libera la Entidad para iniciar otro, no se modifica después y queda fuera del reporte y del impreso. Migración, servicio con su concurrencia, pantalla, permiso y spec. Puede incluir la hora de la última captura de cada renglón (`docs/tickets/pendientes.md`, TK-12). **Antes de implementarlo:** un ADR nuevo que supersede en parte a ADR-0015 (que fija 2 estados del conteo) y la sección 3 del readme al día; revisar `uq_conteo_en_proceso`, `tg_conteo_cerrado` y `tg_detalle_conteo_cerrado`. Sin guía todavía |
-| TK-13 | Backend (API) | — (documentación de la API, sección 4.7) | 2 (provisional) | TK-05, TK-10 | Documentación interactiva de la API: Swagger UI en `/api/v1/docs/`, con drf-spectacular y sus archivos servidos desde `static/` (`drf-spectacular-sidecar`), sin JavaScript ni estilos en línea (CSP) y con un e2e que lo compruebe. `openapi.yaml` sigue siendo el contrato (ADR-0019). Lo ya averiguado está en `docs/tickets/pendientes.md`, TK-13. Sin guía todavía |
+| TK-13 | Backend (API) | — (documentación de la API, sección 4.7) | 2 (provisional) | TK-05, TK-08 y TK-10 (documenta las 3 consultas) | Documentación interactiva de la API: Swagger UI en `/api/v1/docs/`, con drf-spectacular y sus archivos servidos desde `static/` (`drf-spectacular-sidecar`), sin JavaScript ni estilos en línea (CSP) y con un e2e que lo compruebe. `openapi.yaml` sigue siendo el contrato (ADR-0019). Lo ya averiguado está en `docs/tickets/pendientes.md`, TK-13. Sin guía todavía |
 
 | Historia | Puntos | Tickets |
 |---|---|---|
@@ -3576,8 +3614,8 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
 | 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` y `change_detalleconteo` para capturar (la misma pantalla crea el renglón o lo recaptura) y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
 | 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1"), `resultado` ("Faltante", "Sobrante" o "Cuadra", porque en blanco y negro el color no se ve) y `clase_diferencia` (el color); y las funciones `url_para_resolver` (el formulario de TK-04 que resuelve una diferencia), `nota_de_resolucion` ("Diferencia del conteo #N") y `resumen_de_lo_registrado` ("Movimientos registrados: 33 de 32.5 dosis · 0.5 de más") | `test_templatetags.py` y los tests de vista de TK-07 |
-| 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
-| 21 | Búsqueda por texto del catálogo | TK-10 (`app/apps/catalogo/selectors.py`) | TK-03 (`buscar_existencias`) y la API de medicamentos | `medicamentos_por_texto(q, *, activo=True)`: ids de los Medicamentos cuyo nombre o principio activo contiene `q`, sin mayúsculas ni acentos; es la única búsqueda por texto del catálogo fuera del panel `/admin/`. `buscar_medicamentos(*, q, principio_activo, tipo, presentacion, activo=True, orden="nombre_comercial")`: `QuerySet[Medicamento]` ordenado, sin N+1. `catalogo/selectors.py` no importa de `inventario` | `apps/catalogo/tests/test_selectors.py`: la forma del SQL y la búsqueda única, en cada PR; el plan con 5000 Medicamentos, con `lento` |
+| 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, desde TK-10 con un solo error por parámetro, llegue en lista o no; `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
+| 21 | Búsqueda por texto del catálogo | TK-10 (`app/apps/catalogo/selectors.py`) | TK-03 (`buscar_existencias`) y la API de medicamentos | `medicamentos_por_texto(q, *, activo=True)`: ids de los Medicamentos cuyo nombre o principio activo contiene `q`, sin mayúsculas ni acentos; es la única búsqueda por texto del catálogo fuera del panel `/admin/`. Se usa solo dentro de `id__in`: es una `UNION` y no admite más filtros. `buscar_medicamentos(*, q=None, principio_activo=None, tipo=None, presentacion=None, activo=True, orden="nombre_comercial")`: `QuerySet[Medicamento]` ordenado, sin N+1. `catalogo/selectors.py` no importa de `inventario` | `apps/catalogo/tests/test_selectors.py`: la forma del SQL y la búsqueda única, en cada PR; el plan con 5000 Medicamentos, con `lento` |
 
 #### Prueba de integración final
 
@@ -4292,7 +4330,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [x] La prueba de humo con curl a través de nginx (guía, sección 5), con su salida en el PR.
 - [x] El cambio de OpenSpec con la *capability* nueva `api` y el requisito MODIFIED "Servicio web disponible" de `infraestructura` (el montaje de `docs/api`).
-- [x] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10.
+- [x] Los pendientes de TK-05 de `docs/tickets/pendientes.md`: el de `q`, atendido y quitado; los 3 de la V2, en su propia sección; el de Swagger UI, en TK-10 (después pasó a TK-13).
 - [x] El PR avisa a TK-10 y TK-08 del punto de integración 20.
 
 **Riesgos**
@@ -4571,10 +4609,10 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | Tipo | Backend (API REST de solo lectura; sin modelos, migraciones ni dependencias nuevas) |
 | Historia | HU-02 (EP-03) |
 | Prioridad | Must (completa HU-02 con TK-05); fuera del camino crítico |
-| Estimación | **1 punto**. Reutiliza la base de TK-05; la documentación interactiva (Swagger UI) sale a TK-13 |
+| Estimación | **1 punto**. Reutiliza la base de TK-05, la búsqueda ya existe y el código de la guía ya se probó. Se revisó al sacar Swagger UI y agregar el error sin lista: no cambia |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-10-api-medicamentos` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
 | Depende de | TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-03 (la búsqueda que se mueve), HB-05 (los índices, punto 6) y TK-01 (*fixtures*, punto 7) |
-| Bloquea a | Nadie |
+| Bloquea a | TK-13 (fuera del MVP) |
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
@@ -4587,11 +4625,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 1. **Mover la búsqueda** (`apps/catalogo/selectors.py`, nuevo). `medicamentos_por_texto(q, *, activo=True)` busca por nombre comercial o principio activo. `normalizar()` pasa a `apps/expresiones.py`, e `inventario/selectors.py` la sigue exportando. Existencias da los mismos resultados con el mismo SQL.
 2. **El selector.** `buscar_medicamentos` filtra por `q`, `principio_activo`, `tipo`, `presentacion` y `activo`, y ordena por nombre (sin acentos) o por fecha de alta, en los 2 sentidos. El `id` desempata, para que la paginación no repita ni salte renglones.
 3. **La API** (`apps/api/`). `ConsultaMedicamentos`, `MedicamentoSerializer` y `MedicamentosApi`, sobre `ConsultaApiMixin` (punto 20). Ruta `/api/v1/medicamentos`, sin barra final.
-4. **Un error por parámetro.** Si un parámetro falla por 2 motivos, el `400` lleva solo el primero (pendiente de TK-05).
+4. **Un error por parámetro.** Si un parámetro falla por 2 motivos, el `400` lleva solo el primero (pendiente de TK-05). Un error de campo sin lista, que hoy rompe el manejador y da un `500`, sale como los demás (TK-08 podría lanzarlo). Los errores anidados siguen siendo de la V2.
 
 **Salvaguardas para que la búsqueda no se vuelva lenta** (guía, sección 0.4). El índice del nombre solo contiene los Medicamentos vigentes. Si al mover el código se pierde el filtro `activo`, los resultados son los mismos, pero PostgreSQL deja de usar el índice.
 1. Un test revisa el SQL de las 3 búsquedas. Corre **en cada PR**.
-2. Otro comprueba que hay una sola búsqueda por texto. Corre **en cada PR**.
+2. Otro revisa el código de todas las apps: hay una sola búsqueda por texto de Medicamentos. Corre **en cada PR**.
 3. Un `EXPLAIN` con 5000 Medicamentos comprueba que PostgreSQL elige los 2 índices (`lento`).
 4. Los `EXPLAIN` de TK-03 siguen sin cambios (`lento`).
 5. La búsqueda se mueve primero, sin cambiar nada más, con los tests de antes en verde y sin editarlos.
@@ -4613,19 +4651,20 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] `?tipo=ORIGINAL` da `total: 7` (caso 10). Los filtros por principio activo, presentación y vigencia reducen el resultado.
 - [ ] Con un Medicamento dado de baja: sin `activo`, con `?activo=` y con `activo=true` no aparece; con `activo=false` sale solo él, también con `q`.
 - [ ] `orden` acepta `nombre_comercial` y `creado_en`, con `-` delante para invertirlo. Con la misma fecha de alta, manda el `id`.
-- [ ] `?por_pagina=500` responde `400 VALIDACION` con `VALOR_FUERA_DE_RANGO` (caso 11). Un `q` corto o largo, un `tipo`, un `orden`, un `activo` o un id inválidos dan su código en un solo `400`, con un error por parámetro y sin consultar `medicamento`.
+- [ ] `?por_pagina=500` responde `400 VALIDACION` con `VALOR_FUERA_DE_RANGO` (caso 11). Un `q` corto o largo, un `tipo`, un `orden`, un `activo` o un id inválidos dan su código en un solo `400`, con un error por parámetro y sin consultar `medicamento`. Un `q` de 100 caracteres se acepta.
 - [ ] Un filtro que no existe da `200` con `total: 0` (también un `presentacion_id` de 2^63 − 1), y un parámetro vacío equivale a omitirlo.
 - [ ] Cada Medicamento tiene la forma exacta del contrato, con sus principios activos por `id` y las fechas con `-06:00`.
 - [ ] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
 - [ ] Existencias (pantalla y API) da lo mismo que antes, con sus tests sin editar.
-- [ ] Si una rama de la búsqueda pierde `activo` o `f_unaccent(lower(...))`, falla un test que corre en cada PR.
+- [ ] Si una rama de la búsqueda pierde `activo` o `f_unaccent(lower(...))`, o si otra app copia la búsqueda, falla un test que corre en cada PR.
+- [ ] Un error de campo sin lista responde `400 VALIDACION`, no `500`.
 - [ ] Con 5000 Medicamentos, `buscar_medicamentos` y `buscar_existencias` usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`.
 - [ ] Sin N+1: el mismo número de consultas con 1 Medicamento que con 15.
 
 **Pruebas**
 - `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
 - `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
-- `apps/api/tests/test_errores.py`: 1 test, un error por parámetro.
+- `apps/api/tests/test_errores.py`: 2 tests, un error por parámetro y un error sin lista.
 - Los tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
 **Definición de hecho**
@@ -4635,7 +4674,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [ ] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
 - [ ] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
-- [ ] La prueba de humo con curl y el aviso del punto 21, en el PR.
+- [ ] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
 
 **Riesgos**
 - **Que la búsqueda se vuelva lenta sin que se note.** Se cubre con las 5 salvaguardas. Se comprobó rompiendo el código a propósito (guía, sección 0.4).
