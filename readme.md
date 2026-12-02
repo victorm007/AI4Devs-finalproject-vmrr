@@ -3406,7 +3406,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. Falta lo que va en el PR: la salida de la prueba de humo y el aviso a TK-10 y TK-08.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`.
 
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
@@ -3439,9 +3439,10 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    | `PermissionDenied`, de DRF o de Django | `403 SIN_PERMISO` (ninguna consulta del MVP lo produce; lo traduce para TK-08 y la V2) |
    | `NotFound` y `Http404` | `404 NO_ENCONTRADO`, con el `detail` de la excepción (TK-08) |
    | `MethodNotAllowed` | `405 METODO_NO_PERMITIDO`, con `Allow: GET, HEAD` |
+   | `SuspiciousOperation` y `BadRequest`, de Django (por ejemplo, más de 1000 parámetros) | `400 VALIDACION`, "La petición no es válida.", sin `errores[]` |
    | Cualquier otra | `500 ERROR_INTERNO`, "Ocurrió un error inesperado. Referencia 7c1e2d.", sin detalles internos; el registro lleva la traza y la misma referencia |
 
-   Los códigos de DRF se traducen a los de `ErrorCampo`: `invalid` → `TIPO_INVALIDO`, `min_value` y `max_value` → `VALOR_FUERA_DE_RANGO`, `min_length` y `max_length` → `LONGITUD_INVALIDA`, `invalid_choice` → `OPCION_INVALIDA`, y cualquier otro → `FORMATO_INVALIDO`.
+   Los códigos de DRF se traducen a los de `ErrorCampo`: `required` y `null` → `CAMPO_REQUERIDO`, `blank` → `CAMPO_VACIO`, `invalid` y `max_string_length` → `TIPO_INVALIDO`, `min_value` y `max_value` → `VALOR_FUERA_DE_RANGO`, `min_length` y `max_length` → `LONGITUD_INVALIDA`, `invalid_choice` → `OPCION_INVALIDA`, y cualquier otro → `FORMATO_INVALIDO`.
 
 3. **Consulta y paginación** (`apps/api/serializers.py` y `paginacion.py`):
    - `ConsultaExistencias` valida `entidad_id`, `medicamento_id` y `principio_activo_id` (enteros de 1 a 2^63 − 1), `q` (de 3 a 100 caracteres **después de quitar mayúsculas y acentos**, pendiente de TK-03), `incluir_sin_saldo`, `pagina` (desde 1) y `por_pagina` (de 1 a 100, 20 por omisión). Todos los errores van en un solo `400`, y con uno solo no se consulta la base.
@@ -3450,7 +3451,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 4. **Vista** (`apps/api/views.py`, `ExistenciasApi`, una `ListAPIView` con `ConsultaApiMixin`):
    - Solo `GET` y `HEAD`. Cualquier otro método responde `405` **antes de autenticar**: con o sin sesión, y sin pedir el token CSRF.
    - Llama a `buscar_existencias` (punto 9) con los ids, así devuelve los mismos renglones y en el mismo orden que la pantalla.
-   - `Cache-Control: no-store` en todas las respuestas, también en los errores (ADR-0021).
+   - `Cache-Control: no-store` en todas las respuestas de la vista, también en los errores (ADR-0021).
    - La respuesta tiene la forma exacta de `Existencia`: `entidad` (`id`, `tipo`, `nombre`, `activa`, punto 11), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` y `actualizado_en` en la hora del hogar (`-06:00`).
    - Ruta `/api/v1/existencias`, sin barra final, como el contrato (`api:existencias`).
 
@@ -3484,8 +3485,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [x] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
 - [x] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
 - [x] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
-- [x] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
-- [x] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
+- [x] Todas las respuestas de la vista son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Una petición con más de 1000 parámetros responde `400 VALIDACION`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
+- [x] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema; el `405` y el `500`, que la ruta no declara, contra `Problema`), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
 - [x] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
 
 **Pruebas**

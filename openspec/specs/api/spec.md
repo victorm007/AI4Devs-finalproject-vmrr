@@ -106,6 +106,13 @@ La API DEBE (MUST) validar todos los parámetros antes de consultar Existencias 
 - **THEN** recibe un solo `400` con 3 errores, uno por parámetro
 - **AND** el `detail` dice "La petición tiene 3 errores de validación."
 
+#### Scenario: Parámetros repetidos y enteros con otra escritura (TK-05, revisión de f734e86)
+
+- **GIVEN** el mock cargado y una sesión de `consulta.demo`
+- **WHEN** consulta `?pagina=abc&pagina=1`, `?pagina=1&pagina=abc`, `?por_pagina=1_0` y `?por_pagina=5.0`
+- **THEN** de un parámetro repetido vale el último: la primera da `200` y la segunda, `400` con `TIPO_INVALIDO`
+- **AND** las otras 2 dan `200` con `por_pagina` 10 y 5
+
 ### Requirement: Paginación de la API
 
 La API DEBE (MUST) paginar con `pagina` (desde 1) y `por_pagina` (de 1 a 100; 20 por omisión). Una página después de la última DEBE (MUST) dar `200` con `resultados` vacíos y el `total`.
@@ -154,7 +161,7 @@ Con los mismos filtros, la API DEBE (MUST) devolver los mismos renglones, saldos
 
 ### Requirement: Errores en Problem Details
 
-Todo error de la vista DEBE (MUST) salir en `application/problem+json` con el `type`, el `title`, el `status`, el `code` de la sección 4.4 del readme y el `detail`. Un error inesperado DEBE (MUST) responder `500 ERROR_INTERNO` sin detalles internos.
+Todo error de la vista DEBE (MUST) salir en `application/problem+json` con el `type`, el `title`, el `status`, el `code` de la sección 4.4 del readme y el `detail`. Una petición que Django rechaza por mal hecha (`SuspiciousOperation` o `BadRequest`) DEBE (MUST) responder `400 VALIDACION`, y un error inesperado, `500 ERROR_INTERNO` sin detalles internos.
 
 #### Scenario: Cada error con su code (TK-05, criterio 11)
 
@@ -171,9 +178,16 @@ Todo error de la vista DEBE (MUST) salir en `application/problem+json` con el `t
 - **AND** ni la respuesta ni la salida del registro llevan el nombre
 - **AND** el registro lleva la misma referencia y el tipo de la excepción
 
+#### Scenario: Demasiados parámetros (TK-05, revisión de f734e86)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta `GET /api/v1/existencias` con 1001 parámetros, uno más de los que Django admite
+- **THEN** recibe `400 VALIDACION` con el `detail` "La petición no es válida." y sin `errores`
+- **AND** no se consulta `existencia` ni se registra un error
+
 ### Requirement: Siempre JSON y sin caché
 
-La API DEBE (MUST) responder JSON aunque `Accept` o `?format=` pidan otra cosa. Todas sus respuestas, también los errores, DEBEN (MUST) llevar `Cache-Control: no-store`.
+La API DEBE (MUST) responder JSON aunque `Accept` o `?format=` pidan otra cosa. Todas las respuestas de sus vistas, también los errores, DEBEN (MUST) llevar `Cache-Control: no-store`.
 
 #### Scenario: Otro formato pedido (TK-05, criterio 12)
 
@@ -183,9 +197,9 @@ La API DEBE (MUST) responder JSON aunque `Accept` o `?format=` pidan otra cosa. 
 
 #### Scenario: Ninguna respuesta se guarda (TK-05, criterio 12)
 
-- **GIVEN** una consulta correcta, una inválida, una sin sesión y una que falla por dentro
+- **GIVEN** una consulta correcta, una con `HEAD`, una inválida, una sin sesión, una con un método no permitido y una que falla por dentro
 - **WHEN** se revisan sus cabeceras
-- **THEN** las 4 llevan `no-store` en `Cache-Control`
+- **THEN** las 6 llevan `no-store` en `Cache-Control`
 
 ### Requirement: Respuestas comprobadas contra el contrato
 

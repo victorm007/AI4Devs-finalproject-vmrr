@@ -21,6 +21,10 @@ log_error_verbosity=terse -c log_min_error_statement=panic, para que el registro
 lleve el DETAIL (los valores de la fila) ni la consulta. Rojo esperado: db no tiene command. Que el
 registro de un error de restricción de verdad no deje el valor se comprueba a mano, con el servicio
 corriendo.
+
+Cambio tk-05-ajustes-revision (revisión de f734e86), M5: test_web_monta_el_contrato_de_solo_lectura
+exige que web monte docs/api en /docs/api, de solo lectura. Rojo esperado: ninguno, nace en verde
+(el montaje es de TK-05). Se valida quitando el :ro del montaje.
 """
 
 import json
@@ -124,3 +128,17 @@ def test_los_parametros_de_db_en_docker_compose(tmp_path):
     pares = {comando[i + 1] for i in range(len(comando) - 1) if comando[i] == "-c"}
     for parametro in ("log_error_verbosity=terse", "log_min_error_statement=panic"):
         assert parametro in pares, (parametro, comando)
+
+
+def test_web_monta_el_contrato_de_solo_lectura(tmp_path):
+    # Scenario: Definición del servicio web (HB-02; TK-05). Nace en verde
+    volumenes = compose_config(tmp_path)["web"].get("volumes", [])
+    montajes = {v["target"]: v for v in volumenes}
+    assert "/docs/api" in montajes, volumenes
+    contrato = montajes["/docs/api"]
+    assert contrato.get("type") == "bind", contrato
+    assert Path(contrato["source"]).resolve() == (RAIZ / "docs" / "api").resolve(), contrato
+    assert contrato.get("read_only") is True, contrato
+    # Control: no todos los montajes son de solo lectura; el de /app se puede escribir
+    assert "/app" in montajes, volumenes
+    assert not montajes["/app"].get("read_only"), montajes["/app"]

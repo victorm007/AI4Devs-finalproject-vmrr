@@ -1,23 +1,32 @@
 """HOGAR_NOMBRE por entorno: obligatoria en producción, con valor de la demo en desarrollo,
-y con un máximo de 150 caracteres en todos los entornos.
+y con un máximo de 150 caracteres en todos los entornos. Y los textos en español de Django.
 
 Va en config/tests/ porque prueba la configuración del proyecto, no una app: lleva el
 marcador infra y se corre sola con -m infra. No usa la base de datos.
 
-Cada caso carga la configuración en un subproceso, con una copia del entorno del test en la que
-solo cambian DJANGO_SETTINGS_MODULE y HOGAR_NOMBRE. Recargar el módulo de configuración dentro
-de pytest dejaría settings a medias para los demás tests.
+Cada caso de HOGAR_NOMBRE carga la configuración en un subproceso, con una copia del entorno del
+test en la que solo cambian DJANGO_SETTINGS_MODULE y HOGAR_NOMBRE. Recargar el módulo de
+configuración dentro de pytest dejaría settings a medias para los demás tests.
 
 "Compose no inventa el nombre del Hogar" no es un test de pytest: se comprueba con
 docker compose config en el cierre del cambio.
+
+Cambio tk-05-ajustes-revision (revisión de f734e86), M3:
+test_los_textos_en_espanol_son_los_de_django. Corre en el proceso de pytest, porque no recarga la
+configuración. Rojo esperado: ninguno, nace en verde (LOCALE_PATHS ya existe, TK-05). Se valida
+quitando LOCALE_PATHS: difieren los 5 textos que cambia rest_framework.
 """
 
 import os
 import subprocess
 import sys
+from gettext import GNUTranslations
 from pathlib import Path
 
+import django
 import pytest
+from django.conf import settings
+from django.utils import translation
 
 pytestmark = pytest.mark.infra
 
@@ -108,3 +117,40 @@ def test_hogar_nombre_de_150_caracteres_carga():
     resultado = cargar_configuracion("config.settings.prod", nombre)
     assert resultado.returncode == 0, resultado.stderr
     assert resultado.stdout.strip() == nombre
+
+
+def textos_simples_de_django():
+    """{texto: traducción} del catálogo de Django: es y, por encima, es_MX. Sin las formas
+    plurales ni los textos con contexto."""
+    textos = {}
+    for locale in ("es", "es_MX"):
+        carpeta = Path(django.__file__).parent / "conf" / "locale" / locale / "LC_MESSAGES"
+        with (carpeta / "django.mo").open("rb") as archivo:
+            # _catalog es de la biblioteca estándar (no de Django): GNUTranslations no ofrece otra
+            # forma de listar los textos. Las claves de las formas plurales son tuplas
+            catalogo = GNUTranslations(archivo)._catalog
+        textos |= {
+            texto: traduccion
+            for texto, traduccion in catalogo.items()
+            if isinstance(texto, str) and texto and "\x04" not in texto and traduccion
+        }
+    return textos
+
+
+def test_los_textos_en_espanol_son_los_de_django():
+    # Scenario: Los textos en español son los de Django (TK-05, revisión de f734e86)
+    # Nace en verde: LOCALE_PATHS pone los textos de Django por encima de los de rest_framework
+    assert "rest_framework" in settings.INSTALLED_APPS  # control: el GIVEN del Scenario
+    esperados = textos_simples_de_django()
+    # Controles: el catálogo se leyó completo, y trae uno de los textos que cambia rest_framework
+    assert len(esperados) > 300
+    assert "This field is required." in esperados
+    with translation.override("es-mx"):
+        assert translation.gettext("This field is required.") == "Este campo es obligatorio."
+        traducidos = {texto: translation.gettext(texto) for texto in esperados}
+    diferentes = {
+        texto: (traducidos[texto], esperado)
+        for texto, esperado in esperados.items()
+        if traducidos[texto] != esperado
+    }
+    assert diferentes == {}  # {texto: (lo que da la aplicación, lo que da Django)}

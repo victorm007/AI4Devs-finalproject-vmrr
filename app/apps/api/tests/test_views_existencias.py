@@ -18,8 +18,18 @@ Rojo esperado: URL = reverse("api:existencias") falla al recolectar el módulo
 Agregados a la guía (design, decisión 10): todos los parámetros inválidos comprueban que no se
 consulta existencia y el code y el detail con el número de errores, y un q de solo espacios
 equivale a omitirlo.
+
+Cambio tk-05-ajustes-revision (revisión de f734e86):
+- M1, test_demasiados_parametros_responde_400. Rojo esperado: llega 500 ERROR_INTERNO.
+- M6, test_parametros_repetidos_y_enteros_con_otra_escritura y
+  test_parametros_repetidos_y_enteros_invalidos. Nacen en verde: la decisión 7 de la guía se
+  documenta, no cambia. Se validan con una mutación.
+- M7, test_un_error_inesperado_responde_500_sin_detalles también revisa el registro. Nace en verde.
+- N1, test_ninguna_respuesta_se_guarda_en_el_navegador suma un HEAD y un 405. Nace en verde.
 """
 
+import logging
+import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -74,6 +84,16 @@ def losartan_id(como_app_user):
 def consultar(cliente, **parametros):
     respuesta = cliente.get(URL, parametros)
     return respuesta, validar_contrato(respuesta, ruta=RUTA)
+
+
+def consultar_query(cliente, query):
+    """Como consultar, con la query string ya armada (parámetros repetidos, %2B, %20)."""
+    respuesta = cliente.get(f"{URL}?{query}")
+    return respuesta, validar_contrato(respuesta, ruta=RUTA)
+
+
+def errores_internos(caplog):
+    return [x for x in caplog.records if x.getMessage() == "error_interno_api"]
 
 
 def renglones(datos):
@@ -306,6 +326,68 @@ def test_parametros_invalidos(cliente, parametros, esperado):
     assert not toca_existencia(consultas), [c["sql"] for c in consultas.captured_queries]
 
 
+@pytest.mark.parametrize(
+    ("query", "por_pagina"),
+    [
+        ("pagina=abc&pagina=1", 20),  # de un parámetro repetido vale el último
+        ("por_pagina=1_0", 10),
+        ("por_pagina=5.0", 5),
+        ("por_pagina=%2B5", 5),  # +5
+    ],
+    ids=["repetido-ultimo-valido", "guion-bajo", "decimal-entero", "signo-mas"],
+)
+def test_parametros_repetidos_y_enteros_con_otra_escritura(cliente, query, por_pagina):
+    # Scenario: Parámetros repetidos y enteros con otra escritura (TK-05, revisión de f734e86);
+    # decisión 7. Nace en verde
+    respuesta, datos = consultar_query(cliente, query)
+    assert respuesta.status_code == 200
+    assert (datos["total"], datos["pagina"], datos["por_pagina"]) == (12, 1, por_pagina)
+    assert renglones(datos) == TODAS[:por_pagina]
+
+
+@pytest.mark.parametrize(
+    ("query", "campo"),
+    [
+        ("pagina=1&pagina=abc", "pagina"),  # de un parámetro repetido vale el último
+        ("entidad_id=%20", "entidad_id"),  # un id de solo espacios
+    ],
+    ids=["repetido-ultimo-invalido", "id-de-solo-espacios"],
+)
+def test_parametros_repetidos_y_enteros_invalidos(cliente, query, campo):
+    # Scenario: Parámetros repetidos y enteros con otra escritura (TK-05, revisión de f734e86);
+    # decisión 7. Nace en verde
+    respuesta, datos = consultar_query(cliente, query)
+    assert (respuesta.status_code, datos["code"]) == (400, "VALIDACION")
+    assert [(e["campo"], e["codigo"]) for e in datos["errores"]] == [(campo, "TIPO_INVALIDO")]
+
+
+def test_demasiados_parametros_responde_400(cliente, caplog):
+    # Scenario: Demasiados parámetros (TK-05, revisión de f734e86)
+    limite = settings.DATA_UPLOAD_MAX_NUMBER_FIELDS
+    assert limite == 1000  # el valor por omisión de Django: los 1001 parámetros del Scenario
+    de_mas = "&".join(["a=1"] * (limite + 1))
+    with (
+        caplog.at_level(logging.DEBUG, logger="apps.api"),
+        CaptureQueriesContext(connection) as consultas,
+    ):
+        respuesta = cliente.get(f"{URL}?{de_mas}")
+    assert respuesta.status_code == 400, respuesta.content.decode()
+    datos = validar_contrato(respuesta, ruta=RUTA)
+    assert (datos["code"], datos["detail"]) == ("VALIDACION", "La petición no es válida.")
+    assert "errores" not in datos
+    assert "no-store" in respuesta["Cache-Control"]
+    assert not toca_existencia(consultas), [c["sql"] for c in consultas.captured_queries]
+    # Control en test_un_error_inesperado_responde_500_sin_detalles: caplog sí ve ese registro
+    assert errores_internos(caplog) == []
+    # Control: con los 1000 que Django admite responde 200 y consulta existencia, así que arriba
+    # falla solo por el parámetro de más
+    with CaptureQueriesContext(connection) as admitida:
+        respuesta, datos = consultar_query(cliente, "&".join(["a=1"] * limite))
+    assert respuesta.status_code == 200
+    assert renglones(datos) == TODAS
+    assert toca_existencia(admitida)
+
+
 # ---------- Paginación y formato ----------
 
 
@@ -356,6 +438,9 @@ def test_ninguna_respuesta_se_guarda_en_el_navegador(cliente):
         (cliente.get(URL), 200),
         (cliente.get(URL, {"q": "lo"}), 400),
         (Client().get(URL), 401),
+        # Revisión de f734e86, N1
+        (cliente.head(URL), 200),
+        (Client().post(URL), 405),
     ]
     for respuesta, status in casos:
         assert respuesta.status_code == status
@@ -427,13 +512,27 @@ def test_la_api_devuelve_lo_mismo_que_la_pantalla(cliente, losartan_id, caso):
     assert renglones(datos) == pantalla  # Decimal == Decimal
 
 
-def test_un_error_inesperado_responde_500_sin_detalles(cliente, monkeypatch):
+def test_un_error_inesperado_responde_500_sin_detalles(cliente, monkeypatch, caplog):
     # Scenarios: Error inesperado y Ninguna respuesta se guarda (TK-05, criterio 12)
     def fallar(**argumentos):
         raise RuntimeError("detalle interno: Carmen Torres Vega")
 
     monkeypatch.setattr(selectors, "buscar_existencias", fallar)
-    respuesta = cliente.get(URL)
-    validar_problema(respuesta, status=500, code="ERROR_INTERNO")
+    with caplog.at_level(logging.ERROR, logger="apps.api"):
+        respuesta = cliente.get(URL)
+    datos = validar_problema(respuesta, status=500, code="ERROR_INTERNO")
     assert "Carmen" not in respuesta.content.decode()
     assert "no-store" in respuesta["Cache-Control"]
+    # Revisión de f734e86, M7: lo que sale por el manejador de apps lleva la misma referencia, el
+    # tipo y la pila real, sin el mensaje
+    coincidencia = re.search(r"Referencia ([0-9a-f]{6})\.", datos["detail"])
+    assert coincidencia, datos["detail"]
+    referencia = coincidencia.group(1)
+    (registro,) = errores_internos(caplog)
+    assert registro.referencia == referencia
+    (consola,) = logging.getLogger("apps").handlers
+    salida = consola.format(registro)
+    assert f"referencia={referencia}" in salida, salida
+    assert "RuntimeError" in salida, salida
+    assert "apps/api/views.py" in salida, salida  # un cuadro de la vista
+    assert "Carmen" not in salida, salida

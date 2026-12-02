@@ -8,6 +8,7 @@ vistas solo lanzan las excepciones de DRF (punto de integración 20).
 import logging
 import secrets
 
+from django.core.exceptions import BadRequest, SuspiciousOperation
 from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
 from django.http import Http404
 from rest_framework import exceptions
@@ -47,12 +48,15 @@ CODIGOS_DE_CAMPO = {
 }
 
 MENSAJE_SIN_SESION = "Inicie sesión para continuar."  # el ejemplo sinSesion de openapi.yaml
+MENSAJE_PETICION_INVALIDA = "La petición no es válida."
 
 
 def manejador_de_errores(exc, context) -> Response:
     """EXCEPTION_HANDLER de DRF: toda excepción sale como Problem Details.
 
     - ValidationError -> 400 VALIDACION, con errores[] (campo, codigo, mensaje).
+    - SuspiciousOperation (por ejemplo, demasiados parámetros) y BadRequest, de Django -> 400
+      VALIDACION sin errores[], con un detail fijo: el mensaje de la excepción no sale.
     - NotAuthenticated -> 401 NO_AUTENTICADO, con WWW-Authenticate (lo pone SesionDjango).
     - PermissionDenied (de DRF o de Django) -> 403; NotFound y Http404 -> 404;
       MethodNotAllowed -> 405; Throttled -> 429, con Retry-After.
@@ -62,11 +66,14 @@ def manejador_de_errores(exc, context) -> Response:
     [{"campo": "q", "codigo": "LONGITUD_INVALIDA", "mensaje": "La búsqueda requiere ..."}].
     """
     request = context["request"]
-    # Las 2 excepciones de Django que el manejador de DRF también traduce
+    # Las excepciones de Django, como sus equivalentes de DRF. El manejador de DRF solo traduce las
+    # 2 primeras; sin la tercera, una petición mal hecha daría 500 (revisión de f734e86)
     if isinstance(exc, Http404):
         exc = exceptions.NotFound()
     elif isinstance(exc, PermisoDenegadoDjango):
         exc = exceptions.PermissionDenied()
+    elif isinstance(exc, SuspiciousOperation | BadRequest):
+        exc = exceptions.ParseError(MENSAJE_PETICION_INVALIDA)
     if not isinstance(exc, exceptions.APIException) or exc.status_code not in PROBLEMAS:
         return _error_interno(exc, request)
 

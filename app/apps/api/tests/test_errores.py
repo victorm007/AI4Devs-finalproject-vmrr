@@ -4,12 +4,17 @@ Sin HTTP ni base de datos: se llama al manejador con una petición armada, como 
 (APIView.handle_exception). Las respuestas reales las prueba test_views_existencias.py.
 
 Rojo esperado: ModuleNotFoundError: No module named 'apps.api.errores'.
+
+Cambio tk-05-ajustes-revision (revisión de f734e86), M1:
+test_una_peticion_mal_hecha_responde_400 (SuspiciousOperation, su subclase TooManyFieldsSent y
+BadRequest). Rojo esperado en los 3 casos: llega 500 ERROR_INTERNO.
 """
 
 import logging
 import re
 
 import pytest
+from django.core.exceptions import BadRequest, SuspiciousOperation, TooManyFieldsSent
 from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
 from django.http import Http404
 from django.test import RequestFactory
@@ -118,6 +123,30 @@ def test_varios_errores_y_un_error_sin_campo():
     assert sin_campo.data["errores"] == [
         {"campo": "non_field_errors", "codigo": "TIPO_INVALIDO", "mensaje": "C."}
     ]
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        SuspiciousOperation("dato interno de Carmen Torres Vega"),
+        TooManyFieldsSent("dato interno de Carmen Torres Vega"),
+        BadRequest("dato interno de Carmen Torres Vega"),
+    ],
+    ids=["suspicious-operation", "too-many-fields-sent", "bad-request"],
+)
+def test_una_peticion_mal_hecha_responde_400(exc, caplog):
+    # Scenario: Demasiados parámetros (TK-05, revisión de f734e86)
+    with caplog.at_level(logging.DEBUG, logger="apps.api"):
+        r = manejar(exc)
+    assert (r.status_code, r.data["code"]) == (400, "VALIDACION")
+    assert r.data["type"] == "https://hogar.example/errores/validacion"
+    assert (r.data["title"], r.data["status"]) == ("Datos inválidos", 400)
+    assert r.data["detail"] == "La petición no es válida."
+    assert "errores" not in r.data  # no hay un campo culpable
+    assert "Carmen" not in str(r.data)  # el mensaje de la excepción no sale
+    # La falla es de la petición: no se registra. El control de que caplog sí vería el registro
+    # está en test_un_error_inesperado_no_expone_detalles
+    assert [x for x in caplog.records if x.getMessage() == "error_interno_api"] == []
 
 
 @pytest.mark.parametrize(

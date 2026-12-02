@@ -134,11 +134,11 @@ Precisan lo que el contrato deja abierto. No cambian `openapi.yaml`.
 4. **Siempre JSON** (trampa 5): ni API navegable ni `?format=`, y ningún `406`.
 5. **Paginación propia** (trampa 4): `pagina` (desde 1) y `por_pagina` (de 1 a 100, 20 por omisión) se validan junto con los filtros, en un solo `400` con todos los errores. Una página después de la última responde `200` con `resultados` vacíos y el `total`, sin consultar la página, así una `pagina` enorme no desborda el `OFFSET` de PostgreSQL.
 6. **Un filtro que no existe da una lista vacía.** `entidad_id=999` responde `200` con `total: 0`. El contrato no declara `404` ni `REFERENCIA_INVALIDA` para esta operación (sección 4.4: el `404` es del reporte), y no hace falta otra consulta para comprobarlo.
-7. **Un parámetro vacío equivale a omitirlo** (`?q=` o `?entidad_id=`), como en la pantalla. `q` se valida **después de normalizar** (pendiente de la sección 0.4). Los ids van de 1 a 2^63 − 1, el rango de `bigint`: un id mayor daría un `DataError`, un `500`. `int()` de Python acepta también `1_0` (10) y dígitos de otros alfabetos: el resultado es un entero válido, así que es inocuo y se acepta.
+7. **Un parámetro vacío equivale a omitirlo** (`?q=` o `?entidad_id=`), como en la pantalla. `q` se valida **después de normalizar** (pendiente de la sección 0.4). Los ids van de 1 a 2^63 − 1, el rango de `bigint`: un id mayor daría un `DataError`, un `500`. `int()` de Python acepta también `1_0` (10) y dígitos de otros alfabetos: el resultado es un entero válido, así que es inocuo y se acepta. Lo mismo con `+5` y `5.0` (5). De un parámetro repetido vale el último, como en las demás vistas de Django, y un id de solo espacios da `400 TIPO_INVALIDO`. Lo fija un test (revisión de `f734e86`, M6).
 8. **Los parámetros desconocidos se ignoran.** El contrato solo exige rechazar los campos desconocidos en los cuerpos de la V2 (`additionalProperties: false`, sección 4.1).
 9. **`saldo` es un número JSON** (trampa 3) y `actualizado_en` va en la hora del hogar (`America/Mexico_City`, `-06:00`), como el ejemplo del contrato.
-10. **`no-store` en todas las respuestas**, también en los errores: llevan nombres de Residentes, como las pantallas (ADR-0021, `SinCacheMixin`).
-11. **Un error inesperado responde `500 ERROR_INTERNO`** sin detalles: el `detail` lleva una referencia de 6 caracteres hexadecimales, y el registro, esa misma referencia con el tipo y la pila de la excepción, sin su mensaje (`FormatoConDatos`, HB-10). Una `APIException` con un *status* que el contrato no tiene (`406` o `415`, que el MVP no produce) también responde 500, porque `CodigoError` no tiene un `code` para ella, y se registra como un error del código.
+10. **`no-store` en todas las respuestas de la vista**, también en los errores (el `404` de la decisión 15 no es de la vista): llevan nombres de Residentes, como las pantallas (ADR-0021, `SinCacheMixin`).
+11. **Un error inesperado responde `500 ERROR_INTERNO`** sin detalles: el `detail` lleva una referencia de 6 caracteres hexadecimales, y el registro, esa misma referencia con el tipo y la pila de la excepción, sin su mensaje (`FormatoConDatos`, HB-10). Una `APIException` con un *status* que el contrato no tiene (`406` o `415`, que el MVP no produce) también responde 500, porque `CodigoError` no tiene un `code` para ella, y se registra como un error del código. Una petición que Django rechaza por mal hecha (`SuspiciousOperation` o `BadRequest`; por ejemplo, con más de 1000 parámetros) no es un error inesperado: responde `400 VALIDACION` con "La petición no es válida.", sin `errores` y sin registro (revisión de `f734e86`, M1).
 12. **El contrato dentro del contenedor.** `web` monta `./docs/api` en `/docs/api`, de solo lectura, para que `dtest` lea `openapi.yaml`. En el CI, el *checkout* completo ya lo deja en `../docs/api` desde `app/`. Es el único cambio de un ticket TK a `docker-compose.yml` después de TK-01 (readme, sección 6, "Archivos que tocan varios tickets").
 13. **Swagger UI fuera de alcance.** La documentación interactiva con drf-spectacular (ADR-0019, sección 4.7) necesita servir Swagger UI desde `static/` (`drf-spectacular-sidecar`) y una vista sin JavaScript en línea, por la CSP. Con eso pasaría de 2 puntos. Pasa como pendiente a TK-10, que decide en su guía si cabe en su punto o se reestima.
 14. **Sin comprobar `format`.** El validador no comprueba `format: date-time` ni `uri`: para eso `jsonschema` necesita dependencias extra. Un test comprueba la fecha de forma explícita (`datetime.fromisoformat` y su desfase).
@@ -391,6 +391,7 @@ vistas solo lanzan las excepciones de DRF (punto de integración 20).
 import logging
 import secrets
 
+from django.core.exceptions import BadRequest, SuspiciousOperation
 from django.core.exceptions import PermissionDenied as PermisoDenegadoDjango
 from django.http import Http404
 from rest_framework import exceptions
@@ -430,12 +431,15 @@ CODIGOS_DE_CAMPO = {
 }
 
 MENSAJE_SIN_SESION = "Inicie sesión para continuar."  # el ejemplo sinSesion de openapi.yaml
+MENSAJE_PETICION_INVALIDA = "La petición no es válida."
 
 
 def manejador_de_errores(exc, context) -> Response:
     """EXCEPTION_HANDLER de DRF: toda excepción sale como Problem Details.
 
     - ValidationError -> 400 VALIDACION, con errores[] (campo, codigo, mensaje).
+    - SuspiciousOperation (por ejemplo, demasiados parámetros) y BadRequest, de Django -> 400
+      VALIDACION sin errores[], con un detail fijo: el mensaje de la excepción no sale.
     - NotAuthenticated -> 401 NO_AUTENTICADO, con WWW-Authenticate (lo pone SesionDjango).
     - PermissionDenied (de DRF o de Django) -> 403; NotFound y Http404 -> 404;
       MethodNotAllowed -> 405; Throttled -> 429, con Retry-After.
@@ -445,11 +449,14 @@ def manejador_de_errores(exc, context) -> Response:
     [{"campo": "q", "codigo": "LONGITUD_INVALIDA", "mensaje": "La búsqueda requiere ..."}].
     """
     request = context["request"]
-    # Las 2 excepciones de Django que el manejador de DRF también traduce
+    # Las excepciones de Django, como sus equivalentes de DRF. El manejador de DRF solo traduce las
+    # 2 primeras; sin la tercera, una petición mal hecha daría 500 (revisión de f734e86)
     if isinstance(exc, Http404):
         exc = exceptions.NotFound()
     elif isinstance(exc, PermisoDenegadoDjango):
         exc = exceptions.PermissionDenied()
+    elif isinstance(exc, SuspiciousOperation | BadRequest):
+        exc = exceptions.ParseError(MENSAJE_PETICION_INVALIDA)
     if not isinstance(exc, exceptions.APIException) or exc.status_code not in PROBLEMAS:
         return _error_interno(exc, request)
 

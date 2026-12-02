@@ -3218,6 +3218,68 @@ TK-05 quedó implementado: `GET /api/v1/existencias` da lo mismo que la pantalla
 
 ---
 
+## Prompt 111 — Usuario
+
+Esta es la respuesta del github copilot:
+
+Why the CI did not run after the last push to this PR?
+
+Results of /repos/victorm007/AI4Devs-finalproject-vmrr/actions/runs?head_sha=f734e86ff6cba2913d25b500077106f2a847fcf4&per_page=100 and 2 other tool calls
+
+The CI wasn’t skipped by the workflow’s filters: there is no Actions run or check run for the PR’s current head, f734e86. The latest PR run I found was for its parent commit, f6bbea2.
+
+The workflow is configured to run on pull_request targeting main, and it has no path filter; the latest commit message also has no [skip ci] marker. So a push to this PR branch should have triggered a run. The workflow’s push trigger only covers main, but the PR trigger should cover branch updates.
+
+That means the run appears not to have been created, rather than having failed. One possible cause is that the update was pushed by a workflow using GITHUB_TOKEN, which can suppress follow-on workflow runs—but the available commit data doesn’t reveal which credential was used, so I can’t confirm that. Check the push actor/credential and the Actions tab for a workflow-trigger or configuration error. If needed, use Actions → CI → Run workflow to start a manual run; to get a new PR-triggered run, push an update using a PAT or normal user credentials.
+
+---
+
+## Respuesta 111 — Claude
+
+La causa más probable es una falla de GitHub, no del proyecto. Su página de estado marcaba una caída grave de Actions desde las 16:26 UTC, y el push fue a las 17:13.
+
+- **La hipótesis del `GITHUB_TOKEN` no aplica:** GitHub registró el push a nombre de un usuario, igual que los 2 anteriores, que sí lanzaron el CI.
+- **También se descartó** la configuración del CI (TK-05 no la cambia) y un conflicto en el PR.
+- **Recomendación:** no lanzarlo a mano durante la falla, y avanzar con los hallazgos de la revisión.
+
+---
+
+## Prompt 112 — Usuario
+
+Empieza el plan de correcciones
+
+---
+
+## Respuesta 112 — Claude
+
+Seguí la skill `implementar-ticket` y me detuve en el plan. Escribí el cambio de OpenSpec `tk-05-ajustes-revision` (válido con `--strict`). Antes comprobé cada hallazgo de la revisión de `f734e86`:
+
+- **Un error real, M1:** con más de 1000 parámetros, la API respondía `500` y la pantalla, `400`.
+- **Solo tests o textos:** M3, M5, M6, M7, N1 y N4. Queda fuera el texto de la guía de HB-02, que era correcto en ese ticket.
+- **A `pendientes.md`, para la V2:** M2 y M4, que ninguna consulta del MVP alcanza.
+- **Sin cambios:** N2 era falso (DRF redondea hacia arriba), N3 no lo pide el contrato y N5 ya lo aceptaba la guía.
+- **Corrección a lo publicado en el PR:** además de N2, en M6 la guía ya aceptaba `1_0` (decisión 7).
+
+---
+
+## Prompt 113 — Usuario
+
+apruebo
+
+---
+
+## Respuesta 113 — Claude
+
+Las correcciones quedaron hechas: una petición mal hecha ahora da `400 VALIDACION`, con "La petición no es válida.".
+
+- **Rojo:** fallaban los 4 casos de M1, todos por el `500`. Los demás tests nacieron en verde, y 10 mutaciones comprobaron que fallan si se rompe el código.
+- **Verde, con los 4 archivos congelados intactos:** 1091 tests (1 omitido), 11 lentos, 44 e2e y la carpeta `tests/` completa (195 y 1 omitido). Cobertura: 99.50 % en `apps/api` y 99.08 % en `apps/`.
+- **Por nginx:** con 1101 parámetros, `400` con `no-store` y sin registro de error.
+- **Una mutación mal hecha:** la primera de los espacios no cambiaba el resultado. La corregí y el test la atrapó.
+- **Sin comprobar:** el CI, por la falla de GitHub.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3988,7 +4050,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 
 **Guía paso a paso:** [`docs/tickets/TK-05-api-existencias.md`](docs/tickets/TK-05-api-existencias.md). Se escribió mientras otra sesión implementaba la parte A de HB-10, y su sección 0.5 la reconcilió con ese cierre (`86174c3`) y con los 2 cambios de registro que siguieron (`9dbf793` y `c7c39cb`). El diseño no cambió. Se ajustaron el registro del `500`, que sale sin el mensaje de la excepción (`FormatoConDatos`), la prueba de humo, por el candado del `Makefile`, y el aviso sobre exportar `.env`.
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. Falta lo que va en el PR: la salida de la prueba de humo y el aviso a TK-10 y TK-08.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-05-api-existencias`). Cobertura de `apps/api`: 99.48 %. Hubo una sola desviación de la guía: `LOCALE_PATHS`, porque las traducciones de `rest_framework` cambiaban 5 textos de las pantallas. Queda un caso límite en `pendientes.md`: un `q` demasiado largo que además lleva un carácter nulo da 2 errores del mismo parámetro. El PR #3 lleva la salida de la prueba de humo y el aviso a TK-10 y TK-08. La revisión de `f734e86` se atendió en el cambio `tk-05-ajustes-revision`: una petición mal hecha daba `500` y ahora da `400`.
 
 **Contexto.** La pantalla de Existencias (TK-03) responde "¿cuánto le queda a este residente?" a las personas. La API responde lo mismo a otro programa, por ejemplo una futura app móvil (V2), con el contrato de `docs/api/openapi.yaml` (ADR-0019). Es la primera de las 3 consultas del MVP: además del *endpoint*, deja lista la base que usarán TK-10 y TK-08, para que las 3 respondan igual (la sesión, los errores, la paginación y los tests de contrato).
 
@@ -4021,9 +4083,10 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
    | `PermissionDenied`, de DRF o de Django | `403 SIN_PERMISO` (ninguna consulta del MVP lo produce; lo traduce para TK-08 y la V2) |
    | `NotFound` y `Http404` | `404 NO_ENCONTRADO`, con el `detail` de la excepción (TK-08) |
    | `MethodNotAllowed` | `405 METODO_NO_PERMITIDO`, con `Allow: GET, HEAD` |
+   | `SuspiciousOperation` y `BadRequest`, de Django (por ejemplo, más de 1000 parámetros) | `400 VALIDACION`, "La petición no es válida.", sin `errores[]` |
    | Cualquier otra | `500 ERROR_INTERNO`, "Ocurrió un error inesperado. Referencia 7c1e2d.", sin detalles internos; el registro lleva la traza y la misma referencia |
 
-   Los códigos de DRF se traducen a los de `ErrorCampo`: `invalid` → `TIPO_INVALIDO`, `min_value` y `max_value` → `VALOR_FUERA_DE_RANGO`, `min_length` y `max_length` → `LONGITUD_INVALIDA`, `invalid_choice` → `OPCION_INVALIDA`, y cualquier otro → `FORMATO_INVALIDO`.
+   Los códigos de DRF se traducen a los de `ErrorCampo`: `required` y `null` → `CAMPO_REQUERIDO`, `blank` → `CAMPO_VACIO`, `invalid` y `max_string_length` → `TIPO_INVALIDO`, `min_value` y `max_value` → `VALOR_FUERA_DE_RANGO`, `min_length` y `max_length` → `LONGITUD_INVALIDA`, `invalid_choice` → `OPCION_INVALIDA`, y cualquier otro → `FORMATO_INVALIDO`.
 
 3. **Consulta y paginación** (`apps/api/serializers.py` y `paginacion.py`):
    - `ConsultaExistencias` valida `entidad_id`, `medicamento_id` y `principio_activo_id` (enteros de 1 a 2^63 − 1), `q` (de 3 a 100 caracteres **después de quitar mayúsculas y acentos**, pendiente de TK-03), `incluir_sin_saldo`, `pagina` (desde 1) y `por_pagina` (de 1 a 100, 20 por omisión). Todos los errores van en un solo `400`, y con uno solo no se consulta la base.
@@ -4032,7 +4095,7 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 4. **Vista** (`apps/api/views.py`, `ExistenciasApi`, una `ListAPIView` con `ConsultaApiMixin`):
    - Solo `GET` y `HEAD`. Cualquier otro método responde `405` **antes de autenticar**: con o sin sesión, y sin pedir el token CSRF.
    - Llama a `buscar_existencias` (punto 9) con los ids, así devuelve los mismos renglones y en el mismo orden que la pantalla.
-   - `Cache-Control: no-store` en todas las respuestas, también en los errores (ADR-0021).
+   - `Cache-Control: no-store` en todas las respuestas de la vista, también en los errores (ADR-0021).
    - La respuesta tiene la forma exacta de `Existencia`: `entidad` (`id`, `tipo`, `nombre`, `activa`, punto 11), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` y `actualizado_en` en la hora del hogar (`-06:00`).
    - Ruta `/api/v1/existencias`, sin barra final, como el contrato (`api:existencias`).
 
@@ -4066,8 +4129,8 @@ No hay dependencias nuevas ni migraciones: los permisos `add_movimiento` y `view
 - [x] `POST`, `PUT`, `PATCH`, `DELETE` y `OPTIONS` responden `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`, con o sin sesión y sin token CSRF, sin registrar nada (caso 16). `HEAD` responde como `GET`.
 - [x] Con los mismos filtros, la API devuelve los mismos renglones que la pantalla, también después de una entrada (prueba de integración, escenario 10).
 - [x] Un usuario con sesión y sin grupo consulta la API (`200`), aunque la pantalla le responda `403`, y un `PermissionDenied`, de DRF o de Django, sale como `403 SIN_PERMISO` en Problem Details.
-- [x] Todas las respuestas son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
-- [x] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
+- [x] Todas las respuestas de la vista son JSON aunque `Accept` pida otro tipo, y llevan `Cache-Control: no-store`. Una petición con más de 1000 parámetros responde `400 VALIDACION`. Un error inesperado responde `500 ERROR_INTERNO` sin detalles internos, con una referencia que también está en el registro.
+- [x] Cada respuesta de los tests se valida contra `openapi.yaml` (código declarado, `Content-Type` y esquema; el `405` y el `500`, que la ruta no declara, contra `Problema`), y el *helper* rechaza un cuerpo, un código o un tipo que no cumplen.
 - [x] Sin N+1: el mismo número de consultas con 1 renglón que con 12, y `v_conciliacion_existencia` vacía al terminar la prueba de integración.
 
 **Pruebas**
