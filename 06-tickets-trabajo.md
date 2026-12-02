@@ -3507,6 +3507,66 @@ Apliqué todo, solo en documentos.
 
 ---
 
+## Prompt 128 — Usuario
+
+prepara todos los archivos tocados por este encargo y haz commit
+
+---
+
+## Respuesta 128 — Claude
+
+Commit `81e693f`, con 3 archivos: `readme.md`, la guía de TK-10 y este transcript.
+
+---
+
+## Prompt 129 — Usuario
+
+/push
+
+---
+
+## Respuesta 129 — Claude
+
+Subí `81e693f` al PR #3 y lancé la revisión adversarial. El resultado fue aprobable con ajustes: 3 mayores, 5 menores y varios detalles. El CI terminó en verde.
+
+---
+
+## Prompt 130 — Usuario
+
+gracias la adversarial es acotada?
+
+---
+
+## Respuesta 130 — Claude
+
+No: fue una revisión completa de `81e693f`. La acotada solo comprueba los arreglos de una revisión anterior.
+
+- **M1:** la comprobación del paso 1 daba un fallo, porque el escenario 11 falla a propósito hasta el paso 3.
+- **M2:** un comando de OpenSpec se corría antes de archivar, cuando todavía falla.
+- **M3:** un escenario de OpenSpec no tenía test.
+
+También corregí algo que había dicho: en la copia limpia corrí solo una parte de la comprobación del paso 1. Propuse corregir todo, repetir todas las comprobaciones y hacer una revisión acotada.
+
+---
+
+## Prompt 131 — Usuario
+
+si, aplicalo
+
+---
+
+## Respuesta 131 — Claude
+
+Apliqué la propuesta. Solo cambian documentos.
+
+- **M1, M2 y M3:** corregidos. M3 suma un test que lee el contrato. Falla si se quita la regla, su código o su mensaje.
+- **Menores y detalles:** atendidos. Lo que el revisor no pudo ejecutar, lo ejecuté y era cierto.
+- **Comprobado en una copia limpia:** todos los pasos de la guía, completos. Al final, 1165 tests y los 44 e2e en verde.
+- **Un error mío, encontrado así:** agregué un caso a un test y olvidé su nombre, y los tests no cargaban. Lo corregí y repetí todo desde cero.
+- **No se corrió** la prueba con curl: se hace al implementar.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4661,7 +4721,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | Estimación | **1 punto**. Reutiliza la base de TK-05, la búsqueda ya existe y el código de la guía ya se probó. Se revisó al sacar Swagger UI y agregar el error sin lista: no cambia |
 | Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-10-api-medicamentos` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
 | Depende de | TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-03 (la búsqueda que se mueve), HB-05 (los índices, punto 6) y TK-01 (*fixtures*, punto 7), todos cerrados. Según el orden de ejecución (paso 5), va después de TK-05 y antes de la parte B de HB-10 y de TK-08, nunca en paralelo con TK-08: los 2 cambian `apps/api/` (guía, sección 1.1) |
-| Bloquea a | TK-13 (fuera del MVP). TK-08 lo espera por el orden, no porque use su código |
+| Bloquea a | TK-13 (fuera del MVP). TK-08 lo espera por el orden, y porque los 2 cambian `apps/api/` (`errores.py` ya le llega con un solo error por parámetro) |
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
@@ -4680,7 +4740,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | `ast`, de Python | 3.12 | El test que comprueba que hay una sola búsqueda por texto |
 | jsonschema y PyYAML | 4.26.0 y 6.0.4 | Validar cada respuesta contra `openapi.yaml`, con el *helper* de TK-05 |
 | Redocly CLI | La del *job* `contrato` | El contrato no cambia: 0 errores y las 2 advertencias de siempre |
-
+| Playwright | 1.65.2 | Los e2e que ya existen, sin cambios: prueban la búsqueda en el navegador |
 
 1. **Mover la búsqueda** (`apps/catalogo/selectors.py`, nuevo). `medicamentos_por_texto(q, *, activo=True)` busca por nombre comercial o principio activo. `normalizar()` pasa a `apps/expresiones.py`, e `inventario/selectors.py` la sigue exportando. Existencias da los mismos resultados con el mismo SQL.
 2. **El selector.** `buscar_medicamentos` filtra por `q`, `principio_activo`, `tipo`, `presentacion` y `activo`, y ordena por nombre (sin acentos) o por fecha de alta, en los 2 sentidos. El `id` desempata, para que la paginación no repita ni salte renglones.
@@ -4688,12 +4748,13 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
    | Parámetro | Regla | Código si no se cumple |
    |---|---|---|
-   | `q` | De 3 a 100 caracteres, con el mínimo medido sin acentos | `LONGITUD_INVALIDA` |
+   | `q` | De 3 a 100 caracteres, con el mínimo medido sin acentos; sin carácter nulo | `LONGITUD_INVALIDA` o `FORMATO_INVALIDO` |
    | `principio_activo_id`, `presentacion_id` | Entero de 1 a 2^63 − 1 | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
    | `tipo` | `GENERICO` u `ORIGINAL` | `OPCION_INVALIDA` |
-   | `activo` | `true` (por omisión) o `false` | `TIPO_INVALIDO` |
+   | `activo` | `true` (por omisión) o `false`. También se aceptan `1`, `0`, `yes` y las demás formas de DRF, como en `incluir_sin_saldo` | `TIPO_INVALIDO` |
    | `orden` | `nombre_comercial` (por omisión) o `creado_en`, con `-` delante para invertirlo | `OPCION_INVALIDA` |
-   | `pagina`, `por_pagina` | Desde 1; de 1 a 100 (20 por omisión) | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+   | `pagina` | Desde 1 (1 por omisión). Una página de más da una lista vacía | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+   | `por_pagina` | De 1 a 100 (20 por omisión) | `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
 
 4. **Un error por parámetro.** Si un parámetro falla por 2 motivos, el `400` lleva solo el primero (pendiente de TK-05). Un error de campo sin lista, que hoy rompe el manejador y da un `500`, sale como los demás (TK-08 podría lanzarlo). Los errores anidados siguen siendo de la V2.
 
@@ -4704,7 +4765,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 4. Los `EXPLAIN` de TK-03 siguen sin cambios (`lento`).
 5. La búsqueda se mueve primero, sin cambiar nada más, con los tests de antes en verde y sin editarlos.
 
-**Decisiones** (guía, sección 0.6):
+**Decisiones** (resumen; la guía las tiene todas en la sección 0.6, con otros números):
 1. Swagger UI sale a TK-13, fuera del MVP.
 2. Una ruta desconocida bajo `/api/v1/` sigue dando el `404` HTML de Django.
 3. Con `activo=false`, la búsqueda por nombre no usa su índice. Es aceptable: el catálogo tiene cientos de Medicamentos.
@@ -4713,7 +4774,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Pendientes que atiende** (`docs/tickets/pendientes.md`, sección TK-10; guía, sección 0.3): un solo error por parámetro, el error de campo sin lista que daba `500`, y el requisito de `catalogo` demasiado largo para `openspec validate --strict`. El `404` HTML de una ruta desconocida se queda igual y Swagger UI sale a TK-13.
 
-**Archivos que crea o cambia** (guía, sección 1): `apps/catalogo/selectors.py` (nuevo); `apps/expresiones.py`, `apps/inventario/selectors.py` y `apps/api/` (`serializers.py`, `views.py`, `urls.py` y `errores.py`), más los tests de abajo.
+**Archivos que crea o cambia** (guía, sección 1): `apps/catalogo/selectors.py` (nuevo); `apps/expresiones.py`, `apps/inventario/selectors.py` y `apps/api/` (`serializers.py`, `views.py`, `urls.py` y `errores.py`), más los tests de abajo y `docs/tickets/integracion.md`.
 
 **Fuera de alcance:**
 - Swagger UI y el esquema de drf-spectacular (TK-13).
@@ -4741,6 +4802,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
 - `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
 - `apps/api/tests/test_errores.py`: 2 tests, un error por parámetro y un error sin lista.
+- `apps/api/tests/test_contrato.py`: 1 test. El contrato de la V2 rechaza un Medicamento sin principios activos, con el mensaje del panel.
 - `apps/inventario/tests/test_integracion.py`: el escenario 11.
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
