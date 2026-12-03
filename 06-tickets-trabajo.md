@@ -4158,6 +4158,61 @@ Hice el commit de la guía de TK-09, su ficha y ADR-0029. TK-09 sigue sin implem
 
 ---
 
+## Prompt 171 — Usuario
+
+/push
+
+---
+
+## Respuesta 171 — Claude
+
+Subí `4d6fd97` al PR #3, con el CI en verde, y publiqué su revisión adversarial: sin bloqueantes ni mayores. Al comprobarla, una duda subió a mayor: un año inválido no mostraba su aviso en el navegador. Quedaron además 6 menores, 7 detalles y 3 dudas.
+
+---
+
+## Prompt 172 — Usuario
+
+Si corrigelo por favor.
+
+---
+
+## Respuesta 172 — Claude
+
+Corregí la guía de TK-09 y lo que dependía de ella.
+
+- **El error del año.** 2 tests nuevos con navegador fallaron sin el arreglo y pasan con `novalidate`.
+- **Los 6 menores.** Hay un test más para el menú; el texto de `no-store` dice solo lo que se cumple; la guía nombra bien los tests que pasan al inicio y reinicia `web`; HU-04 aclara el motivo, y TK-11 sabe que necesita una tabla para imprimir.
+- **Los detalles.** También, incluida la lectura del Hogar, que pasa a `apps/entidades/selectors.py`.
+- **Las dudas.** pypdf 7.2.0 sí es la última versión. Si falla la petición de un filtro, queda el reporte anterior, y está anotado como decisión. La guía comprueba la fuente antes de medir el menú.
+
+Repetí todo en la copia: 1423 tests sin navegador y 64 con navegador, en verde, y los pasos de la guía en orden. TK-09 sigue sin implementar.
+
+---
+
+## Prompt 173 — Usuario
+
+recomiendas probar manualmente antes de este commit? propoina hacerlo despues de que la adversarial pasara
+
+---
+
+## Respuesta 173 — Claude
+
+De acuerdo: la prueba manual va después de la revisión adversarial del código, porque este commit solo tiene documentos. Propuse un solo cambio: una vista previa de impresión en Firefox en cuanto los tests pasen, antes de la revisión.
+
+---
+
+## Prompt 174 — Usuario
+
+entonces prepara llos archivos y haz commit, luego push
+
+---
+
+## Respuesta 174 — Claude
+
+Hice el commit de las correcciones de la guía de TK-09 y lo subí al PR #3.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4189,7 +4244,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-08 | Backend (API) | HU-04 | 3 | TK-02, TK-05, TK-07, TK-10 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`, con el saldo calculado hacia atrás desde la Existencia de hoy) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` con un año de datos (`brin_movimiento_fecha`, sin recorrer `movimiento` completo). **Ficha completa abajo (Ticket 8) y [guía](docs/tickets/TK-08-reporte-mensual.md)** |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; el PDF se lee con pypdf en los e2e. **Ficha completa abajo (Ticket 9) y [guía](docs/tickets/TK-09-pantalla-reporte.md)** |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
-| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
+| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas. La pantalla usa una cuadrícula, así que necesita una tabla solo para imprimir (punto 14) |
 
 **Después del MVP** (no suma a los 67 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
 
@@ -4307,7 +4362,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve `anio`, `mes`, `desde`, `hasta`, `en_curso`, `generado_en`, las 2 leyendas del encabezado y, por entidad y medicamento, los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado. Lanza `MesNoComienza` o `EntidadNoExiste` (`apps/reportes/exceptions.py`), con `code`, `campo` y `mensaje` | Tests de selector y de contrato de TK-08 |
-| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | `static/css/impresion.css` y `static/js/impresion.js`, que se cargan solo en las pantallas que se imprimen, sin JavaScript en línea (ADR-0029). El botón lleva el atributo `data-imprimir`. En `templates/impresion/`: `_encabezado.html`, `_confidencial.html` y `_firmas.html`. Van dentro de una sola tabla con la clase `tabla-impresa` (y `d-print-table`): el encabezado en `thead`, la leyenda en `tfoot` y las firmas en el último renglón, para que cada hoja lleve el encabezado y la leyenda | `e2e/test_reporte.py`: el PDF de verdad, leído con pypdf |
+| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | `static/css/impresion.css` y `static/js/impresion.js`, que se cargan solo en las pantallas que se imprimen, sin JavaScript en línea (ADR-0029). El botón lleva el atributo `data-imprimir`. En `templates/impresion/`: `_encabezado.html`, `_confidencial.html` y `_firmas.html`. Van dentro de una sola tabla con la clase `tabla-impresa` (y `d-print-table`): el encabezado en `thead`, la leyenda en `tfoot` y las firmas en el último renglón, para que cada hoja lleve el encabezado y la leyenda. El detalle del conteo es una cuadrícula (ADR-0028): TK-11 necesita una tabla solo para imprimir | `e2e/test_reporte.py`: el PDF de verdad, leído con pypdf |
 | 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad o, desde TK-07, a `siguiente` si es una ruta del mismo sitio (el renglón del conteo lo usa para volver al conteo) | `test_prellenado_por_la_url`, los tests de `volver` de TK-04 y `test_siguiente_al_guardar` |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`); TK-07 le suma `FormularioHtmxMixin` y `url_segura` | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin`. Desde TK-07, también `FormularioHtmxMixin` (con HTMX, un error responde solo el formulario, y guardar responde `HX-Redirect`) y `url_segura` (el parámetro `volver`), que se mueven sin cambios desde `inventario/views.py` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL; `test_views_csrf.py` (TK-07): cada `POST` nuevo |
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
@@ -5455,16 +5510,17 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Pendientes que atiende** (guía, sección 0.3): los 3 de la sección TK-09 de `docs/tickets/pendientes.md`: los *mixins* y `no-store`, las 2 leyendas vistas en la pantalla y el recorte del nombre en el menú.
 
-**Archivos que crea o cambia** (guía, sección 1): en `apps/reportes/`, `forms.py`, `views.py`, `urls.py`, `templatetags/` y `templates/`; `templates/impresion/` (3 piezas para TK-11); `static/css/impresion.css` y `static/js/impresion.js`; `static/css/app.css`, `templates/base.html`, `config/urls.py` y `requirements-dev.txt`; más los tests de abajo.
+**Archivos que crea o cambia** (guía, sección 1): en `apps/reportes/`, `forms.py`, `views.py`, `urls.py`, `templatetags/` y `templates/`; `apps/entidades/selectors.py` (`hogar()`); `templates/impresion/` (3 piezas para TK-11); `static/css/impresion.css` y `static/js/impresion.js`; `static/css/app.css`, `templates/base.html`, `config/urls.py` y `requirements-dev.txt`; más los tests de abajo.
 
-**Decisiones** (guía, sección 0.6):
-1. La vista no pasa `hoy` al selector. Los tests usan meses que ya terminaron.
-2. Un filtro inválido no se ignora: lo que se firma debe ser lo que se pidió.
-3. El motivo de una baja se muestra con su descripción ("Consumo / administración"), como en el historial.
-4. Encabezado, aviso y firmas, dentro de la tabla.
-5. Un mes sin datos también se puede imprimir.
-6. El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
-7. pypdf, solo para pruebas. El botón tiene su ADR-0029.
+**Decisiones** (con su número en la guía, sección 0.6; el botón tiene su ADR-0029):
+- **2.** La vista no pasa `hoy` al selector. Los tests usan meses que ya terminaron.
+- **4.** Un filtro inválido no se ignora: lo que se firma debe ser lo que se pidió. Por eso el formulario lleva `novalidate`.
+- **6.** El motivo de una baja se muestra con su descripción ("Consumo / administración"), como en el historial.
+- **7.** Encabezado, aviso y firmas, dentro de la tabla.
+- **8.** Un mes sin datos también se puede imprimir.
+- **9.** El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
+- **11.** pypdf, solo para pruebas.
+- **15.** Si la petición de un filtro falla, queda el reporte anterior.
 
 **Fuera de alcance:**
 - Imprimir el conteo y la marca de borrador (TK-11).
@@ -5481,15 +5537,15 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
 - [ ] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
 - [ ] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
-- [ ] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón.
+- [ ] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón. Con el año 1999 o vacío, también en el navegador.
 - [ ] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
 - [ ] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
 - [ ] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
 - [ ] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas.
 - [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
-- [ ] Todas las respuestas llevan `no-store`, y no hay JavaScript ni estilos en línea.
+- [ ] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
 - [ ] El número de consultas no depende de cuántos renglones haya.
-- [ ] El menú muestra "Reporte" y cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
+- [ ] El menú muestra "Reporte" a los 2 grupos, y no a un usuario sin grupo. Cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
 - [ ] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
 
 **Pruebas**

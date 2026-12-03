@@ -1043,6 +1043,7 @@ Escenario: Usuario de solo lectura
   - **"Incluye correcciones"** (`incluye_correcciones`): algún movimiento del renglón en el mes es una corrección. Las cifras del renglón ya incluyen la corrección.
   - **"Corregido en un mes posterior"** (`correcciones_posteriores`): algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar. Las cifras todavía incluyen el movimiento sin corregir, y la corrección aparece en el reporte de su propio mes. Esta leyenda depende de cuándo se genera el reporte: el reporte de septiembre impreso el día del corte no la lleva, y el mismo reporte generado de nuevo después de la corrección sí; la fecha y hora de generación del encabezado distinguen las 2 hojas. En un mes en curso nunca aparece: el reporte no busca correcciones posteriores, porque el mes no ha terminado.
   - Un renglón puede llevar las 2 leyendas, y el encabezado del reporte muestra por separado cada leyenda que lleve algún renglón.
+- **El motivo de una baja** se muestra con su descripción del catálogo, como en el historial: `CONSUMO` se lee "Consumo / administración". Los escenarios de abajo lo nombran por su clave.
 - **Sin totales por entidad,** porque no se suman dosis de medicamentos distintos.
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
@@ -1140,7 +1141,7 @@ Escenario: La API devuelve lo mismo que la pantalla
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
 - Tests `lento` con un año de datos (175,200 Movimientos) en tablas de un esquema aparte, sin `enable_seqscan = off`: el reporte responde en menos de 1 segundo, también el del mes más viejo; el mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`). Con el mock no bastaría: PostgreSQL prefiere leer la tabla completa.
 - Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
-- Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
+- Un e2e con Playwright en modo impresión (`emulate_media(media="print")`) y otro que genera el PDF y lee cada hoja.
 - Revisión en la pantalla del celular y de una hoja impresa.
 
 ---

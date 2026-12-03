@@ -7,10 +7,10 @@
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 14 (impresión, para TK-11) y **consume** los puntos 4, 7, 8, 11, 13, 16 y 19.
 
 > **El código ya se probó.** Se ejecutó el 3 de diciembre de 2026 en una copia del repositorio, con su propia base de datos, siguiendo los pasos en orden:
-> - **Tests:** los nuevos y los que cambian están en verde, con cobertura del 100 % de `apps/reportes` (con ramas).
-> - **Navegador:** 62 e2e en verde, 18 de ellos nuevos. Solo se probó Chromium.
-> - **Lo que ya existía:** la suite sin los e2e dio 1421 en verde y 1 omitido. Falló 1, el escenario 13 nuevo, por un error del propio test. Se corrigió y su archivo quedó en verde.
-> - **Lo que nunca se probó:** Firefox, Safari, un celular real y una hoja en papel. Se revisan a mano (paso 5).
+> - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas).
+> - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos. Solo se probó Chromium.
+> - **Corregida el mismo día,** con la revisión de `4d6fd97` (PR #3). Lo más importante: el formulario de filtros no llevaba `novalidate`, y un año inválido no daba aviso en el navegador.
+> - **Lo que nunca se probó:** Firefox, Safari, un celular real y una hoja en papel. Firefox, el celular y el papel se revisan a mano (paso 5 y sección 5).
 
 **Resultado al terminar:**
 - **Una pantalla nueva:** `/reportes/mensual/`. Abre el mes anterior, y sus filtros cambian el reporte sin recargar la página.
@@ -87,7 +87,7 @@ La pantalla `/reportes/mensual/` DEBE (MUST) mostrar las cifras de `reporte_mens
 
 ### Requirement: Permisos y caché de la pantalla del reporte
 
-La pantalla DEBE (MUST) pedir sesión e `inventario.view_movimiento`, que tienen los 2 grupos: sin sesión lleva al login y después vuelve; sin el permiso responde `403`. NO DEBE (MUST NOT) aceptar `POST`, y todas sus respuestas DEBEN (MUST) llevar `no-store`.
+La pantalla DEBE (MUST) pedir sesión e `inventario.view_movimiento`, que tienen los 2 grupos: sin sesión lleva al login y después vuelve; sin el permiso responde `403`. NO DEBE (MUST NOT) aceptar `POST`, y tanto la pantalla como la redirección al login DEBEN (MUST) llevar `no-store`.
 
 #### Scenario: Sin sesión (HU-04)
 
@@ -172,6 +172,7 @@ Vienen de la sección TK-09 de [`pendientes.md`](pendientes.md).
 | Poner las firmas después de la tabla | Si caen en una hoja nueva, esa hoja no lleva encabezado ni aviso | Las firmas son el último renglón de la tabla |
 | Probar la impresión solo con `emulate_media` | No hay hojas: no se ve si algo se repite | El PDF, leído con pypdf |
 | Ignorar un filtro inválido, como el historial | Alguien imprime y firma "Todas las entidades" creyendo que es María | Un filtro inválido da el aviso y ningún reporte |
+| Formulario sin `novalidate` | Con un año inválido, HTMX no hace la petición ni avisa: se quedan el reporte anterior y su botón | `novalidate`, como en Existencias, y un e2e con 1999 y con el año vacío |
 | Completar el mes si solo llega el año | Sale un mes que nadie pidió | Se usa el mes anterior solo si faltan **los 2** |
 | `pagina.evaluate("a; window.print = () => ...")` en Playwright | Si el resultado es una función, Playwright la ejecuta: cuenta una impresión de más | Envuélvelo: `"() => { ... }"` |
 | Buscar el texto "Imprimir" o una cifra sin decir dónde | La tabla y las tarjetas están las 2 en el HTML | Los tests buscan por `data-test`, dentro de la tabla o de las tarjetas |
@@ -193,13 +194,15 @@ Vienen de la sección TK-09 de [`pendientes.md`](pendientes.md).
 12. **Los nombres de los meses salen de `conteos_extras`** (punto 19), para no tenerlos 2 veces.
 13. **El año va de 2020 a 2100, como en la API.** Los 2 números se repiten en `reportes/forms.py`: importar de `api` pondría a la pantalla a depender de la API.
 14. **La marca "Borrador" del conteo no va aquí:** es de TK-11.
+15. **Si la petición de un filtro falla** (sin red o error del servidor), queda el reporte anterior, sin aviso, como en las demás pantallas con filtros. El encabezado dice siempre el mes que de verdad se ve, también en la hoja.
+16. **El Hogar se lee con `hogar()`,** en `apps/entidades/selectors.py`, porque TK-11 también lo necesita. Los motivos solo los usa esta vista.
 
 ### 0.7 Cómo funciona una petición (lee esto antes de programar)
 
 ```
 GET /reportes/mensual/?mes=9&anio=2026&entidad=101
    │
-   ├─ SinCacheMixin: no-store en todas las respuestas
+   ├─ SinCacheMixin: no-store en la pantalla y en la redirección al login
    ├─ ¿sin sesión?   → login, y después vuelve aquí (con HTMX, HX-Redirect)
    ├─ ¿sin view_movimiento? → 403
    ├─ ¿faltan mes y anio? → el mes anterior
@@ -218,6 +221,7 @@ GET /reportes/mensual/?mes=9&anio=2026&entidad=101
 | `app/apps/reportes/forms.py` | **Nuevo.** Los filtros y `mes_anterior` |
 | `app/apps/reportes/templatetags/__init__.py`, `reportes_extras.py` | **Nuevos.** 3 filtros de formato |
 | `app/apps/reportes/views.py`, `urls.py` | **Nuevos.** La vista y su ruta |
+| `app/apps/entidades/selectors.py` | **Nuevo.** `hogar()`, también para TK-11 |
 | `app/apps/reportes/templates/reportes/` | **Nuevos:** `mensual.html` (página), `_reporte.html` (lo que cambia HTMX), `_encabezado.html` y `_leyendas.html` |
 | `app/templates/impresion/` | **Nuevos,** para TK-11 también: `_encabezado.html`, `_confidencial.html` y `_firmas.html` |
 | `app/static/css/impresion.css`, `app/static/js/impresion.js` | **Nuevos.** La hoja y el botón (punto 14) |
@@ -284,7 +288,7 @@ dtest apps/reportes/tests/test_templatetags.py -q       # 1 error: No module nam
 dtest apps/reportes/tests/test_views_mensual.py -q      # 1 error: cannot import name 'views'
 dtest apps/inventario/tests/test_views_sin_cache.py -q  # 3 failed, 29 passed
 dtest apps/inventario/tests/test_integracion.py -q      # 1 failed, 12 passed
-e2e e2e/test_reporte.py                                 # 16 failed, 2 passed
+e2e e2e/test_reporte.py                                 # 18 failed, 2 passed
 ```
 
 Así avanza con cada paso (comprobado en una copia limpia):
@@ -293,12 +297,12 @@ Así avanza con cada paso (comprobado en una copia limpia):
 |---|---|---|---|---|---|
 | `test_formularios.py` | Error | **23 pasan** | 23 | 23 | 23 |
 | `test_templatetags.py` | Error | **5 pasan** | 5 | 5 | 5 |
-| `test_views_mensual.py` | Error | Error | 54 pasan, 2 fallan | Igual | **56 pasan** |
+| `test_views_mensual.py` | Error | Error | 54 pasan, 3 fallan | Igual | **57 pasan** |
 | `test_views_sin_cache.py` | 29 pasan, 3 fallan | Igual | **32 pasan** | 32 | 32 |
 | `test_integracion.py` | 12 pasan, 1 falla | Igual | **13 pasan** | 13 | 13 |
-| `e2e/test_reporte.py` | 2 pasan, 16 fallan | Igual | 3 pasan, 15 fallan | 10 pasan, 8 fallan | **18 pasan** |
+| `e2e/test_reporte.py` | 2 pasan, 18 fallan | Igual | 5 pasan, 15 fallan | 12 pasan, 8 fallan | **20 pasan** |
 
-Los 2 e2e que pasan desde el inicio son de regresión: el menú colapsado a 390 y 768 px ya cabía. Los 2 de `test_views_mensual.py` que fallan hasta el paso 4 buscan la entrada "Reporte" del menú.
+Los 2 e2e que pasan desde el inicio son de regresión: el menú colapsado a 390 px y el nombre normal a 1400 px ya cabían. Los 3 de `test_views_mensual.py` que fallan hasta el paso 4 buscan la entrada "Reporte" del menú.
 
 ### Paso 1. Los filtros y el formato (≈ 20 min)
 
@@ -408,7 +412,20 @@ def por_descripcion(bajas_por_motivo, motivos) -> list[tuple]:
 
 ### Paso 2. La vista y las plantillas (≈ 60 min)
 
-1. Crea `app/apps/reportes/views.py`:
+1. Crea `app/apps/entidades/selectors.py`:
+
+```python
+"""Lecturas de las Entidades que usan varias pantallas (solo leen)."""
+
+from .models import Entidad
+
+
+def hogar() -> Entidad:
+    """El Hogar: existe siempre y es uno solo (lo crea una migración, HB-06)."""
+    return Entidad.objects.get(tipo=Entidad.Tipo.HOGAR)
+```
+
+   Y `app/apps/reportes/views.py`:
 
 ```python
 """Pantalla del reporte mensual (TK-09, HU-04). Solo lee: las cifras son las de
@@ -417,7 +434,7 @@ reporte_mensual (punto de integración 13), las mismas de GET /api/v1/reportes/m
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.views.generic import TemplateView
 
-from apps.entidades.models import Entidad
+from apps.entidades.selectors import hogar
 from apps.inventario.models import MotivoBaja
 from apps.vistas import HtmxLoginMixin, SinCacheMixin
 
@@ -465,7 +482,7 @@ class ReporteMensualView(
         return contexto | {
             "reporte": reporte,
             "entidad": entidad,
-            "hogar": Entidad.objects.get(tipo=Entidad.Tipo.HOGAR),
+            "hogar": hogar(),
             # bajas_por_motivo trae las claves; la pantalla dice la descripción, como el historial
             "motivos": dict(MotivoBaja.objects.values_list("clave", "descripcion")),
         }
@@ -710,7 +727,8 @@ urlpatterns = [
 {% block content %}
   <h1 class="h3 mb-3 d-print-none">Reporte mensual</h1>
   {# Al cambiar un filtro, HTMX pide solo el reporte y pone los filtros en la URL; sin #}
-  {# JavaScript, el botón de noscript envía el formulario y llega la página completa #}
+  {# JavaScript, el botón de noscript envía el formulario y llega la página completa. #}
+  {# novalidate: el servidor avisa de un año inválido; HTMX no debe frenar la petición #}
   <form id="filtro-reporte"
         method="get"
         action="{% url 'reportes:mensual' %}"
@@ -719,7 +737,8 @@ urlpatterns = [
         hx-target="#reporte"
         hx-push-url="true"
         hx-sync="this:replace"
-        hx-trigger="change, submit">
+        hx-trigger="change, submit"
+        novalidate>
     <div class="col-6 col-md-3">
       <label for="{{ form.mes.id_for_label }}" class="form-label">{{ form.mes.label }}</label>
       {{ form.mes }}
@@ -745,7 +764,7 @@ urlpatterns = [
 {% endblock %}
 ```
 
-6. Abre `https://localhost/reportes/mensual/?anio=2026&mes=9`. Ya se ven las cifras. La hoja impresa aún no sale bien: falta el paso 3.
+6. Reinicia `web`, porque no nota solo los archivos nuevos: `docker compose restart web`. Después abre `https://localhost/reportes/mensual/?anio=2026&mes=9`. Ya se ven las cifras. La hoja impresa aún no sale bien: falta el paso 3.
 
 ### Paso 3. La hoja impresa y el botón (≈ 30 min)
 
@@ -821,7 +840,7 @@ urlpatterns = [
 
 ```js
 // Botón "Imprimir" (TK-09; punto de integración 14): abre el diálogo del navegador. Escucha en
-// document para que sirva también con lo que reemplaza HTMX. Sin JavaScript en línea (ADR-0002).
+// document para que sirva también con lo que reemplaza HTMX. Sin JavaScript en línea (ADR-0029).
 document.addEventListener("click", function (evento) {
   if (evento.target.closest("[data-imprimir]")) {
     window.print();
@@ -868,7 +887,7 @@ document.addEventListener("click", function (evento) {
 }
 ```
 
-3. `dj collectstatic --noinput` y mira el menú a 390, 1200 y 1400 px.
+3. `docker compose restart web`, `dj collectstatic --noinput` y mira el menú a 390, 1200 y 1400 px.
 
 ### Paso 5. Verde, verificación y documentos (≈ 40 min)
 
@@ -920,7 +939,8 @@ El rojo esperado está en el paso 0.
 | En el celular, sin desplazamiento horizontal | `test_el_reporte_en_el_celular` |
 | Sin sesión | `test_sin_sesion_va_al_login_y_vuelve_al_reporte` |
 | La API devuelve lo mismo | `test_da_lo_mismo_que_la_api` |
-| Permisos de los 2 grupos | `test_la_ven_los_2_grupos`, `test_sin_grupo_responde_403` |
+| Permisos de los 2 grupos | `test_la_ven_los_2_grupos`, `test_sin_grupo_responde_403`, `test_el_menu_no_muestra_el_reporte_sin_permiso` |
+| Un año inválido, en el navegador | `test_un_anio_invalido_avisa_y_quita_el_reporte` |
 
 ### 3.1 `apps/reportes/tests/test_formularios.py` (nuevo)
 
@@ -1098,6 +1118,8 @@ from decimal import Decimal
 
 import pytest
 from django.db import connection
+from django.template.loader import render_to_string
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -1222,6 +1244,18 @@ def test_sin_grupo_responde_403(client, como_app_user):
     )
     client.force_login(Usuario.objects.get(username="consulta.demo"))
     assert pedir(client, 2026, 9).status_code == 403
+
+
+def test_el_menu_no_muestra_el_reporte_sin_permiso(como_app_user):
+    def barra(usuario):
+        peticion = RequestFactory().get("/")
+        peticion.user = usuario
+        return render_to_string("base.html", request=peticion)
+
+    sin_grupo = Usuario.objects.create_user("prueba.sin.grupo", password="Prueba-sin-grupo-2026")
+    enlace = f'href="{reverse("reportes:mensual")}"'
+    assert enlace in barra(como_app_user.operador)  # control
+    assert enlace not in barra(sin_grupo)
 
 
 def test_sin_sesion_va_al_login_y_vuelve_al_reporte(client, como_app_user):
@@ -1825,6 +1859,25 @@ def test_filtros_en_vivo(pagina_operador, live_server, demo_e2e):  # noqa: F811
     expect(pagina.get_by_label("Año")).to_have_value("2026")
 
 
+@pytest.mark.parametrize("anio", ["1999", ""], ids=["1999", "vacio"])
+def test_un_anio_invalido_avisa_y_quita_el_reporte(pagina_operador, live_server, demo_e2e, anio):  # noqa: F811
+    # El formulario lleva novalidate: sin él, HTMX no envía un año inválido y se quedan a la vista
+    # el reporte anterior y su botón, sin ningún aviso
+    pagina = pagina_operador
+    abrir(pagina, live_server, SEPTIEMBRE)
+    expect(pagina.locator("#imprimir")).to_be_visible()
+    pagina.get_by_label("Año").fill(anio)
+    pagina.get_by_label("Año").press("Tab")
+    aviso = pagina.locator('[data-test="error-anio"]')
+    expect(aviso).to_have_text("Escribe un año de 2020 a 2100.")
+    expect(tabla(pagina)).to_have_count(0)
+    expect(pagina.locator("#imprimir")).to_have_count(0)
+    # Al corregir el año, vuelve el reporte
+    pagina.get_by_label("Año").fill("2026")
+    pagina.get_by_label("Año").press("Tab")
+    expect(tabla(pagina)).to_be_visible()
+
+
 def test_el_reporte_en_el_celular(pagina_operador, live_server, demo_e2e):  # noqa: F811
     pagina = pagina_operador
     pagina.set_viewport_size({"width": 390, "height": 844})
@@ -2002,8 +2055,15 @@ def pagina_nombre_largo(page, live_server, datos_demo):
         is_staff=True,
     )
     usuario.groups.add(Group.objects.get(name="Lectura y escritura"))
+    errores = []
+    page.on("pageerror", lambda error: errores.append(str(error)))
+    page.on(
+        "console",
+        lambda m: errores.append(m.text) if "Content Security Policy" in m.text else None,
+    )
     entrar(page, live_server, "prueba.reporte", CONTRASENA)
-    return page
+    yield page
+    assert errores == []
 
 
 @pytest.mark.parametrize("ancho", [1200, 1280, 1399, 1400, 1600])
@@ -2219,12 +2279,16 @@ El 3 de diciembre se puso un error a propósito en el código, uno a la vez, y s
 | Recibidas y enviadas al revés | Al menos 1 de vista |
 | Leyendas cruzadas, o sin leyendas en la tabla o en las tarjetas | Al menos 1 de vista |
 | Una consulta más por renglón | Al menos 1 de vista |
+| Formulario sin `novalidate` | 2 e2e |
+| "Reporte" en el menú sin pedir permiso | 1 de vista |
 
 "Al menos 1": para ir más rápido, esas pruebas se detenían en el primer test que fallaba.
 
 **Total:** se pusieron 64 errores y los tests descubrieron 62. Los otros 2 cambiaron el código de esta guía:
 - **Renglones partidos:** ningún test lo cuidaba. Se agregó `test_ningun_renglon_se_parte_entre_2_hojas`.
 - **`flex-shrink: 0` en el menú:** quitarlo no cambiaba nada. Se borró esa regla.
+
+Los 2 últimos de la tabla se agregaron después, con la revisión de `4d6fd97`, y no cuentan en los 64.
 
 Al implementar, repite 3 de estos errores y deja el código como estaba.
 
@@ -2267,8 +2331,9 @@ dtest -q -m "not e2e"                        # todo en verde
 dtest apps/reportes -m "not lento" --cov=apps.reportes --cov-branch --cov-report=term-missing --cov-fail-under=100
 dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
-# 4. Los e2e, con la fuente del CI (sección 0.2)
-e2e e2e/test_reporte.py                      # 18 en verde
+# 4. Los e2e, con la fuente del CI (sección 0.2). Con otra fuente, el e2e del menú no prueba lo que debe
+docker compose exec web fc-match system-ui   # DejaVuSans.ttf
+e2e e2e/test_reporte.py                      # 20 en verde
 make e2e                                     # todo en verde
 
 # 5. Solo lee, y nada en línea. --untracked: los archivos nuevos aún no están en el índice
@@ -2296,10 +2361,10 @@ openspec validate --specs --strict           # sin errores nuevos
 | 1. Menú → "Reporte" | Abre el mes anterior, "Todas las entidades" |
 | 2. Septiembre, 2026, María | Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2 |
 | 3. Octubre | Metformina y el encabezado dicen "Incluye correcciones" |
-| 4. Año 2100 | "El mes aún no comienza." y ningún reporte |
+| 4. Año 2100 y, después, 1999 | "El mes aún no comienza." y, después, "Escribe un año de 2020 a 2100." Ningún reporte |
 | 5. Septiembre, "Todas las entidades", "Imprimir" | La vista previa, en carta vertical, sin menú ni filtros |
 | 6. Lo mismo en el celular | La pantalla, con tarjetas; la vista previa, con la tabla |
-| 7. Lo mismo en Firefox | Encabezado y aviso en cada hoja (no se probó antes: ver `pendientes.md`) |
+| 7. Lo mismo en Firefox | Encabezado y aviso en cada hoja (es la primera vez que se prueba en Firefox) |
 | 8. Una hoja en blanco y negro | Las leyendas se leen, con borde |
 
 ---
@@ -2312,7 +2377,7 @@ openspec validate --specs --strict           # sin errores nuevos
 - [ ] La prueba a mano, con el celular y la hoja impresa, anotada.
 - [ ] Todos los criterios de aceptación del ticket están marcados.
 - [ ] Los pendientes de la sección 0.3, atendidos.
-- [ ] El PR avisa del punto 14 a TK-11: las 3 piezas de `templates/impresion/`, `impresion.css`, `impresion.js` y cómo se usan.
+- [ ] El PR avisa del punto 14 a TK-11: las 3 piezas de `templates/impresion/`, `impresion.css`, `impresion.js` y cómo se usan. También avisa que el conteo es una cuadrícula (ADR-0028), así que TK-11 necesita una tabla solo para imprimir.
 
 ## 7. Si te bloqueas
 
@@ -2321,6 +2386,8 @@ openspec validate --specs --strict           # sin errores nuevos
 | `'reportes_extras' is not a registered tag library` | Falta `templatetags/__init__.py`, o no se reinició `web` | Paso 1 |
 | `'reportes' is not a registered namespace` | Falta la línea en `config/urls.py` | Paso 2 |
 | `'NoneType' object has no attribute 'activa'` | `con_estado` no contempla "Todas las entidades" | Compara con el paso 1 |
+| 404 en `/reportes/mensual/`, o el menú no cambia | `web` sigue con el código anterior | `docker compose restart web` |
+| Un año inválido no da aviso | Falta `novalidate` en el formulario | Paso 2, `mensual.html` |
 | La hoja sale vacía | Falta `d-print-table` en la tabla | Paso 2, `_reporte.html` |
 | El encabezado sale solo en la primera hoja | Falta `break-inside: avoid` en `thead`, o el encabezado creció demasiado | Paso 3. Chromium repite el encabezado solo si no es muy alto |
 | El botón no hace nada | `impresion.js` no se cargó, o falta `collectstatic` | Paso 3 |
