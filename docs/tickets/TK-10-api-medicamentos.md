@@ -6,7 +6,9 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 21 (la búsqueda por texto del catálogo) y **consume** los puntos 4, 6, 7 y 20, y el escenario 11 también el 2 y el 8. Del punto 20 cambia 1 cosa: cada parámetro da un solo error. Cambia por dentro el punto 9 (`buscar_existencias`), sin cambiar su firma ni sus resultados. Amplía la prueba de integración de [`integracion.md`](integracion.md) con el escenario 11.
 
-> ✅ **Ticket implementado el 2 de diciembre de 2026** (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones. Esta vez sí se corrieron `verificar.py` y la prueba de humo con curl. Falta la revisión en el PR #3.
+> ✅ **Ticket implementado el 2 de diciembre de 2026** (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones. Esta vez sí se corrieron `verificar.py` y la prueba de humo con curl.
+>
+> ✅ **Ticket cerrado el 2 de diciembre de 2026** (`2a78ed1`, `e230e75` y `01c6ac2`), con el CI de `01c6ac2` en verde. La revisión se atendió en el cambio `tk-10-ajustes-revision`, que agregó tests a 3 archivos y cambió `_errores_de_campo`: los errores sin campo salen todos.
 
 > ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, paso por paso, en una copia limpia de `81e693f` con su propia base de pruebas. La copia está fuera del repositorio.
 >
@@ -1498,16 +1500,16 @@ $CURL -b "$JAR" -D - -o /dev/null "$BASE/api/v1/medicamentos" | grep -i "^cache-
 ## 6. Lista para el *pull request*
 
 - [x] Todos los comandos de la sección 5 dan el resultado esperado.
-- [ ] Los tests `lento` pasan antes y después, con su salida en el PR.
+- [x] Los tests `lento` pasan antes y después, con su salida en el PR.
 - [x] Las 3 primeras roturas a propósito de la sección 0.4 y las 3 del contrato (sección 3.5) se repitieron, y los tests fallaron como dice cada tabla. `openapi.yaml` quedó como estaba.
 - [x] Después de archivar, `openspec validate --specs --strict` pasa las 8 specs.
 - [x] Ningún test que ya existía se editó: a `test_errores.py` solo se le agregaron 2; a `test_contrato.py`, 1 y sus imports, y a `test_integracion.py`, el escenario 11.
-- [ ] La definición de hecho común y la del ticket se cumplen.
-- [ ] La descripción del PR incluye la salida de la cobertura y de la prueba de humo.
+- [x] La definición de hecho común y la del ticket se cumplen.
+- [x] La descripción del PR incluye la salida de la cobertura y de la prueba de humo.
 - [x] Los documentos de la tabla del paso 4 están al día.
 - [x] Todos los criterios de aceptación del ticket (readme, sección 6, Ticket 10) están marcados.
 - [x] Los pendientes de la sección 0.3, atendidos o movidos.
-- [ ] El PR avisa del punto 21 a quien use `buscar_existencias` (punto 9), y del cambio del punto 20 a TK-08: un solo error por parámetro, con lista o sin ella.
+- [x] El PR avisa del punto 21 a quien use `buscar_existencias` (punto 9), y del cambio del punto 20 a TK-08: un solo error por parámetro, con lista o sin ella.
 
 ## 7. Si te bloqueas
 

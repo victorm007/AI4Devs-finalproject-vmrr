@@ -49,7 +49,16 @@ Sin pendientes. Los 12 de su tabla 0.4, los 2 de su sección 1.2 y los 4 que dej
 - **Al tocar el archivo:** pasa allí el *docstring* de `conteos/services.py` ("sin *deadlocks* posibles").
 - **N2 de la revisión de `d54807e`:** quedan 2 escenarios "Usuario de solo lectura (HU-03)" en requisitos distintos. La justificación de `tk-07-ajustes-revision-2` ("un escenario MODIFIED no se renombra") era incorrecta: un bloque `MODIFIED` reemplaza los escenarios, así que se podían renombrar. No se renombran, porque cambiaría su referencia en los tests y en el transcript sin otro beneficio (revisión acotada de `587f388`).
 
-## TK-08 · Reporte mensual: selector y API (sin guía todavía)
+## TK-08 · Reporte mensual: selector y API (guía escrita, sin commit)
+
+**Recordatorio (2 de diciembre de 2026): qué hacer con la guía de TK-08.** La guía (`TK-08-reporte-mensual.md`) ya está escrita, pero aún no está en el repositorio. Se escribió antes de que TK-10 cerrara. Antes de programar, en este orden:
+1. **Correr sus tests sobre el código de TK-10** (`01c6ac2` o posterior), en una copia. Aún no se ha hecho. Los e2e y la prueba con curl tampoco se han corrido; van al implementar.
+2. **Sumar `reportes/selectors.py`** a la lista de `test_una_sola_busqueda_por_texto`, en los tests de la guía. Sin eso, ese test falla (última columna de la primera fila de abajo).
+3. **Revisar 2 cambios de TK-10:** los errores sin campo salen todos, y el orden de `errores[]` no es parte del contrato.
+4. **Actualizar los números:** los totales de tests de la guía son de antes de TK-10. Con TK-10 cerrado, la suite sin los e2e tiene 1219 en verde y 1 omitido.
+5. **Aplicar la sección 8 de la guía.** TK-08 pasa de 2 a 3 puntos: MVP, de 66 a 67; EP-04, de 17 a 18; HU-04, de 5 a 6, y lo pendiente, de 12 a 13 (11 sin HU-05).
+6. **Cuidado al quitar esta sección,** como pide la guía: la fila de `test_una_sola_busqueda_por_texto` es nueva y la guía no la conoce. Pásala antes a la guía.
+7. **Hacer commit de la guía.** Después se borra su sección 8 y se implementa con `implementar-ticket`. En el plan, la parte B de HB-10 va antes.
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|

@@ -3728,6 +3728,46 @@ Corregí los documentos, sin tocar código ni tests:
 
 ---
 
+## Prompt 143 — Usuario
+
+prepara todos los archivos de este encargo y luego haz commit
+
+---
+
+## Respuesta 143 — Claude
+
+Hice el commit `01c6ac2`, solo de documentos.
+
+---
+
+## Prompt 144 — Usuario
+
+/push
+
+---
+
+## Respuesta 144 — Claude
+
+Subí `01c6ac2` al PR #3. El push canceló la corrida anterior del CI, y la nueva terminó con los 8 *jobs* en verde, con los e2e.
+
+---
+
+## Prompt 145 — Usuario
+
+cierra el TK-10, luego haz commit y push. Finalmente deja un recordatorio de que hacer para la guia TK-08
+
+---
+
+## Respuesta 145 — Claude
+
+Cerré TK-10, con el CI de `01c6ac2` en verde. Solo cambiaron documentos:
+
+- **Avance:** 17 tickets y 54 puntos terminados; HU-02 está completa. Quedan 4 tickets con 12 puntos.
+- **Casillas:** quedaron marcadas las de la ficha y las de la guía. La descripción del PR lleva la parte de TK-10.
+- **Recordatorio de TK-08:** 7 pasos en `pendientes.md`, sección TK-08. No toqué la guía, que es de otra sesión.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3832,10 +3872,10 @@ flowchart LR
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
 4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va ahora, antes de TK-07 (paso 5).
-5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 están cerrados):
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 y TK-10 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre, y TK-10 se implementó el mismo día y está en revisión: al cerrarse completa HU-02.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
+   3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -4886,7 +4926,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones de la guía. Cobertura con ramas: 99.62 % de `apps/api` y `catalogo/selectors.py` juntos, y 100 % de `catalogo/selectors.py` solo. Los tests `lento` están en verde antes (11) y después (13). Las 3 primeras roturas de la guía y las 3 del contrato hicieron fallar los tests, y el código quedó como estaba. La salida de la prueba de humo y el aviso de los puntos 20 y 21 están en el PR #3. La revisión de `2a78ed1` (aprobable, 0 bloqueantes, 0 mayores, 5 menores y 6 detalles) se atendió en el cambio `tk-10-ajustes-revision`: los errores sin campo salen todos, la búsqueda única tiene salvaguardas más amplias y los casos límite de los parámetros tienen test. Con ese cambio, `apps/api` sola tiene 99.57 % de cobertura con ramas. Los detalles 1 y 5 están en `pendientes.md`, "Al tocar el archivo". Falta la revisión acotada de ese cambio y cerrar el ticket.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones de la guía. Cobertura con ramas: 99.62 % de `apps/api` y `catalogo/selectors.py` juntos, y 100 % de `catalogo/selectors.py` solo. Los tests `lento` están en verde antes (11) y después (13). Las 3 primeras roturas de la guía y las 3 del contrato hicieron fallar los tests, y el código quedó como estaba. La salida de la prueba de humo y el aviso de los puntos 20 y 21 están en el PR #3. La revisión de `2a78ed1` (aprobable, 0 bloqueantes, 0 mayores, 5 menores y 6 detalles) se atendió en el cambio `tk-10-ajustes-revision`: los errores sin campo salen todos, la búsqueda única tiene salvaguardas más amplias y los casos límite de los parámetros tienen test. Con ese cambio, `apps/api` sola tiene 99.57 % de cobertura con ramas. Los detalles 1 y 5 están en `pendientes.md`, "Al tocar el archivo". La revisión acotada de `e230e75` (aprobable, 0 bloqueantes, 0 mayores, 2 menores y 5 detalles) se atendió en `01c6ac2`. **Cerrado el 2 de diciembre de 2026,** con el CI de `01c6ac2` en verde.
 
 **Contexto.** Es la segunda de las 3 consultas de la API. Busca en el catálogo: por ejemplo, `?q=paracetamol` encuentra Paracetamol, y también Tempra, porque ese es su principio activo. La búsqueda por texto ya existe (TK-03), pero vive en `inventario`. Este ticket la mueve a `catalogo`, para que las 3 consultas que la usan compartan el mismo código.
 
@@ -4970,8 +5010,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Los tests `lento` en verde antes y después, con su salida en el PR (el CI del PR no los corre, y el nocturno no corre en esta rama).
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Los tests `lento` en verde antes y después, con su salida en el PR (el CI del PR no los corre, y el nocturno no corre en esta rama).
 - [x] Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas.
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [x] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
