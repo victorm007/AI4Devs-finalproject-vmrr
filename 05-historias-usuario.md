@@ -583,7 +583,7 @@ Corregí la fila de TK-09 en `docs/tickets/pendientes.md`. Ahora pide decidir en
 
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
-| HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 5 |
+| HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 6 |
 | HU-05 | Imprimir un conteo cerrado | Lo que se encontró en el anaquel queda archivado en papel, firmado por quien contó | *Could* | 2 |
 
 **Habilitadores** (necesarios, pero sin valor por sí solos, así que no se cuentan como historias principales): inicio de sesión con los 2 niveles de acceso, catálogo de medicamentos y alta de residentes. En el MVP se operan desde el panel `/admin/` de Django (ver más abajo).
@@ -599,9 +599,9 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
 | **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
-| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 17 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
+| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 18 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **66** | | |
+| **Total** | | | | **67** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -693,15 +693,15 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
 | 5–6 | **HU-03** (servicio del conteo, captura, diferencias y cierre) | 10 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
-| 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
+| 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 6 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 67 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 2 de diciembre de 2026:**
 - **Terminado:** 17 tickets (HB-01 a HB-09, TK-01 a TK-07 y TK-10), con 54 puntos. HU-02 está completa.
-- **Pendiente:** 4 tickets con 12 puntos (10 sin HU-05): HB-10, con su parte A ya hecha, TK-08, TK-09 y TK-11.
-- **Ritmo:** el 1 y el 2 de diciembre se terminaron 3 tickets, TK-07, TK-05 y TK-10, con 8 puntos: unos 4 por día. A ese ritmo caben de 12 a 16 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 12 pendientes. El plan queda justo.
+- **Pendiente:** 4 tickets con 13 puntos (11 sin HU-05): HB-10, con su parte A ya hecha, TK-08, TK-09 y TK-11. TK-08 pasó de 2 a 3 puntos al escribir su guía.
+- **Ritmo:** el 1 y el 2 de diciembre se terminaron 3 tickets, TK-07, TK-05 y TK-10, con 8 puntos: unos 4 por día. A ese ritmo caben de 12 a 16 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 13 pendientes. El plan queda justo.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
@@ -1028,7 +1028,7 @@ Escenario: Usuario de solo lectura
 |---|---|
 | Épica | EP-04 · Conteos físicos y reportes para la dirección |
 | Prioridad | *Should* |
-| Estimación | 5 puntos (TK-08 y TK-09) |
+| Estimación | 6 puntos (TK-08, 3, y TK-09, 3) |
 | Funcionalidades | 6 (reporte mensual en pantalla e imprimible) de la sección 1.2 |
 | Depende de | HU-01 (sin movimientos no hay reporte) y TK-05 (manejador de errores Problem Details y *helper* de los tests de contrato) |
 | Módulo | `reportes` (selector `reporte_mensual` y pantalla `/reportes/mensual/`) y `api` (`GET /api/v1/reportes/mensual`, sección 4.5) |
@@ -1126,7 +1126,7 @@ Escenario: La API devuelve lo mismo que la pantalla
   Y con entidad_id=999 recibo 404, y sin sesión, 401
 ```
 
-**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
+**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. El saldo se calcula hacia atrás, desde la Existencia de hoy: un mes viejo lee los Movimientos desde entonces. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
 
 **Definición de terminado:**
 - Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso (`hoy` del 19 de octubre de 2026) igual a `existencia.saldo`.
@@ -1138,7 +1138,7 @@ Escenario: La API devuelve lo mismo que la pantalla
   - La frontera: una corrección del último día del mes a las 23:30 en la hora del hogar no es posterior, y una del día 1 a las 00:00 sí. En UTC, la de las 23:30 del 31 de octubre ya cae el 1 de noviembre a las 05:30: por eso la comparación se hace en la hora del hogar.
 - Test de la frontera del mes en `America/Mexico_City`.
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
-- Un test `lento` con `EXPLAIN` y `SET LOCAL enable_seqscan = off`, como los de TK-03, porque con el mock PostgreSQL prefiere leer la tabla completa: el período usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`).
+- Tests `lento` con un año de datos (175,200 Movimientos) en tablas de un esquema aparte, sin `enable_seqscan = off`: el reporte responde en menos de 1 segundo, también el del mes más viejo; el mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`). Con el mock no bastaría: PostgreSQL prefiere leer la tabla completa.
 - Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
 - Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
 - Revisión en la pantalla del celular y de una hoja impresa.

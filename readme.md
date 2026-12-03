@@ -1997,7 +1997,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 
 #### 4.7. Implementación
 
-- **MVP:** 3 vistas de Django REST Framework de solo lectura (`ListAPIView`), con `SessionAuthentication` y el permiso `IsAuthenticated`. Las consultas son las de la sección 3.3 y reusan los mismos índices.
+- **MVP:** 3 vistas de Django REST Framework de solo lectura, con `SessionAuthentication` y el permiso `IsAuthenticated`. Las 2 primeras son `ListAPIView`; `/reportes/mensual` es `APIView`, porque no se pagina. Las consultas son las de la sección 3.3 y reusan los mismos índices.
 - **Un `EXCEPTION_HANDLER` propio** traduce las excepciones a Problem Details: `ValidationError` → `400 VALIDACION`, `NotAuthenticated` → `401`, `NotFound` → `404`, `MethodNotAllowed` → `405`.
 - **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 17 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
 - **V2:** las operaciones marcadas `V2` se implementan sobre la misma capa `services.py`. Las vistas de la API serán delgadas y aplicarán las mismas reglas que las pantallas web.
@@ -2023,7 +2023,7 @@ Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, correcc
 
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
-| HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 5 |
+| HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 6 |
 | HU-05 | Imprimir un conteo cerrado | Lo que se encontró en el anaquel queda archivado en papel, firmado por quien contó | *Could* | 2 |
 
 **Habilitadores** (necesarios, pero sin valor por sí solos, así que no se cuentan como historias principales): inicio de sesión con los 2 niveles de acceso, catálogo de medicamentos y alta de residentes. En el MVP se operan desde el panel `/admin/` de Django (ver más abajo).
@@ -2039,9 +2039,9 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
 | **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
-| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 17 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
+| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 18 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **66** | | |
+| **Total** | | | | **67** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -2133,15 +2133,15 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 4–5 | **HU-02** (pantalla con filtros HTMX, `GET /existencias` y `GET /medicamentos`) | 6 |
 | 5–6 | **HU-03** (servicio del conteo, captura, diferencias y cierre) | 10 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
-| 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 5 |
+| 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 6 |
 | 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 67 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 2 de diciembre de 2026:**
 - **Terminado:** 17 tickets (HB-01 a HB-09, TK-01 a TK-07 y TK-10), con 54 puntos. HU-02 está completa.
-- **Pendiente:** 4 tickets con 12 puntos (10 sin HU-05): HB-10, con su parte A ya hecha, TK-08, TK-09 y TK-11.
-- **Ritmo:** el 1 y el 2 de diciembre se terminaron 3 tickets, TK-07, TK-05 y TK-10, con 8 puntos: unos 4 por día. A ese ritmo caben de 12 a 16 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 12 pendientes. El plan queda justo.
+- **Pendiente:** 4 tickets con 13 puntos (11 sin HU-05): HB-10, con su parte A ya hecha, TK-08, TK-09 y TK-11. TK-08 pasó de 2 a 3 puntos al escribir su guía.
+- **Ritmo:** el 1 y el 2 de diciembre se terminaron 3 tickets, TK-07, TK-05 y TK-10, con 8 puntos: unos 4 por día. A ese ritmo caben de 12 a 16 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 13 pendientes. El plan queda justo.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
@@ -2468,7 +2468,7 @@ Escenario: Usuario de solo lectura
 |---|---|
 | Épica | EP-04 · Conteos físicos y reportes para la dirección |
 | Prioridad | *Should* |
-| Estimación | 5 puntos (TK-08 y TK-09) |
+| Estimación | 6 puntos (TK-08, 3, y TK-09, 3) |
 | Funcionalidades | 6 (reporte mensual en pantalla e imprimible) de la sección 1.2 |
 | Depende de | HU-01 (sin movimientos no hay reporte) y TK-05 (manejador de errores Problem Details y *helper* de los tests de contrato) |
 | Módulo | `reportes` (selector `reporte_mensual` y pantalla `/reportes/mensual/`) y `api` (`GET /api/v1/reportes/mensual`, sección 4.5) |
@@ -2566,7 +2566,7 @@ Escenario: La API devuelve lo mismo que la pantalla
   Y con entidad_id=999 recibo 404, y sin sesión, 401
 ```
 
-**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
+**Requisitos no funcionales:** responde en menos de 1 segundo con un año de datos (175,000 movimientos, sección 3.3), porque la consulta usa `brin_movimiento_fecha` para el período y busca las correcciones posteriores por índice, sin recorrer `movimiento` completo. El saldo se calcula hacia atrás, desde la Existencia de hoy: un mes viejo lee los Movimientos desde entonces. En el celular se lee sin desplazamiento horizontal (tarjetas), y la hoja impresa cabe en carta vertical sin cortar columnas.
 
 **Definición de terminado:**
 - Tests del selector con el mock: septiembre y octubre, con todas las entidades y por entidad, el invariante del saldo en cada renglón, y el saldo final del mes en curso (`hoy` del 19 de octubre de 2026) igual a `existencia.saldo`.
@@ -2578,7 +2578,7 @@ Escenario: La API devuelve lo mismo que la pantalla
   - La frontera: una corrección del último día del mes a las 23:30 en la hora del hogar no es posterior, y una del día 1 a las 00:00 sí. En UTC, la de las 23:30 del 31 de octubre ya cae el 1 de noviembre a las 05:30: por eso la comparación se hace en la hora del hogar.
 - Test de la frontera del mes en `America/Mexico_City`.
 - Los casos 12 a 15 y 17 de la sección 4.6 como tests de contrato contra `openapi.yaml`.
-- Un test `lento` con `EXPLAIN` y `SET LOCAL enable_seqscan = off`, como los de TK-03, porque con el mock PostgreSQL prefiere leer la tabla completa: el período usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`).
+- Tests `lento` con un año de datos (175,200 Movimientos) en tablas de un esquema aparte, sin `enable_seqscan = off`: el reporte responde en menos de 1 segundo, también el del mes más viejo; el mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones posteriores no recorre `movimiento` completo (el planificador puede elegir `uq_movimiento_corrige` o `brin_movimiento_fecha`). Con el mock no bastaría: PostgreSQL prefiere leer la tabla completa.
 - Tests de vista: permisos de los 2 grupos, sin sesión, y mes inválido y futuro.
 - Un e2e con Playwright en modo impresión (`emulate_media(media="print")`).
 - Revisión en la pantalla del celular y de una hoja impresa.
@@ -2639,7 +2639,7 @@ Escenario: Un conteo en proceso no se imprime como definitivo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. TK-10, la API de medicamentos, también (Ticket 10): cierra HU-02. Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. TK-10, la API de medicamentos, también (Ticket 10): cierra HU-02. TK-08, el reporte mensual por API, también (Ticket 8): da las cifras que mostrará TK-09. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2651,7 +2651,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-02 | Backend | HU-01 | 5 | TK-01 | TK-04, TK-06 |
 | TK-03 | Frontend | HU-02 | 3 | TK-01 (y TK-02 para tener saldos reales) | TK-05 |
 
-**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **66 puntos**: 33 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
+**Estimación:** escala Fibonacci (1, 2, 3, 5, 8), relativa a la complejidad, al riesgo y al esfuerzo. TK-01 y los tickets de habilitación son trabajo de base que las estimaciones de las historias no incluían, así que el MVP suma **67 puntos**: 34 de las historias (HU-01 a HU-05), 5 de TK-01 y 28 de habilitación.
 
 **Backlog del MVP** (tickets restantes, se detallan al planear su sprint):
 
@@ -2661,12 +2661,12 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-05 | Backend (API) | HU-02 | 2 | TK-03 | `GET /api/v1/existencias` con DRF sobre el selector de TK-03: app `api`, sesión de Django con `401`, solo `GET` (`405` antes de autenticar), paginación `pagina`/`por_pagina`, manejador de errores Problem Details y tests de contrato contra `openapi.yaml` con el *helper* de `pruebas.py` (punto de integración 20). **Ficha completa abajo (Ticket 5) y [guía](docs/tickets/TK-05-api-existencias.md)** |
 | TK-06 | Backend | HU-03 | 5 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`) y el bloqueo de la fila del conteo; selectores de los renglones (a ciegas) y de la lista; migraciones de los permisos de los grupos y de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3). **Ficha completa abajo (Ticket 6) y [guía](docs/tickets/TK-06-servicio-conteos.md)** |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). En 2 partes, cada una con su revisión. **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
-| TK-08 | Backend (API) | HU-04 | 2 | TK-02, TK-05 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` (`brin_movimiento_fecha`, sin recorrer `movimiento` completo) |
+| TK-08 | Backend (API) | HU-04 | 3 | TK-02, TK-05, TK-07, TK-10 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`, con el saldo calculado hacia atrás desde la Existencia de hoy) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` con un año de datos (`brin_movimiento_fecha`, sin recorrer `movimiento` completo). **Ficha completa abajo (Ticket 8) y [guía](docs/tickets/TK-08-reporte-mensual.md)** |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
-**Después del MVP** (no suma a los 66 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
+**Después del MVP** (no suma a los 67 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
 
 | Ticket | Tipo | Historia | Puntos | Depende de | Alcance |
 |---|---|---|---|---|---|
@@ -2678,11 +2678,11 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | HU-01 | 10 | TK-02 (5) + TK-04 (5) |
 | HU-02 | 6 | TK-03 (3) + TK-05 (2) + TK-10 (1) |
 | HU-03 | 10 | TK-06 (5) + TK-07 (5) |
-| HU-04 | 5 | TK-08 (2) + TK-09 (3) |
+| HU-04 | 6 | TK-08 (3) + TK-09 (3) |
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **66** | 13 en los 3 tickets documentados abajo + 25 en el backlog (TK-04 a TK-07 y TK-10, que también se documentan abajo, y TK-08, TK-09 y TK-11) + 28 de habilitación |
+| **Total** | **67** | 13 en los 3 tickets documentados abajo + 26 en el backlog (TK-04 a TK-08 y TK-10, que también se documentan abajo, y TK-09 y TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -2761,7 +2761,7 @@ flowchart LR
 | `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
 | `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, `hb-10-registro-db-y-errores` agrega el `command` de `db` (`log_error_verbosity=terse` y `log_min_error_statement=panic`), y la parte A cambia en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
-Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa, también lo que comparte con TK-05 (`config/urls.py`, `test_integracion.py`, `test_selectors.py` de `inventario` e `integracion.md`), que por eso va después (paso 5). TK-10 y TK-08 comparten `apps/api/` y `test_integracion.py` (TK-10 agrega el escenario 11, y el 12 es de TK-08, si lo amplía): TK-10 va primero, y la sección 1.1 de [su guía](docs/tickets/TK-10-api-medicamentos.md) lo detalla. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
+Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa, también lo que comparte con TK-05 (`config/urls.py`, `test_integracion.py`, `test_selectors.py` de `inventario` e `integracion.md`), que por eso va después (paso 5). TK-10 y TK-08 comparten `apps/api/` y `test_integracion.py` (TK-10 agrega el escenario 11, y TK-08, el 12): TK-10 va primero, y la sección 1.1 de [su guía](docs/tickets/TK-10-api-medicamentos.md) lo detalla. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
 
 #### Puntos de integración
 
@@ -2781,7 +2781,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 10 | Excepciones con `code` y `campo` | TK-02 | TK-04 (formularios), TK-05/V2 (API) | `code` igual a la sección 4.4; `DatoInvalido.campo` indica qué campo del formulario marcar | Tests de servicios de TK-02 |
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
-| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve por entidad y medicamento los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado | Tests de selector y de contrato de TK-08 |
+| 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve `anio`, `mes`, `desde`, `hasta`, `en_curso`, `generado_en`, las 2 leyendas del encabezado y, por entidad y medicamento, los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado. Lanza `MesNoComienza` o `EntidadNoExiste` (`apps/reportes/exceptions.py`), con `code`, `campo` y `mensaje` | Tests de selector y de contrato de TK-08 |
 | 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
 | 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad o, desde TK-07, a `siguiente` si es una ruta del mismo sitio (el renglón del conteo lo usa para volver al conteo) | `test_prellenado_por_la_url`, los tests de `volver` de TK-04 y `test_siguiente_al_guardar` |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`); TK-07 le suma `FormularioHtmxMixin` y `url_segura` | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin`. Desde TK-07, también `FormularioHtmxMixin` (con HTMX, un error responde solo el formulario, y guardar responde `HX-Redirect`) y `url_segura` (el parámetro `volver`), que se mueven sin cambios desde `inventario/views.py` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL; `test_views_csrf.py` (TK-07): cada `POST` nuevo |
@@ -2808,6 +2808,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 9 | TK-07: el escenario 8 por HTTP. Captura en `/conteos/2/renglones/`, cierre en `/conteos/2/cierre/` y la baja desde el enlace "Registrar baja" del renglón, prellenado | Lo mismo que el 8, ahora desde las pantallas; el enlace lleva el Hogar, Losartán, 2, la nota "Diferencia del conteo #2" y `siguiente`; guardar vuelve a `/conteos/2/`, y el renglón dice "Movimientos registrados: 2 de 2 dosis · completo" |
 | 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
 | 11 | TK-10: entrada de 30 Hyzaar a Carmen con el servicio; se busca "LOSARTÁN" en `GET /api/v1/medicamentos`, en `GET /api/v1/existencias` y en la pantalla | Antes de la entrada, Hyzaar solo está en el catálogo. Después, las 3 encuentran Cozaar, Hyzaar y Losartán |
+| 12 | TK-08: con el servicio, entrada de 30 Eutirox a Carmen y baja de 1.5 por rotura; transferencia de 9 Omeprazol del Hogar a Carmen, corregida; se consulta el reporte del mes real, `GET /api/v1/existencias` y la pantalla | El reporte termina en Eutirox 61.5 y Omeprazol 0 para Carmen. Sus renglones con saldo son los mismos, y en el mismo orden, en las 3 |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -2972,7 +2973,7 @@ No agrega dependencias nuevas.
 - [ ] El dueño de todas las tablas es `app_owner`, y `app_user` conserva `SELECT` e `INSERT` sobre `movimiento` y los 4 permisos sobre las demás tablas.
 - [ ] En una instalación nueva (`docker compose down -v` y `up`), los 2 usuarios se crean solos, y `scripts/migrate.sh` deja la base lista para que `web` arranque como `app_user`.
 
-- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); TK-06 prueba la 2b con el mock (`test_la_consulta_2b_usa_ix_detalle_con_diferencia`, `lento`), y el año de datos sintéticos queda para TK-08 (`docs/tickets/pendientes.md`).
+- [ ] Con datos sintéticos de un año (175,000 movimientos), `EXPLAIN (ANALYZE, BUFFERS)` de las consultas 1 y 2c de la sección 3.3 usa sus índices, sin *Seq Scan* sobre `movimiento`. Queda parcial: TK-01 prueba la 2c, y TK-03 la 1 con el mock (`test_selectors.py`, marcados `lento`: los índices trigram e `ix_existencia_med_entidad`); TK-06 prueba la 2b con el mock (`test_la_consulta_2b_usa_ix_detalle_con_diferencia`, `lento`), y TK-08 agrega un año de datos solo para el reporte. Los planes de las demás consultas con ese año no tienen requisito de tiempo: quedan en `docs/tickets/pendientes.md`, "Sin ticket".
 
 **Pruebas**
 - `apps/inventario/tests/test_esquema.py` y `apps/conteos/tests/test_esquema.py`: un test por fila de la tabla anterior, con `pytest.raises(IntegrityError)` o `InternalError` y verificación del nombre de la restricción en el mensaje.
@@ -3772,6 +3773,113 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que una captura falle sin que se note** (red o servidor). Se cubre con el aviso de conexión y con la confirmación del cierre, que lista lo contado con su cifra.
 - **Que una diferencia se resuelva 2 veces, o de más.** Se mitiga con "Ya registrado: #N (x dosis)" y "Movimientos registrados: … de … dosis" en el renglón, que buscan las bajas o entradas con la nota "Diferencia del conteo #N"; un Movimiento corregido no cuenta. Si el usuario cambió la nota, el Movimiento solo se ve en el historial.
 - **Que el menú se parta en 2 líneas.** Se midió con Chromium y se cubre con el desplegable "Registrar", `navbar-expand-xl` y su e2e en 6 anchos. El ancho depende de la fuente del sistema: en `ubuntu-latest` (DejaVu Sans) un nombre de 40 caracteres partía "Cerrar sesión", y por eso el botón lleva `text-nowrap` y el nombre se recorta a `10rem` (se reproduce en local instalando `fonts-dejavu-core` en `web`).
+
+---
+
+**Ticket 8**
+
+**TK-08 · [Backend · API] `GET /api/v1/reportes/mensual`: el reporte del mes, con las cifras que usará la pantalla**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Backend (API REST de solo lectura y consulta a la base; sin modelos, migraciones ni dependencias nuevas) |
+| Historia | HU-04 (EP-04) |
+| Prioridad | Should; fuera del camino crítico |
+| Estimación | **3 puntos**. Eran 2: se sumó 1 por la consulta con el saldo hacia atrás, el año de datos de prueba y las 3 formas de corregir en el mismo mes y en uno posterior |
+| Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-08-reporte-mensual` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
+| Depende de | TK-02 (los Movimientos), TK-05 (la base de la API y el *helper* de contrato, punto 20), TK-07 (`inicio_del_dia`) y TK-01 (*fixtures*, punto 7). Va después de TK-10, ya cerrado: los 2 cambian `apps/api/` (guía, sección 1.1) |
+| Bloquea a | TK-09 (la pantalla del reporte, punto 13) |
+
+**Guía paso a paso:** [`docs/tickets/TK-08-reporte-mensual.md`](docs/tickets/TK-08-reporte-mensual.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
+
+**Contexto.** Cada mes, la dirección necesita saber cuánto había, qué entró, qué salió y por qué. Este ticket calcula esas cifras y las da por API. La pantalla y la impresión son TK-09, que usa el mismo cálculo.
+
+**Descripción técnica**
+
+**Tecnologías y librerías** (sin dependencias nuevas)
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| PostgreSQL | 17 | `WITH`, `FILTER` y `array_agg`; los índices `brin_movimiento_fecha` y `uq_movimiento_corrige`, sin cambios |
+| Django | 5.2 LTS | `connection.cursor()` con parámetros y el ORM para nombres y orden |
+| Django REST Framework | 3.18.3 | `APIView` y `Serializer`, sobre la base de TK-05 |
+| `dataclasses`, de Python | 3.12 | Los objetos que devuelve el selector |
+| pytest-django | La del proyecto | Tests de selector, de vista y de integración, y el tiempo y el plan (`lento`) |
+| jsonschema y PyYAML | 4.26.0 y 6.0.4 | Validar cada respuesta contra `openapi.yaml`, con el *helper* de TK-05 |
+| Redocly CLI | La del *job* `contrato` | El contrato no cambia: 0 errores y las 2 advertencias de siempre |
+
+1. **La app `reportes`**, sin modelos. `reporte_mensual(*, anio, mes, entidad_id=None, hoy=None)` está en `selectors.py`, y `MesNoComienza` y `EntidadNoExiste`, en `exceptions.py` (punto 13).
+2. **El saldo se calcula hacia atrás:** la Existencia de hoy menos lo que pasó después. Así, el reporte de cada mes no se vuelve más lento con los años.
+3. **Todas las cifras salen de una sola consulta SQL,** para que un Movimiento registrado en ese momento no las descuadre. Otras 2 consultas traen los nombres y el orden.
+4. **Las correcciones.** Cada renglón lleva `incluye_correcciones` y `correcciones_posteriores`, y el reporte tiene las mismas 2 leyendas para el encabezado de TK-09.
+5. **La API** (`apps/api/`). `ConsultaReporteMensual`, los serializers de la respuesta y `ReporteMensualApi`, sobre `ConsultaApiMixin` (punto 20). Ruta `/api/v1/reportes/mensual`, sin barra final y sin paginar.
+
+   | Parámetro | Regla | Código si no se cumple |
+   |---|---|---|
+   | `anio` | Obligatorio, de 2020 a 2100 | `CAMPO_REQUERIDO`, `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+   | `mes` | Obligatorio, de 1 a 12, y que ya haya comenzado | `CAMPO_REQUERIDO`, `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
+   | `entidad_id` | Opcional, de 1 a 2^63 − 1, y que exista | `TIPO_INVALIDO`, `VALOR_FUERA_DE_RANGO` o `404 NO_ENCONTRADO` |
+
+6. **`_inicio_del_dia` pasa a llamarse `inicio_del_dia`** (`inventario/selectors.py`), porque ya la usan 2 apps.
+
+**Puntos de integración:** provee el 13 y consume el 4, 7, 8, 11 y 20.
+
+**Pendientes que atiende** (guía, sección 0.3): el plan y el tiempo con un año de datos, las correcciones con los servicios reales y la lista de `test_una_sola_busqueda_por_texto`. Los planes del historial y de los conteos salen de este ticket.
+
+**Archivos que crea o cambia** (guía, sección 1): `apps/reportes/` (nueva), `apps/api/` (`serializers.py`, `views.py` y `urls.py`), `inventario/selectors.py` y `settings/base.py`, más los tests de abajo.
+
+**Decisiones** (guía, sección 0.6):
+1. El saldo, hacia atrás (decidido por el dueño del producto el 2 de diciembre de 2026).
+2. SQL escrito a mano, con los valores como parámetros.
+3. `hoy` es un argumento del selector, no un parámetro de la API.
+4. Una Entidad que no existe da `404`; una que no tuvo nada en el mes, `200` con la lista vacía.
+5. Si el mes no comienza y la Entidad no existe, gana el `400`.
+6. La API pide solo sesión; `view_movimiento` lo pedirá la pantalla (TK-09).
+
+**Fuera de alcance:**
+- La pantalla, el celular y la impresión (TK-09).
+- Medir la velocidad del historial y de los conteos: no tienen requisito de tiempo.
+- Cambiar `openapi.yaml` o crear índices.
+
+**Criterios de aceptación** (con el mock de la sección 3.4; casos 12 a 15 y 17 de la sección 4.6)
+- [ ] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200`.
+- [ ] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, las 2 por CONSUMO y sin leyendas (caso 12).
+- [ ] Octubre de María: Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }` e `incluye_correcciones: true`; Atorvastatina, sin leyendas (caso 13).
+- [ ] Septiembre sin Entidad: el Hogar, María, José Luis y Carmen, en ese orden. El Hogar tiene Aspirina Protect con 2 de MERMA, Tempra 0 + 24 − 24 = 0 por CADUCIDAD y Paracetamol con 20 enviadas; Carmen, Paracetamol con 20 recibidas.
+- [ ] Octubre sin Entidad: Losartán del Hogar 30 − 10 = 20 y de José Luis 0 + 10 = 10; Omeprazol 60 − 1 por ROTURA = 59; Tempra no aparece.
+- [ ] En cada renglón: inicial + entradas + recibidas − enviadas − bajas = final, y la suma de los motivos es igual a las bajas.
+- [ ] El saldo final del mes en curso es la Existencia de hoy.
+- [ ] El mes se mide en la hora del hogar: las 23:30 del día 30 es de ese mes; las 00:00 del día 1, del siguiente.
+- [ ] Una entrada, una baja y una transferencia corregidas en el mismo mes llevan `incluye_correcciones` (la transferencia, en las 2 Entidades). Corregidas en el mes siguiente o 2 meses después, llevan `correcciones_posteriores` en el mes del original. Un renglón puede llevar las 2.
+- [ ] En el mes en curso, `correcciones_posteriores` siempre es `false`.
+- [ ] Los Residentes egresados y los Medicamentos dados de baja aparecen si tuvieron saldo o Movimientos.
+- [ ] `mes=13`, un año fuera de 2020 a 2100, un texto o un parámetro que falta dan su código en un solo `400` y sin calcular el reporte (caso 14). Un mes que aún no comienza da `VALOR_FUERA_DE_RANGO` con "El mes aún no comienza." (caso 17).
+- [ ] `entidad_id=999` responde `404 NO_ENCONTRADO` (caso 15).
+- [ ] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
+- [ ] Con 175,200 Movimientos, responde en menos de 1 segundo, también el mes más viejo. El mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones no recorre `movimiento` completo.
+- [ ] El número de consultas no depende de cuántos renglones haya.
+- [ ] Después de una entrada, una baja y una transferencia corregida, los renglones con saldo del reporte son los mismos, y en el mismo orden, que dan la API de existencias y la pantalla, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 12).
+
+**Pruebas**
+- `apps/reportes/tests/test_selectors.py` (nuevo): las cifras, el orden, las fronteras, las correcciones y, con un año de datos, el tiempo y el plan (`lento`).
+- `apps/api/tests/test_views_reporte_mensual.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
+- `test_integracion.py`, escenario 12: el reporte, la API de existencias y la pantalla coinciden.
+- `apps/catalogo/tests/test_selectors.py`: `reportes/selectors.py` entra en la lista de `test_una_sola_busqueda_por_texto`, porque usa SQL directo.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Los tests `lento` en verde, con su salida en el PR.
+- [ ] Cobertura ≥ 95 % de `apps/api` y 100 % de `apps/reportes`, con ramas.
+- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
+- [ ] El cambio de OpenSpec `tk-08-reporte-mensual`: `reportes` (nueva) y `api` (ADDED).
+- [ ] Los pendientes de TK-08 de `docs/tickets/pendientes.md`, atendidos o movidos.
+- [ ] La prueba de humo con curl y el aviso del punto 13, en el PR.
+
+**Riesgos**
+- **Que una cifra salga mal sin que se note.** Se cubre con el mock, el invariante en cada renglón y cambios malos hechos a propósito (guía, sección 3.5).
+- **Que el mes se corte en UTC.** Se cubre con los tests de frontera.
+- **Que sea lento en unos años.** Se cubre calculando hacia atrás y con el año de datos.
+- **Que la Existencia no cuadre con los Movimientos.** El reporte depende de eso: lo vigila `v_conciliacion_existencia`.
 
 ---
 
