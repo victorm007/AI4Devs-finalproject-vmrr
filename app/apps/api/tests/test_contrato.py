@@ -10,7 +10,8 @@ import jsonschema
 import pytest
 from django.http import JsonResponse
 
-from pruebas import validar_contrato, validar_esquema
+from apps.catalogo.validadores import SIN_PRINCIPIO_ACTIVO
+from pruebas import _nodo, validar_contrato, validar_esquema
 
 RUTA = "/existencias"
 PAGINA_VACIA = {"total": 0, "pagina": 1, "por_pagina": 20, "resultados": []}
@@ -73,3 +74,16 @@ def test_el_problema_exige_su_code():
     # Control: con los 2 que faltaban, el mismo problema cumple
     completo = {**problema, "code": "VALIDACION", "detail": "X."}
     validar_esquema(completo, "/components/schemas/Problema")
+
+
+@pytest.mark.parametrize("esquema", ["MedicamentoCrear", "MedicamentoActualizar"])
+def test_la_v2_rechaza_un_medicamento_sin_principios_activos(esquema):
+    # Scenario: La API de la V2 exige lo mismo (TK-10, pendiente 3)
+    puntero = f"/components/schemas/{esquema}/properties/principios_activos_ids"
+    validar_esquema([1], puntero)  # control: con 1 elemento se acepta
+    with pytest.raises(jsonschema.ValidationError) as error:
+        validar_esquema([], puntero)
+    assert error.value.validator == "minItems"
+    descripcion = " ".join(_nodo(f"{puntero}/description").split())
+    assert "codigo: CAMPO_VACIO" in descripcion
+    assert SIN_PRINCIPIO_ACTIVO in descripcion

@@ -113,6 +113,7 @@ def _detail(exc, request) -> str:
 def _errores_de_campo(detalle) -> list[dict]:
     """errores[] desde el detail de un ValidationError: {campo: [ErrorDetail, ...]} si viene de
     un serializer, o [ErrorDetail, ...] (campo non_field_errors) si no tiene campo.
+    De cada campo sale solo el primer error: el contrato pide uno por parámetro (TK-10).
 
     Los serializers anidados de la V2 (principios_activos_ids[0]) se agregarán cuando existan.
     """
@@ -125,7 +126,7 @@ def _errores_de_campo(detalle) -> list[dict]:
             "mensaje": str(error),
         }
         for campo, errores in detalle.items()
-        for error in errores
+        for error in (errores if isinstance(errores, list) else [errores])[:1]
     ]
 
 

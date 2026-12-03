@@ -8,10 +8,16 @@ from django.utils.cache import add_never_cache_headers
 from rest_framework import exceptions
 from rest_framework.generics import ListAPIView
 
+from apps.catalogo import selectors as selectores_del_catalogo
 from apps.inventario import selectors
 
 from .paginacion import PaginacionHogar
-from .serializers import ConsultaExistencias, ExistenciaSerializer
+from .serializers import (
+    ConsultaExistencias,
+    ConsultaMedicamentos,
+    ExistenciaSerializer,
+    MedicamentoSerializer,
+)
 
 
 class ConsultaApiMixin:
@@ -60,3 +66,17 @@ class ExistenciasApi(ConsultaApiMixin, ListAPIView):
     def get_queryset(self):
         consulta = self.validar_consulta()
         return selectors.buscar_existencias(**consulta.argumentos_del_selector())
+
+
+class MedicamentosApi(ConsultaApiMixin, ListAPIView):
+    """GET /api/v1/medicamentos (sección 4.5; casos 7 a 11 de la sección 4.6).
+
+    Ejemplo, con el mock: ?q=paracetamol -> total 2: Paracetamol, y Tempra por su principio activo.
+    """
+
+    consulta_class = ConsultaMedicamentos
+    serializer_class = MedicamentoSerializer
+
+    def get_queryset(self):
+        consulta = self.validar_consulta()
+        return selectores_del_catalogo.buscar_medicamentos(**consulta.argumentos_del_selector())

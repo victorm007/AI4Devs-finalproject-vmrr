@@ -8,4 +8,5 @@ app_name = "api"
 
 urlpatterns = [
     path("existencias", views.ExistenciasApi.as_view(), name="existencias"),
+    path("medicamentos", views.MedicamentosApi.as_view(), name="medicamentos"),
 ]

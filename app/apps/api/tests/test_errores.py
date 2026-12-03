@@ -125,6 +125,36 @@ def test_varios_errores_y_un_error_sin_campo():
     ]
 
 
+def test_de_cada_parametro_sale_un_solo_error():
+    # Scenario: Un parámetro con 2 errores (TK-10). Ejemplo: un q de más de 100 caracteres que
+    # además lleva un carácter nulo
+    exc = exceptions.ValidationError(
+        {
+            "q": [
+                ErrorDetail("A.", code="max_length"),
+                ErrorDetail("B.", code="null_characters_not_allowed"),
+            ],
+            "pagina": [ErrorDetail("C.", code="min_value")],
+        }
+    )
+    r = manejar(exc)
+    assert r.data["errores"] == [
+        {"campo": "q", "codigo": "LONGITUD_INVALIDA", "mensaje": "A."},
+        {"campo": "pagina", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "C."},
+    ]
+    assert r.data["detail"] == "La petición tiene 2 errores de validación."
+
+
+def test_un_error_de_campo_sin_lista():
+    # ValidationError({"mes": "texto"}): DRF no lo pone en una lista. Así podría lanzarlo TK-08
+    exc = exceptions.ValidationError({"mes": "El mes aún no comienza."}, code="max_value")
+    r = manejar(exc)
+    assert r.status_code == 400
+    assert r.data["errores"] == [
+        {"campo": "mes", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "El mes aún no comienza."}
+    ]
+
+
 @pytest.mark.parametrize(
     "exc",
     [

@@ -2,7 +2,8 @@
 
 from rest_framework import serializers
 
-from apps.inventario.selectors import normalizar
+from apps.catalogo.models import Medicamento
+from apps.expresiones import normalizar
 
 from .paginacion import ConsultaPaginada
 
@@ -11,6 +12,8 @@ MENSAJE_ID = f"Debe ser un número entero de 1 a {ID_MAXIMO}."
 LARGO_MINIMO_Q = 3  # trigram (ADR-0017)
 MENSAJE_Q_CORTA = "La búsqueda requiere al menos 3 caracteres."  # sección 4.4
 MENSAJE_Q_LARGA = "La búsqueda admite hasta 100 caracteres."
+ORDENES = ["nombre_comercial", "-nombre_comercial", "creado_en", "-creado_en"]
+MENSAJE_ORDEN = f"Debe ser uno de: {', '.join(ORDENES)}."
 
 
 def campo_id() -> serializers.IntegerField:
@@ -25,26 +28,15 @@ def campo_id() -> serializers.IntegerField:
     )
 
 
-class ConsultaExistencias(ConsultaPaginada):
-    """Los parámetros de GET /existencias. Cada filtro es un argumento de buscar_existencias
-    (punto de integración 9) con _id cuando es un id.
+class ConsultaConTexto(ConsultaPaginada):
+    """q, la búsqueda por texto (Busqueda de openapi.yaml): la comparten GET /existencias (TK-05)
+    y GET /medicamentos (TK-10)."""
 
-    - Un parámetro vacío (?q=, ?entidad_id=) equivale a omitirlo, como en la pantalla.
-    - Un id que no existe no es un error: el filtro da una lista vacía (guía, decisión 6).
-    - Los parámetros desconocidos se ignoran (decisión 8).
-    """
-
-    entidad_id = campo_id()
-    medicamento_id = campo_id()
-    principio_activo_id = campo_id()
     q = serializers.CharField(
         required=False,
         allow_blank=True,
         max_length=100,
         error_messages={"max_length": MENSAJE_Q_LARGA},
-    )
-    incluir_sin_saldo = serializers.BooleanField(
-        default=False, error_messages={"invalid": "Debe ser true o false."}
     )
 
     def validate_q(self, valor: str) -> str | None:
@@ -60,6 +52,23 @@ class ConsultaExistencias(ConsultaPaginada):
             raise serializers.ValidationError(MENSAJE_Q_CORTA, code="min_length")
         return valor
 
+
+class ConsultaExistencias(ConsultaConTexto):
+    """Los parámetros de GET /existencias. Cada filtro es un argumento de buscar_existencias
+    (punto de integración 9) con _id cuando es un id.
+
+    - Un parámetro vacío (?q=, ?entidad_id=) equivale a omitirlo, como en la pantalla.
+    - Un id que no existe no es un error: el filtro da una lista vacía (guía, decisión 6).
+    - Los parámetros desconocidos se ignoran (decisión 8).
+    """
+
+    entidad_id = campo_id()
+    medicamento_id = campo_id()
+    principio_activo_id = campo_id()
+    incluir_sin_saldo = serializers.BooleanField(
+        default=False, error_messages={"invalid": "Debe ser true o false."}
+    )
+
     def argumentos_del_selector(self) -> dict:
         """Los argumentos por nombre de buscar_existencias; el selector acepta ids."""
         datos = self.validated_data
@@ -69,6 +78,40 @@ class ConsultaExistencias(ConsultaPaginada):
             "principio_activo": datos.get("principio_activo_id"),
             "q": datos.get("q"),
             "incluir_sin_saldo": datos["incluir_sin_saldo"],
+        }
+
+
+class ConsultaMedicamentos(ConsultaConTexto):
+    """Los parámetros de GET /medicamentos: los argumentos de buscar_medicamentos, con _id cuando
+    es un id. Un parámetro vacío, uno que no existe y uno desconocido, como en ConsultaExistencias.
+    """
+
+    principio_activo_id = campo_id()
+    tipo = serializers.ChoiceField(
+        choices=Medicamento.Tipo.values,
+        required=False,
+        error_messages={"invalid_choice": "Debe ser GENERICO u ORIGINAL."},
+    )
+    presentacion_id = campo_id()
+    activo = serializers.BooleanField(
+        default=True, error_messages={"invalid": "Debe ser true o false."}
+    )
+    orden = serializers.ChoiceField(
+        choices=ORDENES,
+        default="nombre_comercial",
+        error_messages={"invalid_choice": MENSAJE_ORDEN},
+    )
+
+    def argumentos_del_selector(self) -> dict:
+        """Los argumentos por nombre de buscar_medicamentos; el selector acepta ids."""
+        datos = self.validated_data
+        return {
+            "q": datos.get("q"),
+            "principio_activo": datos.get("principio_activo_id"),
+            "tipo": datos.get("tipo"),
+            "presentacion": datos.get("presentacion_id"),
+            "activo": datos["activo"],
+            "orden": datos["orden"],
         }
 
 
@@ -96,4 +139,25 @@ class ExistenciaSerializer(serializers.Serializer):
     entidad = EntidadResumenSerializer()
     medicamento = MedicamentoResumenSerializer()
     saldo = serializers.DecimalField(max_digits=10, decimal_places=2)
+    actualizado_en = serializers.DateTimeField()
+
+
+class ReferenciaSerializer(serializers.Serializer):
+    """{id, nombre}: Presentacion y PrincipioActivo de openapi.yaml."""
+
+    id = serializers.IntegerField()
+    nombre = serializers.CharField()
+
+
+class MedicamentoSerializer(serializers.Serializer):
+    """Medicamento de openapi.yaml. Las fechas van en la hora del hogar (TIME_ZONE)."""
+
+    id = serializers.IntegerField()
+    nombre_comercial = serializers.CharField()
+    tipo = serializers.CharField()
+    presentacion = ReferenciaSerializer()
+    concentracion = serializers.CharField()
+    principios_activos = ReferenciaSerializer(many=True)
+    activo = serializers.BooleanField()
+    creado_en = serializers.DateTimeField()
     actualizado_en = serializers.DateTimeField()

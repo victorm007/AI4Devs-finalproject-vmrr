@@ -5,54 +5,20 @@ Solo leen: la única vía de escritura de existencia y movimiento es services.py
 Nunca bloquean movimiento con select_for_update: app_user no tiene UPDATE (ADR-0006).
 """
 
-import unicodedata
 from datetime import date, datetime, time, timedelta
 
 from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
-from apps.catalogo.models import Medicamento, MedicamentoPrincipioActivo
+from apps.catalogo.models import Medicamento
+from apps.catalogo.selectors import medicamentos_por_texto
 from apps.entidades.models import Entidad
+
+# "as normalizar" la exporta otra vez: conteos/selectors.py y los tests de TK-03 la piden de aquí
+from apps.expresiones import normalizar as normalizar
 from apps.expresiones import sin_acentos
 
 from .models import Existencia, Movimiento
-
-
-def normalizar(texto: str) -> str:
-    """Minúsculas y sin acentos, igual que f_unaccent(lower(...)) en PostgreSQL.
-
-    Ejemplo: normalizar("Losartán") -> "losartan". El término queda como un literal constante
-    en el LIKE, que el planificador empareja con los índices trigram (design, decisión 2).
-    """
-    descompuesto = unicodedata.normalize("NFKD", texto.lower())
-    return "".join(c for c in descompuesto if not unicodedata.combining(c))
-
-
-def _medicamentos_por_nombre(texto: str) -> QuerySet:
-    """Ids de los Medicamentos vigentes cuyo nombre comercial contiene el texto.
-
-    filter(activo=True) es necesario para que se use ix_medicamento_nombre_trgm, que es parcial
-    (WHERE activo).
-    """
-    return (
-        Medicamento.objects.filter(activo=True)
-        .annotate(nombre_sin_acentos=sin_acentos("nombre_comercial"))
-        .filter(nombre_sin_acentos__contains=texto)
-        .values("id")
-    )
-
-
-def _medicamentos_por_principio_activo(texto: str) -> QuerySet:
-    """Ids de los Medicamentos vigentes con un principio activo cuyo nombre contiene el texto.
-
-    La búsqueda en principio_activo usa ix_principio_activo_trgm.
-    """
-    return (
-        MedicamentoPrincipioActivo.objects.filter(medicamento__activo=True)
-        .annotate(nombre_sin_acentos=sin_acentos("principio_activo__nombre"))
-        .filter(nombre_sin_acentos__contains=texto)
-        .values("medicamento_id")
-    )
 
 
 def buscar_existencias(
@@ -90,11 +56,7 @@ def buscar_existencias(
         # uq_mpa_medicamento_principio: un solo renglón por Medicamento, sin duplicados
         existencias = existencias.filter(medicamento__principios_activos=principio_activo)
     if q:
-        texto = normalizar(q)
-        coincidencias = _medicamentos_por_nombre(texto).union(
-            _medicamentos_por_principio_activo(texto)
-        )
-        existencias = existencias.filter(medicamento_id__in=coincidencias)
+        existencias = existencias.filter(medicamento_id__in=medicamentos_por_texto(q))
 
     # Orden por la expresión sin acentos (design, decisión 3): con la intercalación por bytes
     # de postgres:17-alpine, la columna cruda pondría "Álvarez" después de "Torres". Los

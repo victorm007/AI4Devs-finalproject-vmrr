@@ -2139,14 +2139,14 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 66 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 5). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 2 de diciembre de 2026:**
-- **Terminado:** 16 tickets (HB-01 a HB-09 y TK-01 a TK-07), con 53 puntos.
-- **Pendiente:** 5 tickets con 13 puntos (11 sin HU-05): HB-10, con su parte A ya hecha, y TK-08 a TK-11.
-- **Ritmo:** el 1 y el 2 de diciembre se cerraron 2 tickets, TK-07 y TK-05, con 7 puntos: unos 3.5 por día. A ese ritmo caben de 10.5 a 14 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 13 pendientes. El plan queda muy justo.
+- **Terminado:** 17 tickets (HB-01 a HB-09, TK-01 a TK-07 y TK-10), con 54 puntos. A TK-10 le falta su revisión en el PR.
+- **Pendiente:** 4 tickets con 12 puntos (10 sin HU-05): HB-10, con su parte A ya hecha, TK-08, TK-09 y TK-11.
+- **Ritmo:** el 1 y el 2 de diciembre se terminaron 3 tickets, TK-07, TK-05 y TK-10, con 8 puntos: unos 4 por día. A ese ritmo caben de 12 a 16 puntos en los 3 o 4 días que quedan hasta el 5 de diciembre, contra 12 pendientes. El plan queda justo.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
   2. TK-07: cerrado el 1 de diciembre (cierra HU-03).
-  3. TK-05: cerrado el 2 de diciembre. Sigue TK-10, que completa HU-02.
+  3. TK-05: cerrado el 2 de diciembre. TK-10: implementado el mismo día; completa HU-02.
   4. HB-10, parte B, en el servidor del hogar.
   5. TK-08 → TK-09 (HU-04).
   6. TK-11 (HU-05), si alcanza.
@@ -2293,7 +2293,7 @@ Escenario: La API devuelve lo mismo que la pantalla
 
 **Requisitos no funcionales:** el resultado se actualiza al escribir, sin recargar la página (HTMX), y responde en menos de 1 segundo con los volúmenes de la sección 3.3 gracias a los índices trigram. La tabla se lee en el celular sin desplazamiento horizontal.
 
-**Definición de terminado:** tests de las consultas con el mock (casos 1 a 6 de la sección 4.6; los casos 7 a 11 son de `GET /medicamentos`, que hará TK-10), test de contrato de `GET /existencias` contra `openapi.yaml`, plan de ejecución que usa los índices de la sección 3.3, y revisión en pantalla de celular.
+**Definición de terminado:** tests de las consultas con el mock (casos 1 a 6 de la sección 4.6; los casos 7 a 11 son de `GET /medicamentos`, hechos en TK-10), test de contrato de `GET /existencias` contra `openapi.yaml`, plan de ejecución que usa los índices de la sección 3.3, y revisión en pantalla de celular.
 
 ---
 
@@ -2740,7 +2740,7 @@ flowchart LR
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
+   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre, y TK-10 se implementó el mismo día: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -3791,6 +3791,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones de la guía. Cobertura con ramas: 99.62 % de `apps/api` y `catalogo/selectors.py` juntos, y 100 % de `catalogo/selectors.py` solo. Los tests `lento` están en verde antes (11) y después (13). Las 3 primeras roturas de la guía y las 3 del contrato hicieron fallar los tests, y el código quedó como estaba. No deja pendientes. Falta la revisión en el PR #3, con la salida de la prueba de humo y el aviso de los puntos 20 y 21.
+
 **Contexto.** Es la segunda de las 3 consultas de la API. Busca en el catálogo: por ejemplo, `?q=paracetamol` encuentra Paracetamol, y también Tempra, porque ese es su principio activo. La búsqueda por texto ya existe (TK-03), pero vive en `inventario`. Este ticket la mueve a `catalogo`, para que las 3 consultas que la usan compartan el mismo código.
 
 **Descripción técnica**
@@ -3848,21 +3850,21 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Cambiar `openapi.yaml`, la pantalla de Existencias o la búsqueda del panel `/admin/`.
 
 **Criterios de aceptación** (con el mock de la sección 3.4; casos 7 a 11 de la sección 4.6)
-- [ ] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200` con los 15 Medicamentos vigentes en orden alfabético, `total: 15`, `pagina: 1` y `por_pagina: 20`.
-- [ ] `?q=losartan` da Cozaar, Hyzaar y Losartán (caso 7); `?q=paracetamol`, Paracetamol y Tempra (caso 8), y `?q=ACIDO`, Aspirina Protect (caso 9).
-- [ ] `?tipo=ORIGINAL` da `total: 7` (caso 10). Los filtros por principio activo, presentación y vigencia reducen el resultado.
-- [ ] Con un Medicamento dado de baja: sin `activo`, con `?activo=` y con `activo=true` no aparece; con `activo=false` sale solo él, también con `q`.
-- [ ] `orden` acepta `nombre_comercial` y `creado_en`, con `-` delante para invertirlo. Con la misma fecha de alta, manda el `id`.
-- [ ] `?por_pagina=500` responde `400 VALIDACION` con `VALOR_FUERA_DE_RANGO` (caso 11). Un `q` corto o largo, un `tipo`, un `orden`, un `activo` o un id inválidos dan su código en un solo `400`, con un error por parámetro y sin consultar `medicamento`. Un `q` de 100 caracteres se acepta.
-- [ ] Un filtro que no existe da `200` con `total: 0` (también un `presentacion_id` de 2^63 − 1), y un parámetro vacío equivale a omitirlo.
-- [ ] Cada Medicamento tiene la forma exacta del contrato, con sus principios activos por `id` y las fechas con `-06:00`.
-- [ ] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
-- [ ] Existencias (pantalla y API) da lo mismo que antes, con sus tests sin editar.
-- [ ] Si una rama de la búsqueda pierde `activo` o `f_unaccent(lower(...))`, o si otra app copia la búsqueda, falla un test que corre en cada PR.
-- [ ] Un error de campo sin lista responde `400 VALIDACION`, no `500`.
-- [ ] Con 5000 Medicamentos, `buscar_medicamentos` y `buscar_existencias` usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`.
-- [ ] Sin N+1: el mismo número de consultas con 1 Medicamento que con 15.
-- [ ] Después de una entrada de 30 Hyzaar a Carmen, "LOSARTÁN" encuentra Cozaar, Hyzaar y Losartán en las 2 consultas de la API y en la pantalla de Existencias, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 11).
+- [x] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200` con los 15 Medicamentos vigentes en orden alfabético, `total: 15`, `pagina: 1` y `por_pagina: 20`.
+- [x] `?q=losartan` da Cozaar, Hyzaar y Losartán (caso 7); `?q=paracetamol`, Paracetamol y Tempra (caso 8), y `?q=ACIDO`, Aspirina Protect (caso 9).
+- [x] `?tipo=ORIGINAL` da `total: 7` (caso 10). Los filtros por principio activo, presentación y vigencia reducen el resultado.
+- [x] Con un Medicamento dado de baja: sin `activo`, con `?activo=` y con `activo=true` no aparece; con `activo=false` sale solo él, también con `q`.
+- [x] `orden` acepta `nombre_comercial` y `creado_en`, con `-` delante para invertirlo. Con la misma fecha de alta, manda el `id`.
+- [x] `?por_pagina=500` responde `400 VALIDACION` con `VALOR_FUERA_DE_RANGO` (caso 11). Un `q` corto o largo, un `tipo`, un `orden`, un `activo` o un id inválidos dan su código en un solo `400`, con un error por parámetro y sin consultar `medicamento`. Un `q` de 100 caracteres se acepta.
+- [x] Un filtro que no existe da `200` con `total: 0` (también un `presentacion_id` de 2^63 − 1), y un parámetro vacío equivale a omitirlo.
+- [x] Cada Medicamento tiene la forma exacta del contrato, con sus principios activos por `id` y las fechas con `-06:00`.
+- [x] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
+- [x] Existencias (pantalla y API) da lo mismo que antes, con sus tests sin editar.
+- [x] Si una rama de la búsqueda pierde `activo` o `f_unaccent(lower(...))`, o si otra app copia la búsqueda, falla un test que corre en cada PR.
+- [x] Un error de campo sin lista responde `400 VALIDACION`, no `500`.
+- [x] Con 5000 Medicamentos, `buscar_medicamentos` y `buscar_existencias` usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`.
+- [x] Sin N+1: el mismo número de consultas con 1 Medicamento que con 15.
+- [x] Después de una entrada de 30 Hyzaar a Carmen, "LOSARTÁN" encuentra Cozaar, Hyzaar y Losartán en las 2 consultas de la API y en la pantalla de Existencias, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 11).
 
 **Pruebas**
 - `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
@@ -3873,12 +3875,12 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
 - [ ] Los tests `lento` en verde antes y después, con su salida en el PR (el CI del PR no los corre, y el nocturno no corre en esta rama).
-- [ ] Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas.
-- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
-- [ ] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
-- [ ] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [x] Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas.
+- [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
+- [x] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
+- [x] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
 - [ ] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
 
 **Riesgos**

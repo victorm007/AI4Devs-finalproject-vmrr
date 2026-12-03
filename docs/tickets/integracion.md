@@ -170,6 +170,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > **Ampliación de TK-05 (la API y la pantalla):** la API de existencias agregó el escenario 10 (readme, sección 6, prueba de integración), `test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada`: `inventario/services.py` → base → `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Después de una entrada de 30 Eutirox a Carmen, la API y la pantalla muestran los mismos renglones (Eutirox 63, Exelon 3 y Paracetamol 14). Llama a `reverse("api:existencias")` dentro del test, para que el rojo de TK-05 no tumbe los escenarios anteriores. El código está en la [guía de TK-05](TK-05-api-existencias.md), sección 3.5.
 
+> **Ampliación de TK-10 (una sola búsqueda):** la API de medicamentos agregó el escenario 11 (readme, sección 6, prueba de integración), `test_el_catalogo_y_las_existencias_encuentran_lo_mismo`: `inventario/services.py` → base → `GET /api/v1/medicamentos`, `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Hyzaar no tiene Existencias: "LOSARTÁN" lo encuentra en el catálogo, pero no en la pantalla. Después de una entrada de 30 Hyzaar a Carmen, las 3 consultas encuentran Cozaar, Hyzaar y Losartán. El código está en la [guía de TK-10](TK-10-api-medicamentos.md), sección 3.4.
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -187,7 +189,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 10 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07 y 1 de TK-05)
+dtest apps/inventario/tests/test_integracion.py -v           # los 11 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07, 1 de TK-05 y 1 de TK-10)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE

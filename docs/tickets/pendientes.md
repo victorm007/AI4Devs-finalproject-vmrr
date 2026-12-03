@@ -68,11 +68,10 @@ Sin pendientes. Los 12 de su tabla 0.4, los 2 de su sección 1.2 y los 4 que dej
 
 ## TK-10 · API de medicamentos ([guía](TK-10-api-medicamentos.md))
 
-| Pendiente | Origen | Qué hacer |
-|---|---|---|
-| Un `q` de más de 100 caracteres que además lleva un carácter nulo da 2 errores de `q` en el mismo `400` (`LONGITUD_INVALIDA` y `FORMATO_INVALIDO`), y el requisito dice "un error por parámetro". Sale de cómo DRF junta sus validadores; comprobado al cerrar TK-05 | Implementación de TK-05 | Guía de TK-10, sección 0.3: dejar solo el primer error de cada parámetro (`_errores_de_campo`), con su test |
-| `openspec validate --specs --strict` falla en `catalogo`: un requisito pasa de 500 caracteres (aviso que `--strict` vuelve error). Ya fallaba antes de TK-01 | Cierre de la segunda revisión de TK-01 (PR #3) | Guía de TK-10, sección 0.3: pasar las 2 últimas frases del requisito "Principios activos en la pantalla del medicamento" (665 caracteres) a un *Scenario* |
-| Un error de campo sin lista, como `ValidationError({"mes": "texto"})`, rompe `_errores_de_campo` (`AttributeError`) y da un `500`. Hoy ninguna consulta lo lanza, pero TK-08 podría | Revisión de `a602520` (PR #3), nota 1; reproducido en una copia | Guía de TK-10, sección 0.3: aceptar el error con lista o sin ella, con su test |
+Sin pendientes. Los 3 que tenía quedaron atendidos (cambio de OpenSpec `tk-10-api-medicamentos`):
+- **2 errores del mismo parámetro:** `_errores_de_campo` deja solo el primero.
+- **El requisito de `catalogo` de más de 500 caracteres:** se acortó, y sus 2 últimas frases están en *Scenarios*.
+- **El error de campo sin lista:** responde `400 VALIDACION`, y no `500`.
 
 ## TK-12 · Cancelar un conteo en proceso (propuesto, sin guía todavía)
 

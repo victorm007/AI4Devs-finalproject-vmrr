@@ -1,4 +1,4 @@
-"""Integración de TK-01, TK-02, TK-03, TK-04, TK-05, TK-06 y TK-07.
+"""Integración de TK-01 a TK-07 y TK-10.
 
 Escenarios de la sección 6 del readme y de integracion.md.
 
@@ -59,6 +59,13 @@ entrada de 30 Eutirox a Carmen con el servicio de TK-02, GET /api/v1/existencias
 3 y Paracetamol 14, y v_conciliacion_existencia queda vacía. La ruta de la API se resuelve dentro
 del test. Rojo esperado: NoReverseMatch ('api' is not a registered namespace) solo en ese test;
 los 9 escenarios anteriores siguen en verde.
+
+TK-10, escenario 11 (test_el_catalogo_y_las_existencias_encuentran_lo_mismo): "LOSARTÁN" encuentra
+Hyzaar en GET /api/v1/medicamentos, pero no en la pantalla de Existencias, porque no tiene. Después
+de una entrada de 30 Hyzaar a Carmen con el servicio de TK-02, las 2 consultas de la API y la
+pantalla encuentran Cozaar, Hyzaar y Losartán, y v_conciliacion_existencia queda vacía. La ruta se
+resuelve dentro del test. Rojo esperado: NoReverseMatch ('medicamentos' is not a valid view function
+or pattern name) solo en ese test; los 10 escenarios anteriores siguen en verde.
 """
 
 from decimal import Decimal
@@ -490,4 +497,36 @@ def test_la_api_y_la_pantalla_coinciden_despues_de_una_entrada(cliente, demo):
     esperado = [(carmen, "Eutirox", 63), (carmen, "Exelon", 3), (carmen, "Paracetamol", 14)]
     assert en_api == esperado
     assert pantalla(cliente, entidad=carmen) == esperado
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+
+
+def test_el_catalogo_y_las_existencias_encuentran_lo_mismo(cliente, demo):
+    # TK-10, escenario 11: las 3 consultas usan la misma búsqueda por texto
+    catalogo = reverse("api:medicamentos")  # dentro del test: en el rojo solo falla este escenario
+    existencias = reverse("api:existencias")
+
+    def por_api(url):
+        respuesta = cliente.get(url, {"q": "LOSARTÁN"})
+        assert respuesta.status_code == 200
+        return respuesta.json()["resultados"]
+
+    def en_pantalla():
+        return {nombre for _, nombre, _ in pantalla(cliente, q="LOSARTÁN")}
+
+    del_catalogo = {m["nombre_comercial"] for m in por_api(catalogo)}
+    assert del_catalogo == {"Cozaar", "Hyzaar", "Losartán"}
+    assert en_pantalla() == {"Cozaar", "Losartán"}  # Hyzaar no tiene Existencias
+
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=demo.med["Hyzaar"],
+        cantidad="30",
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+
+    assert {m["nombre_comercial"] for m in por_api(catalogo)} == del_catalogo
+    assert {e["medicamento"]["nombre_comercial"] for e in por_api(existencias)} == del_catalogo
+    assert en_pantalla() == del_catalogo
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
