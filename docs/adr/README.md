@@ -11,7 +11,7 @@ Esta carpeta formaliza las decisiones de arquitectura significativas que ya est�
 | ID | Título | Estado | Fecha | *Capabilities* futuras afectadas |
 |---|---|---|---|---|
 | [ADR-0001](0001-monolito-modular-mvt-django.md) | Monolito modular MVT con Django 5.2 LTS | Aceptado | 2026-11-16 | Todas |
-| [ADR-0002](0002-renderizado-en-servidor-con-htmx.md) | Renderizado en el servidor con plantillas, Bootstrap 5 y HTMX | Aceptado; supersedido en parte por ADR-0028 | 2026-11-16 | `accounts`, `inventario`, `conteos`, `reportes` |
+| [ADR-0002](0002-renderizado-en-servidor-con-htmx.md) | Renderizado en el servidor con plantillas, Bootstrap 5 y HTMX | Aceptado; supersedido en parte por ADR-0028 y ADR-0029 | 2026-11-16 | `accounts`, `inventario`, `conteos`, `reportes` |
 | [ADR-0003](0003-despliegue-docker-compose-tres-contenedores.md) | Despliegue con Docker Compose: `nginx`, `web` y `db` | Supersedido por ADR-0025 | 2026-11-16 | Todas |
 | [ADR-0004](0004-configuracion-por-entorno-variables-db.md) | Configuración por entorno y conexión con variables `DB_*` | Aceptado; supersedido en parte por ADR-0026 | 2026-11-16 | Todas |
 | [ADR-0005](0005-postgresql-ultima-barrera-de-integridad.md) | PostgreSQL 17 como última barrera de integridad | Aceptado | 2026-11-16 | `accounts`, `catalogo`, `entidades`, `pautas`, `inventario`, `conteos` |
@@ -38,6 +38,7 @@ Esta carpeta formaliza las decisiones de arquitectura significativas que ya est�
 | [ADR-0026](0026-despliegue-servidor-del-hogar-y-demo-local.md) | Despliegue solo en el servidor del hogar, con demo en una máquina local | Aceptado | 2026-11-26 | Todas |
 | [ADR-0027](0027-claves-foraneas-protect-diferidas.md) | Claves foráneas: `PROTECT` en Django y FK diferidas de PostgreSQL | Aceptado | 2026-11-27 | `accounts`, `catalogo`, `entidades`, `pautas`, `inventario`, `conteos` |
 | [ADR-0028](0028-captura-del-conteo-en-linea.md) | Captura del conteo en línea: cuadrícula por renglón y guardado sin PRG | Aceptado | 2026-11-30 | `conteos` |
+| [ADR-0029](0029-boton-imprimir-con-javascript-propio.md) | Botón "Imprimir" con JavaScript propio | Aceptado | 2026-12-03 | `reportes`, `conteos` |
 
 **Todas** = `accounts`, `catalogo`, `entidades`, `pautas`, `inventario`, `conteos`, `reportes` y `api`: las 8 *capabilities* previstas, una por app de Django (§2.2).
 

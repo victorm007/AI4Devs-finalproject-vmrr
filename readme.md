@@ -2489,7 +2489,7 @@ Escenario: Usuario de solo lectura
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
   - Una hoja de estilos de impresión (`@media print`) quita el menú, los filtros y los botones. También usa la tabla aunque se imprima desde el celular, donde la pantalla muestra tarjetas. La hoja es tamaño carta, en vertical.
-  - El botón "Imprimir" abre el diálogo de impresión del navegador desde un archivo de `static/`, sin JavaScript en línea ([ADR-0002](docs/adr/0002-renderizado-en-servidor-con-htmx.md)). Ese diálogo también permite guardar el reporte como PDF.
+  - El botón "Imprimir" abre el diálogo de impresión del navegador desde un archivo de `static/`, sin JavaScript en línea ([ADR-0029](docs/adr/0029-boton-imprimir-con-javascript-propio.md)). Ese diálogo también permite guardar el reporte como PDF.
   - Cada hoja lleva el encabezado y la leyenda "Documento confidencial: contiene datos personales y de salud (LFPDPPP)". El encabezado tiene el nombre del Hogar, el mes y el año, la entidad (o "Todas las entidades"), la fecha y hora de generación y el nombre del usuario que lo generó.
   - Los encabezados de la tabla se repiten en cada hoja, y ningún renglón se parte entre 2 hojas.
   - Al final van los espacios para las firmas de quien elaboró el reporte y de la dirección.
@@ -2641,7 +2641,7 @@ Escenario: Un conteo en proceso no se imprime como definitivo
 
 > Documenta 3 de los tickets de trabajo principales del desarrollo, uno de backend, uno de frontend, y uno de bases de datos. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
 
-Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. TK-10, la API de medicamentos, también (Ticket 10): cierra HU-02. TK-08, el reporte mensual por API, también (Ticket 8): da las cifras que mostrará TK-09. Los demás se detallan justo antes de empezarlos.
+Los 3 tickets forman el camino crítico del MVP: el esquema que guarda los saldos, la lógica que los mueve y la pantalla que los muestra. Cada uno se desarrolla en su propia rama y se integra con un *pull request* (sección 7). TK-04, el primero del backlog, se documenta abajo con el mismo detalle (Ticket 4): es la primera pantalla que escribe. TK-06, el servicio del conteo físico, también (Ticket 6): es el backend de HU-03, la última historia *Must*. TK-07, las pantallas del conteo que cierran HU-03, también se documenta (Ticket 7). TK-05, la API de existencias, también (Ticket 5): es la primera de las 3 consultas de la API y deja la base que reutilizan TK-10 y TK-08. TK-10, la API de medicamentos, también (Ticket 10): cierra HU-02. TK-08, el reporte mensual por API, también (Ticket 8): da las cifras que mostrará TK-09. TK-09, la pantalla del reporte y su hoja impresa, también (Ticket 9): cierra HU-04. Los demás se detallan justo antes de empezarlos.
 
 Cada ticket tiene además una **guía paso a paso** en [`docs/tickets/`](docs/tickets/), pensada para que un desarrollador junior lo implemente sin bloqueos: tareas en orden, archivos a crear, código de referencia, tests con ejemplos, criterios de calidad, comandos de verificación con su resultado esperado y una tabla de problemas frecuentes.
 
@@ -2664,7 +2664,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-06 | Backend | HU-03 | 5 | TK-01, TK-02 | Servicio de conteos: iniciar, capturar con foto del saldo, recapturar y cerrar, con sus excepciones (`CONTEO_CERRADO`, `CONTEO_SIN_RENGLONES`, `CONTEO_EN_PROCESO`) y el bloqueo de la fila del conteo; selectores de los renglones (a ciegas) y de la lista; migraciones de los permisos de los grupos y de `uq_conteo_en_proceso` (un solo conteo en proceso por entidad, sección 3.3). **Ficha completa abajo (Ticket 6) y [guía](docs/tickets/TK-06-servicio-conteos.md)** |
 | TK-07 | Frontend | HU-03 | 5 | TK-04, TK-06 | Pantallas del conteo: lista por entidad y estado, iniciar, captura a ciegas en el celular que guarda al salir del campo, diferencias resaltadas con color y palabra, movimientos del período (`historial_movimientos` con `desde` y `hasta`), "Registrar baja/entrada" desde el renglón y cierre con confirmación; foco en el error general y CSRF real en los `POST` (pendientes de TK-04). En 2 partes, cada una con su revisión. **Ficha completa abajo (Ticket 7) y [guía](docs/tickets/TK-07-pantallas-conteo.md)** |
 | TK-08 | Backend (API) | HU-04 | 3 | TK-02, TK-05, TK-07, TK-10 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`, con el saldo calculado hacia atrás desde la Existencia de hoy) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` con un año de datos (`brin_movimiento_fecha`, sin recorrer `movimiento` completo). **Ficha completa abajo (Ticket 8) y [guía](docs/tickets/TK-08-reporte-mensual.md)** |
-| TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; e2e en modo impresión |
+| TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; el PDF se lee con pypdf en los e2e. **Ficha completa abajo (Ticket 9) y [guía](docs/tickets/TK-09-pantalla-reporte.md)** |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
 | TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas |
 
@@ -2684,7 +2684,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | HU-05 | 2 | TK-11 (2) |
 | Base | 5 | TK-01 (5) |
 | Habilitación | 28 | HB-01 a HB-10 (tabla siguiente) |
-| **Total** | **67** | 13 en los 3 tickets documentados abajo + 26 en el backlog (TK-04 a TK-08 y TK-10, que también se documentan abajo, y TK-09 y TK-11) + 28 de habilitación |
+| **Total** | **67** | 13 en los 3 tickets documentados abajo + 26 en el backlog (TK-04 a TK-10, que también se documentan abajo, y TK-11) + 28 de habilitación |
 
 Los 3 endpoints del MVP ya entran en esta cuenta: `GET /existencias` (TK-05), `GET /medicamentos` (TK-10) y `GET /reportes/mensual` (TK-08). HU-04 (*Should*) y HU-05 (*Could*) son lo primero que se recorta si el tiempo no alcanza (sección 5, "Riesgo del plan").
 
@@ -2760,7 +2760,7 @@ flowchart LR
 | `app/conftest.py`, `app/pruebas.py` | Agrega los *fixtures* y `saldo` | Solo los usa | Solo los usa | Los crea HB-03 (`conftest.py` vacío y `ejecutar_sql`). Después, solo TK-01 los modifica, salvo TK-05, que agrega a `pruebas.py` el *helper* de los tests de contrato (`validar_esquema`, `validar_contrato` y `validar_problema`, sección 4.7 y punto de integración 20). Un *fixture* nuevo se pide en el PR de TK-01 o en uno propio |
 | `apps/inventario/migrations/` | `0001` a `0004` | — | — | TK-02 y TK-03 no crean migraciones. Si alguno la necesita, se renumera después del *rebase* |
 | `config/settings/base.py` | — | `LOGGING` (con `config/registro.py`) | `django_htmx`, `LOGIN_REDIRECT_URL` | Lo crea HB-02 y lo completan HB-03 a HB-08 (`DATABASES` es de HB-03). TK-05 agrega `rest_framework`, `apps.api`, el bloque `REST_FRAMEWORK` y `LOCALE_PATHS`, para que los textos de Django no cambien con las traducciones de `rest_framework`. Cambios en bloques distintos |
-| `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`. Una dependencia por línea, en orden alfabético |
+| `requirements.txt` / `requirements-dev.txt` | — | — | `django-htmx` / `pytest-playwright` | Los crea HB-02 (`djlint`, `pytest`, `pytest-django`, `pytest-cov` y `ruff`); TK-05 agrega `djangorestframework` / `jsonschema` y `PyYAML`, y TK-09, `pypdf` (solo para pruebas). Una dependencia por línea, en orden alfabético |
 | `docker-compose.yml`, `.env.example` | Descomenta `HOGAR_NOMBRE` en `.env.example` | — | — | Los crean HB-01 a HB-04 (y HB-06 agrega `HOGAR_NOMBRE`, comentada). Los tickets TK no los modifican, salvo TK-01 en esa línea y TK-05, que monta `./docs/api` en `web` (solo lectura) para que los tests de contrato lean `openapi.yaml`. La parte A de HB-10 cambia en `docker-compose.yml` los puertos de `nginx` (`NGINX_IP`) y el comentario de su imagen, `hb-10-registro-db-y-errores` agrega el `command` de `db` (`log_error_verbosity=terse` y `log_min_error_statement=panic`), y la parte A cambia en `.env.example` sus comentarios y las variables comentadas `RESPALDO_*` y `NGINX_IP`. El montaje de TK-05 va en el bloque de `web`, que HB-10 no toca |
 
 Los tickets del backlog también comparten archivos. TK-07, por ejemplo, toca `app/apps/vistas.py`, `base.html`, `app.css`, `inventario/selectors.py` y las plantillas de los formularios de TK-04, y solo lee `conteos/selectors.py`, de TK-06. La sección 1.1 de [su guía](docs/tickets/TK-07-pantallas-conteo.md) tiene la tabla completa, también lo que comparte con TK-05 (`config/urls.py`, `test_integracion.py`, `test_selectors.py` de `inventario` e `integracion.md`), que por eso va después (paso 5). TK-10 y TK-08 comparten `apps/api/` y `test_integracion.py` (TK-10 agrega el escenario 11, y TK-08, el 12): TK-10 va primero, y la sección 1.1 de [su guía](docs/tickets/TK-10-api-medicamentos.md) lo detalla. La regla es la misma: cada ticket en su propio commit, y los documentos comunes (`readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts) nunca mezclados con los de otro ticket.
@@ -2784,7 +2784,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 11 | `Entidad.activa` y `Entidad.__str__` | HB-06 | TK-01, TK-02, TK-03, TK-06 (el mensaje de `ConteoEnProceso`) | `activa`: el Hogar siempre, un residente solo si su estado es `ACTIVO`. `__str__`: nombre del Hogar o nombre completo del residente. Sin su fila en `residente`: no activa y `Entidad <id>`. En listas, con `select_related("residente")` | Requisitos previos de cada guía |
 | 12 | Servicio y selectores de conteos, y sus excepciones | TK-06 | TK-07 (y V2) | `iniciar_conteo(*, usuario, entidad, periodo_inicio, periodo_fin, nota)`, `capturar_renglon(*, conteo, medicamento, cantidad_fisica)` y `cerrar_conteo(*, conteo)`; todas bajo `ErrorConteo`: `ConteoCerrado`, `ConteoSinRenglones` y `ConteoEnProceso` (con `conteo_id`, el abierto) con `code` de la sección 4.4, y `DatoInvalido`/`CantidadInvalida` con `campo` (`periodo_inicio`, `periodo_fin`, `cantidad_fisica` o `medicamento`). `renglones_del_conteo(*, conteo)` devuelve `Renglon` (capturados y, en proceso, los pendientes sin lo registrado: conteo a ciegas) y `listar_conteos(*, entidad, estado)` un `QuerySet` del período más reciente al más antiguo, con `renglones` y `con_diferencia`. El conteo nunca ajusta existencias | Tests de servicio y de selectores de TK-06 (PR 3, sección 7) |
 | 13 | Selector `reporte_mensual` | TK-08 | TK-09 | Argumentos por nombre (`anio`, `mes`, `entidad_id` opcional y `hoy` opcional, por omisión la fecha actual en `America/Mexico_City`); devuelve `anio`, `mes`, `desde`, `hasta`, `en_curso`, `generado_en`, las 2 leyendas del encabezado y, por entidad y medicamento, los campos de `LineaReporte` de `openapi.yaml`, con el invariante del saldo, `incluye_correcciones` y `correcciones_posteriores`, que la pantalla usa para las leyendas "Incluye correcciones" y "Corregido en un mes posterior" del renglón y del encabezado. Lanza `MesNoComienza` o `EntidadNoExiste` (`apps/reportes/exceptions.py`), con `code`, `campo` y `mensaje` | Tests de selector y de contrato de TK-08 |
-| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | Un archivo CSS y uno JS en `static/`, sin JavaScript en línea (ADR-0002); encabezado, leyenda de confidencialidad y firmas como bloques reutilizables de plantilla | e2e en modo impresión de TK-09 |
+| 14 | Hoja de estilos de impresión y botón "Imprimir" | TK-09 | TK-11 | `static/css/impresion.css` y `static/js/impresion.js`, que se cargan solo en las pantallas que se imprimen, sin JavaScript en línea (ADR-0029). El botón lleva el atributo `data-imprimir`. En `templates/impresion/`: `_encabezado.html`, `_confidencial.html` y `_firmas.html`. Van dentro de una sola tabla con la clase `tabla-impresa` (y `d-print-table`): el encabezado en `thead`, la leyenda en `tfoot` y las firmas en el último renglón, para que cada hoja lleve el encabezado y la leyenda | `e2e/test_reporte.py`: el PDF de verdad, leído con pypdf |
 | 15 | Formularios de movimientos prellenados por la URL | TK-04 | TK-07 | `GET /inventario/entradas/`, `/transferencias/` y `/bajas/` aceptan como parámetros los nombres de los campos (`origen`, `destino`, `medicamento`, `cantidad`, `origen_entrada`, `entregado_por`, `motivo_baja`, `nota`) y `volver`, la URL a la que regresa "Cancelar" (solo una ruta del mismo sitio); al guardar vuelven al historial de la entidad o, desde TK-07, a `siguiente` si es una ruta del mismo sitio (el renglón del conteo lo usa para volver al conteo) | `test_prellenado_por_la_url`, los tests de `volver` de TK-04 y `test_siguiente_al_guardar` |
 | 16 | Mixins comunes de las pantallas | TK-04 (`app/apps/vistas.py`); TK-07 le suma `FormularioHtmxMixin` y `url_segura` | TK-03 (*refactor*), TK-07, TK-09, TK-11 | `SinCacheMixin` (`no-store` y `Vary` de HTMX), `PaginaToleranteMixin` y `HtmxLoginMixin`, antes de `LoginRequiredMixin`. Desde TK-07, también `FormularioHtmxMixin` (con HTMX, un error responde solo el formulario, y guardar responde `HX-Redirect`) y `url_segura` (el parámetro `volver`), que se mueven sin cambios desde `inventario/views.py` | `test_views_sin_cache.py`: cada pantalla nueva agrega su URL; `test_views_csrf.py` (TK-07): cada `POST` nuevo |
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
@@ -2811,6 +2811,7 @@ Comprueba que los 3 tickets funcionan juntos: lo que registra el servicio (TK-02
 | 10 | TK-05: entrada de 30 Eutirox a Carmen con el servicio; se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen | La API y la pantalla muestran los mismos renglones: Eutirox 63, Exelon 3 y Paracetamol 14 |
 | 11 | TK-10: entrada de 30 Hyzaar a Carmen con el servicio; se busca "LOSARTÁN" en `GET /api/v1/medicamentos`, en `GET /api/v1/existencias` y en la pantalla | Antes de la entrada, Hyzaar solo está en el catálogo. Después, las 3 encuentran Cozaar, Hyzaar y Losartán |
 | 12 | TK-08: con el servicio, entrada de 30 Eutirox a Carmen y baja de 1.5 por rotura; transferencia de 9 Omeprazol del Hogar a Carmen, corregida; se consulta el reporte del mes real, `GET /api/v1/existencias` y la pantalla | El reporte termina en Eutirox 61.5 y Omeprazol 0 para Carmen. Sus renglones con saldo son los mismos, y en el mismo orden, en las 3 |
+| 13 | TK-09: en los formularios, entrada de 7.5 Eutirox a Carmen, baja de 2 por rotura y su corrección; `consulta.demo` abre el reporte del mes real | Eutirox de Carmen: 33 + 9.5 − 2 = 40.5, con "Incluye correcciones". El saldo final es la Existencia, y la conciliación queda vacía |
 
 Además, sobre una instalación desde cero (`docker compose down -v`, `migrate.sh` y el mock), se ejecutan la suite completa, los e2e de Playwright y una prueba de humo con curl (ver la guía).
 
@@ -2829,7 +2830,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **Infra** (HB-01 a HB-04) | Sin secretos en el repositorio, en la imagen ni en Compose; solo `nginx` publica puertos; `web` corre sin `root` y solo recibe sus variables; imágenes y dependencias con versión fija | Bloqueante |
 | **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
-| **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; al guardar, la captura reemplaza solo el resultado del renglón, no su campo (el foco y la cola de HTMX se conservan; solo un error, y la primera captura correcta después de un error, reemplazan el campo: ADR-0028); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>` | Bloqueante |
+| **Frontend** (TK-03, TK-04, TK-07, TK-09, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; al guardar, la captura reemplaza solo el resultado del renglón, no su campo (el foco y la cola de HTMX se conservan; solo un error, y la primera captura correcta después de un error, reemplazan el campo: ADR-0028); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>`. En el reporte: un filtro inválido nunca deja imprimir; encabezado, leyenda y firmas, dentro de la tabla; `impresion.js` solo llama a `window.print()` (ADR-0029) | Bloqueante |
 | **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia (salvo `TotalDelMes`, en TK-08); todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1; una sola búsqueda por texto del catálogo (punto 21), que filtra `activo` y usa sus índices trigram | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
@@ -3885,6 +3886,108 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que el mes se corte en UTC.** Se cubre con los tests de frontera.
 - **Que sea lento en unos años.** Se cubre calculando hacia atrás y con el año de datos.
 - **Que la Existencia no cuadre con los Movimientos.** El reporte depende de eso: lo vigila `v_conciliacion_existencia`.
+
+---
+
+**Ticket 9**
+
+**TK-09 · [Frontend] Pantalla del reporte mensual, con su hoja para imprimir y firmar**
+
+| Campo | Valor |
+|---|---|
+| Tipo | Frontend (una pantalla de solo lectura y su hoja impresa; sin modelos ni migraciones) |
+| Historia | HU-04 (EP-04) |
+| Prioridad | Should; fuera del camino crítico |
+| Estimación | **3 puntos**. Las cifras ya las da TK-08; lo nuevo es la hoja impresa |
+| Rama | La de trabajo en curso (hoy `final-project-vmrr`, PR #3); `feature/TK-09-pantalla-reporte` solo si se empieza desde `main` (`CLAUDE.md`, Git) |
+| Depende de | TK-08 (las cifras, punto 13), TK-04 y TK-07 (`apps/vistas.py`, punto 16, y los filtros del conteo, punto 19), TK-01 (*fixtures*, punto 7) y ADR-0029, todos listos |
+| Bloquea a | TK-11 (reutiliza la impresión, punto 14) |
+
+**Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
+
+**Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
+
+**Descripción técnica**
+
+**Tecnologías y librerías**
+
+| Tecnología | Versión | Uso en este ticket |
+|---|---|---|
+| Django | 5.2 LTS | `TemplateView`, `Form`, plantillas y filtros de plantilla |
+| HTMX y `django-htmx` | 2.0.11 y 1.29.0 | Cambiar el reporte sin recargar la página |
+| Bootstrap | 5.3.9 | Tabla, tarjetas y las clases `d-print-*` |
+| CSS de impresión | — | `@page` (carta vertical), `thead` y `tfoot` repetidos en cada hoja |
+| JavaScript | — | Un archivo propio que llama a `window.print()` (ADR-0029) |
+| pytest-django, Playwright y `pytest-playwright` | Las del proyecto | Tests de vista y e2e, con Chromium |
+| **pypdf** (nueva, solo para pruebas) | 7.2.0 | Leer el texto de cada hoja del PDF |
+
+1. **La pantalla** (`apps/reportes/views.py`, `reportes:mensual`, `/reportes/mensual/`). `ReporteMensualView` valida los filtros y llama a `reporte_mensual` (punto 13). Pide `inventario.view_movimiento` y usa `SinCacheMixin` y `HtmxLoginMixin`. Con HTMX responde solo el reporte.
+2. **Los filtros:** `mes`, `anio` y `entidad`. Sin mes ni año, abre el mes anterior. Uno inválido, o un mes que aún no comienza, da un aviso y ningún reporte.
+3. **El reporte:** tabla en el escritorio y tarjetas en el celular, con las 2 leyendas de correcciones en el renglón y en el encabezado.
+4. **La hoja impresa** (punto 14). Todo va en una sola tabla: el encabezado en `thead`, el aviso de confidencialidad en `tfoot` y las firmas en el último renglón. Así, cada hoja lleva el encabezado y el aviso, también la última.
+5. **El botón "Imprimir"** (`static/js/impresion.js`), sin JavaScript en línea (ADR-0029).
+6. **El menú:** la entrada "Reporte". El nombre del usuario deja de tener un ancho fijo: usa el espacio libre.
+
+**Puntos de integración:** provee el 14 y consume el 4, 7, 8, 11, 13, 16 y 19. Base de datos: nada nuevo. Backend: usa el selector de TK-08, sin cambiarlo. Frontend: la pantalla y la impresión.
+
+**Pendientes que atiende** (guía, sección 0.3): los 3 de la sección TK-09 de `docs/tickets/pendientes.md`: los *mixins* y `no-store`, las 2 leyendas vistas en la pantalla y el recorte del nombre en el menú.
+
+**Archivos que crea o cambia** (guía, sección 1): en `apps/reportes/`, `forms.py`, `views.py`, `urls.py`, `templatetags/` y `templates/`; `templates/impresion/` (3 piezas para TK-11); `static/css/impresion.css` y `static/js/impresion.js`; `static/css/app.css`, `templates/base.html`, `config/urls.py` y `requirements-dev.txt`; más los tests de abajo.
+
+**Decisiones** (guía, sección 0.6):
+1. La vista no pasa `hoy` al selector. Los tests usan meses que ya terminaron.
+2. Un filtro inválido no se ignora: lo que se firma debe ser lo que se pidió.
+3. El motivo de una baja se muestra con su descripción ("Consumo / administración"), como en el historial.
+4. Encabezado, aviso y firmas, dentro de la tabla.
+5. Un mes sin datos también se puede imprimir.
+6. El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
+7. pypdf, solo para pruebas. El botón tiene su ADR-0029.
+
+**Fuera de alcance:**
+- Imprimir el conteo y la marca de borrador (TK-11).
+- Generar PDF o Excel en el servidor (sección 1.2).
+- Cambiar el selector, la API u `openapi.yaml`.
+
+**Criterios de aceptación** (con el mock de la sección 3.4)
+- [ ] Los 2 grupos ven la pantalla. Sin grupo, `403`. Sin sesión, lleva al login y después vuelve al reporte. `POST` responde `405`.
+- [ ] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, con su motivo.
+- [ ] Octubre de María: Metformina 2 + 660 − 600 = 62 con "Incluye correcciones", también en el encabezado; Atorvastatina, sin leyendas.
+- [ ] Una baja corregida el mismo mes lleva "Incluye correcciones". Un Movimiento corregido en un mes posterior lleva "Corregido en un mes posterior". El renglón y el encabezado muestran una, la otra o las 2.
+- [ ] Septiembre y octubre de todas las Entidades dan las cifras de HU-04, en su orden.
+- [ ] Un Residente egresado o fallecido lleva su estado junto al nombre.
+- [ ] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
+- [ ] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
+- [ ] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
+- [ ] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón.
+- [ ] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
+- [ ] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
+- [ ] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
+- [ ] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas.
+- [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
+- [ ] Todas las respuestas llevan `no-store`, y no hay JavaScript ni estilos en línea.
+- [ ] El número de consultas no depende de cuántos renglones haya.
+- [ ] El menú muestra "Reporte" y cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
+- [ ] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
+
+**Pruebas**
+- `apps/reportes/tests/`: `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` (nuevos).
+- `e2e/test_reporte.py` (nuevo): filtros, celular, botón, PDF y menú.
+- `test_views_sin_cache.py`: 1 pantalla más. `test_integracion.py`: escenario 13.
+
+**Definición de hecho**
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Cobertura del 100 % de `apps/reportes`, con ramas.
+- [ ] Los e2e en verde, con DejaVu Sans instalada.
+- [ ] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
+- [ ] El cambio de OpenSpec `tk-09-pantalla-reporte` (`reportes`, ADDED, e `inventario`, MODIFIED), archivado.
+- [ ] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
+- [ ] El aviso del punto 14 a TK-11, en el PR.
+
+**Riesgos**
+- **Que una hoja salga sin encabezado o sin aviso.** Se cubre leyendo el PDF, en 40 largos distintos.
+- **Que la hoja salga vacía,** porque mide menos de 768 px. Se cubre con `d-print-table` y su e2e.
+- **Que otro navegador imprima distinto.** Los tests solo usan Chromium: por eso se revisa Firefox a mano.
+- **Que el menú no quepa con la fuente del CI.** Se cubre midiendo con DejaVu Sans.
 
 ---
 

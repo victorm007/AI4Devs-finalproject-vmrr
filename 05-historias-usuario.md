@@ -1047,7 +1047,7 @@ Escenario: Usuario de solo lectura
 - **Permisos.** Lo ven e imprimen los 2 grupos, con el permiso `inventario.view_movimiento` que ya tienen (`inventario/0003_permisos_grupos`). Es de solo lectura.
 - **Impresión.** Es la misma página HTML; el servidor no genera PDF ni Excel (sección 1.2):
   - Una hoja de estilos de impresión (`@media print`) quita el menú, los filtros y los botones. También usa la tabla aunque se imprima desde el celular, donde la pantalla muestra tarjetas. La hoja es tamaño carta, en vertical.
-  - El botón "Imprimir" abre el diálogo de impresión del navegador desde un archivo de `static/`, sin JavaScript en línea ([ADR-0002](docs/adr/0002-renderizado-en-servidor-con-htmx.md)). Ese diálogo también permite guardar el reporte como PDF.
+  - El botón "Imprimir" abre el diálogo de impresión del navegador desde un archivo de `static/`, sin JavaScript en línea ([ADR-0029](docs/adr/0029-boton-imprimir-con-javascript-propio.md)). Ese diálogo también permite guardar el reporte como PDF.
   - Cada hoja lleva el encabezado y la leyenda "Documento confidencial: contiene datos personales y de salud (LFPDPPP)". El encabezado tiene el nombre del Hogar, el mes y el año, la entidad (o "Todas las entidades"), la fecha y hora de generación y el nombre del usuario que lo generó.
   - Los encabezados de la tabla se repiten en cada hoja, y ningún renglón se parte entre 2 hojas.
   - Al final van los espacios para las firmas de quien elaboró el reporte y de la dirección.

@@ -53,7 +53,9 @@ Sin pendientes. Los 12 de su tabla 0.4, los 2 de su sección 1.2 y los 4 que dej
 
 Sin pendientes. Los 3 que le tocaban quedaron atendidos (cambio de OpenSpec `tk-08-reporte-mensual`): el plan y el tiempo con un año de datos, las correcciones con los servicios reales y la lista de `test_una_sola_busqueda_por_texto`. Los 2 planes del historial y de los conteos están en "Sin ticket".
 
-## TK-09 · Pantalla e impresión del reporte (sin guía todavía)
+## TK-09 · Pantalla e impresión del reporte ([guía](TK-09-pantalla-reporte.md))
+
+La guía dice cómo se atiende cada uno (sección 0.3). Se quitan de aquí al cerrar el ticket.
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
