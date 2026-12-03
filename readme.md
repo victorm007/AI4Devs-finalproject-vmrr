@@ -3868,9 +3868,9 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Después de una entrada de 30 Hyzaar a Carmen, "LOSARTÁN" encuentra Cozaar, Hyzaar y Losartán en las 2 consultas de la API y en la pantalla de Existencias, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 11).
 
 **Pruebas**
-- `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
-- `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
-- `apps/api/tests/test_errores.py`: 2 tests, un error por parámetro y un error sin lista.
+- `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos. Desde `tk-10-ajustes-revision`, también la forma del SQL con los dados de baja, más formas de copiar la búsqueda y que las 2 consultas usen su resultado.
+- `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`, con los casos límite de los parámetros (un espacio, repetidos, `activo=yes` y el tope de `por_pagina`).
+- `apps/api/tests/test_errores.py`: 3 tests, un error por parámetro, un error sin lista y 2 errores sin campo.
 - `apps/api/tests/test_contrato.py`: 1 test. El contrato de la V2 rechaza un Medicamento sin principios activos, con el mensaje del panel.
 - `apps/inventario/tests/test_integracion.py`: el escenario 11.
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
@@ -3882,7 +3882,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [x] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
 - [x] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
-- [ ] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
+- [x] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
 
 **Riesgos**
 - **Que la búsqueda se vuelva lenta sin que se note.** Se cubre con las 5 salvaguardas. Se comprobó rompiendo el código a propósito (guía, sección 0.4).

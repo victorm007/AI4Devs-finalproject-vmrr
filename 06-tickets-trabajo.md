@@ -3675,6 +3675,59 @@ Los arreglos quedaron hechos, sin commit.
 
 ---
 
+## Prompt 139 — Usuario
+
+prepara los archivos de este encargo y luego haz commit
+
+---
+
+## Respuesta 139 — Claude
+
+Hice el commit `e230e75` con los ajustes de la revisión de TK-10. Quedó fuera la guía de TK-08, que es de otra sesión.
+
+---
+
+## Prompt 140 — Usuario
+
+/push
+
+---
+
+## Respuesta 140 — Claude
+
+Subí `e230e75` al PR #3 y publiqué los resultados y la revisión acotada: aprobable, sin bloqueantes ni mayores, con 2 menores y 5 detalles.
+
+---
+
+## Prompt 141 — Usuario
+
+resumen de los hallazgos
+
+---
+
+## Respuesta 141 — Claude
+
+Resumí los 7 hallazgos y recomendé corregir m2, d1, d2 y d5 en los documentos, y anotar m1 en `pendientes.md`. d3 y d4 no piden nada.
+
+---
+
+## Prompt 142 — Usuario
+
+haz las correciones
+
+---
+
+## Respuesta 142 — Claude
+
+Corregí los documentos, sin tocar código ni tests:
+
+- **m1:** `pendientes.md`, sección TK-08, avisa que su archivo se suma a la lista de `test_una_sola_busqueda_por_texto`.
+- **m2:** la ficha de TK-10 dice 3 tests de errores, nombra las pruebas nuevas y marca la casilla de la prueba de humo.
+- **d1 y d5:** la spec de `api` y `CLAUDE.md` dicen que los errores sin campo salen todos.
+- **d2, aclaración a la respuesta 138:** que el reloj de Docker causó la falla de ese test es lo más probable, pero no está confirmado.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4909,9 +4962,9 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Después de una entrada de 30 Hyzaar a Carmen, "LOSARTÁN" encuentra Cozaar, Hyzaar y Losartán en las 2 consultas de la API y en la pantalla de Existencias, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 11).
 
 **Pruebas**
-- `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos.
-- `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
-- `apps/api/tests/test_errores.py`: 2 tests, un error por parámetro y un error sin lista.
+- `apps/catalogo/tests/test_selectors.py` (nuevo): el selector, las salvaguardas 1 y 2 y el `EXPLAIN` con 5000 Medicamentos. Desde `tk-10-ajustes-revision`, también la forma del SQL con los dados de baja, más formas de copiar la búsqueda y que las 2 consultas usen su resultado.
+- `apps/api/tests/test_views_medicamentos.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`, con los casos límite de los parámetros (un espacio, repetidos, `activo=yes` y el tope de `por_pagina`).
+- `apps/api/tests/test_errores.py`: 3 tests, un error por parámetro, un error sin lista y 2 errores sin campo.
 - `apps/api/tests/test_contrato.py`: 1 test. El contrato de la V2 rechaza un Medicamento sin principios activos, con el mensaje del panel.
 - `apps/inventario/tests/test_integracion.py`: el escenario 11.
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
@@ -4923,7 +4976,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
 - [x] El cambio de OpenSpec `tk-10-api-medicamentos`: `api` (ADDED y MODIFIED) y `catalogo` (ADDED y MODIFIED).
 - [x] Los pendientes de TK-10 de `docs/tickets/pendientes.md`, atendidos y quitados.
-- [ ] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
+- [x] La prueba de humo con curl y el aviso de los puntos 20 y 21, en el PR.
 
 **Riesgos**
 - **Que la búsqueda se vuelva lenta sin que se note.** Se cubre con las 5 salvaguardas. Se comprobó rompiendo el código a propósito (guía, sección 0.4).

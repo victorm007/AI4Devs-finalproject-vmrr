@@ -77,7 +77,7 @@ La API DEBE (MUST) pedir una sesión de Django y responder `401 NO_AUTENTICADO` 
 
 ### Requirement: Parámetros validados en un solo 400
 
-La API DEBE (MUST) validar todos los parámetros antes de consultar la base y responder un solo `400 VALIDACION` con un error por parámetro en `errores[]` (`campo`, `codigo`, `mensaje`). `q` DEBE (MUST) tener de 3 a 100 caracteres, con el mínimo medido después de quitar mayúsculas y acentos.
+La API DEBE (MUST) validar todos los parámetros antes de consultar la base y responder un solo `400 VALIDACION` con un error por parámetro en `errores[]` (`campo`, `codigo`, `mensaje`) y todos los errores sin campo (`non_field_errors`). `q` DEBE (MUST) tener de 3 a 100 caracteres, con el mínimo medido después de quitar mayúsculas y acentos.
 
 #### Scenario: Búsqueda corta (TK-05, criterio 6)
 
