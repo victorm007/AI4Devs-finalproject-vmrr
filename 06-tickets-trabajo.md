@@ -4023,6 +4023,18 @@ Archivé el cambio de OpenSpec con las specs sincronizadas, hice el commit de TK
 
 ---
 
+## Prompt 163 — Usuario
+
+Haz el 1, anota el resto en tu memoria para empezarlos en unas 8hrs.
+
+---
+
+## Respuesta 163 — Claude
+
+Cerré TK-08 en los documentos, con el CI de `c66b224` en verde: 18 tickets y 57 puntos terminados, y 10 puntos pendientes. Anoté lo que sigue: la guía de TK-09, la prueba en un WSL limpio y el ensayo de la parte B de HB-10.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4127,12 +4139,12 @@ flowchart LR
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
 4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va ahora, antes de TK-07 (paso 5).
-5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 y TK-10 están cerrados):
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 3 de diciembre de 2026: TK-04 a TK-08 y TK-10 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se implementó el 2 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. Al terminar, se suben al servidor con `make actualizar`.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. Al terminar TK-09, se suben al servidor con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
@@ -5182,7 +5194,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-08-reporte-mensual.md`](docs/tickets/TK-08-reporte-mensual.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-08-reporte-mensual`), con una desviación de la guía inicial: el contrato suma `TotalDelMes`. La suite sin los e2e: 1334 en verde y 1 omitido; los e2e, 44 en verde. Cobertura con ramas: 100 % de `apps/reportes` y 99.65 % de `apps/api`. Los 9 tests `lento` están en verde: el reporte más lento tardó menos de 0.2 s con 175,200 Movimientos. 3 roturas a propósito hicieron fallar los tests (2, 10 y 2), y el código quedó como estaba. La prueba de humo con curl dio lo esperado. La revisión adversarial no encontró nada grave: se corrigieron los tests y el contrato (`TotalDelMes`), y otras 17 roturas a propósito hicieron fallar los tests. El cambio de OpenSpec se archivó el 3 de diciembre. Faltan las salidas en el PR y el CI.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-08-reporte-mensual`), con una desviación de la guía inicial: el contrato suma `TotalDelMes`. La suite sin los e2e: 1334 en verde y 1 omitido; los e2e, 44 en verde. Cobertura con ramas: 100 % de `apps/reportes` y 99.65 % de `apps/api`. Los 9 tests `lento` están en verde: el reporte más lento tardó menos de 0.2 s con 175,200 Movimientos. 3 roturas a propósito hicieron fallar los tests (2, 10 y 2), y el código quedó como estaba. La prueba de humo con curl dio lo esperado. La revisión adversarial no encontró nada grave: se corrigieron los tests y el contrato (`TotalDelMes`), y otras 17 roturas a propósito hicieron fallar los tests. El cambio de OpenSpec se archivó el 3 de diciembre. **Cerrado el 3 de diciembre:** `c66b224`, con el CI en verde (corrida 47052589165: 1313 tests y 44 e2e), las salidas en el PR y las 2 revisiones en un comentario.
 
 **Contexto.** Cada mes, la dirección necesita saber cuánto había, qué entró, qué salió y por qué. Este ticket calcula esas cifras y las da por API. La pantalla y la impresión son TK-09, que usa el mismo cálculo.
 
@@ -5260,13 +5272,13 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `apps/catalogo/tests/test_selectors.py`: `reportes/selectors.py` entra en la lista de `test_una_sola_busqueda_por_texto`, porque usa SQL directo, con 1 sola coincidencia permitida.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos (sí) y definición de hecho común (falta el PR).
-- [ ] Los tests `lento` en verde (sí), con su salida y la de los planes en el PR.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Los tests `lento` en verde, con su salida y la de los planes en el PR.
 - [x] Cobertura ≥ 95 % de `apps/api` y 100 % de `apps/reportes`, con ramas.
 - [x] `openapi.yaml` solo con `TotalDelMes` y Redocly con 0 errores y las 2 advertencias de siempre.
 - [x] El cambio de OpenSpec `tk-08-reporte-mensual` (`reportes`, nueva, y `api`, ADDED), archivado.
 - [x] Los pendientes de TK-08 de `docs/tickets/pendientes.md`, atendidos o movidos.
-- [ ] La prueba de humo con curl y el aviso del punto 13, en el PR.
+- [x] La prueba de humo con curl y el aviso del punto 13, en el PR.
 
 **Riesgos**
 - **Que una cifra salga mal sin que se note.** Se cubre con el mock, el invariante en cada renglón y cambios malos hechos a propósito (guía, sección 3.5).

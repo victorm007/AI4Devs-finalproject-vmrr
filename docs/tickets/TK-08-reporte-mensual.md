@@ -9,6 +9,8 @@
 > ✅ **Ticket implementado el 2 de diciembre de 2026** (cambio de OpenSpec `tk-08-reporte-mensual`), con una desviación: el contrato suma `TotalDelMes`. Esta vez sí se corrieron los e2e (44 en verde) y la prueba de humo con curl. `test_cerrar_el_conteo` volvió a fallar antes de escribir el código de TK-08, y pasó con el reloj de Windows ya sincronizado.
 >
 > **Revisión adversarial, el mismo día** (sin nada grave; 8 menores y 7 detalles): se corrigieron los tests, el contrato (`TotalDelMes`) y esta guía. El código de la sección 2 no cambió. Ahora son 1334 tests en verde y 1 omitido: este ticket agrega 115. Lo que no se cambió, y por qué, está en la sección 0.6 (decisiones 15 a 17).
+>
+> **Ticket cerrado el 3 de diciembre de 2026:** `c66b224`, con el CI en verde (corrida 47052589165).
 
 > ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, en una copia de `b0e8f8c` (con TK-10 cerrado), fuera del repositorio y con su propia base.
 > - **La suite, con los lentos y sin los e2e:** 1327 en verde y 1 omitido. Antes eran 1219: este ticket agrega 108.
@@ -2539,12 +2541,12 @@ $CURL -b "$JAR" -o /dev/null -D - "$R?anio=2026&mes=9" | grep -i cache-control  
 ## 6. Lista para el *pull request*
 
 - [x] Todos los comandos de la sección 5 dan el resultado esperado.
-- [ ] Los tests `lento` pasan, con su salida y la de los planes en el PR.
+- [x] Los tests `lento` pasan, con su salida y la de los planes en el PR.
 - [x] 3 roturas de la sección 3.5 se repitieron, y los tests fallaron como dice la tabla.
 - [x] Ningún test que ya existía se editó, salvo el escenario 12 en `test_integracion.py` y `test_una_sola_busqueda_por_texto`.
 - [x] Todos los criterios de aceptación del ticket están marcados.
 - [x] Los pendientes de la sección 0.3, atendidos o movidos.
-- [ ] El PR avisa del punto 13 a TK-09: `reporte_mensual`, sus objetos, `en_curso`, las 2 leyendas del encabezado y las 2 excepciones con `code`, `campo` y `mensaje`.
+- [x] El PR avisa del punto 13 a TK-09: `reporte_mensual`, sus objetos, `en_curso`, las 2 leyendas del encabezado y las 2 excepciones con `code`, `campo` y `mensaje`.
 
 ## 7. Si te bloqueas
 
