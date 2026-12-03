@@ -143,7 +143,7 @@ El renglón y el encabezado DEBEN (MUST) mostrar "Incluye correcciones" y "Corre
 
 ### Requirement: Hoja impresa del reporte
 
-La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones, con el texto de la tabla a 12 pt. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
+La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones, con el texto de los renglones a 12 pt y ningún texto por debajo de 10.5 pt. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
 
 #### Scenario: Imprimir el reporte (HU-04; TK-09, criterio 13)
 
@@ -155,7 +155,8 @@ La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde e
 
 - **WHEN** imprimo el reporte de septiembre de 2026, desde el escritorio o desde un celular de 390 px
 - **THEN** la hoja es carta vertical, usa la tabla y no corta columnas
-- **AND** el texto de los renglones mide 12 pt
+- **AND** el texto de los renglones mide 12 pt, y ningún texto, menos de 10.5 pt
+- **AND** cada título de columna corresponde a su cifra
 - **AND** no muestra el menú, los filtros ni los botones
 - **AND** el encabezado lleva el Hogar, septiembre de 2026, "Todas las entidades", la fecha de generación y mi nombre
 

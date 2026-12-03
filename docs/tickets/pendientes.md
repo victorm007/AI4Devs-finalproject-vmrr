@@ -69,6 +69,15 @@ Sin pendientes. Los 3 que tenía quedaron atendidos (cambio de OpenSpec `tk-10-a
 - **El requisito de `catalogo` de más de 500 caracteres:** se acortó, y sus 2 últimas frases están en *Scenarios*.
 - **El error de campo sin lista:** responde `400 VALIDACION`, y no `500`.
 
+## TK-11 · Conteo impreso (sin guía todavía)
+
+| Pendiente | Origen | Qué hacer |
+|---|---|---|
+| `templates/impresion/_firmas.html` dice "Elaboró (nombre y firma)", y HU-05 pide la firma de quien contó | Revisión de TK-09 (`4e4fb29`, PR #3), menor 3 | Pasar el texto con `{% include … with … %}` y dejar "Elaboró" por omisión |
+| Un conteo `EN_PROCESO` no se imprime: la hoja solo lleva el aviso (HU-05). El navegador no se puede bloquear | Decisión del usuario, 3 de diciembre de 2026 | Una regla de `@media print` en `impresion.css`, con su e2e sobre el PDF |
+| "No se realizó el conteo" en lo que nadie contó (HU-05). Hoy un conteo cerrado no guarda qué quedó sin contar: `renglones_del_conteo` da solo lo capturado, como pide la spec de `conteos` | Decisión del usuario, 3 de diciembre de 2026 | Cambiar el requisito de la spec y calcularlo con los Movimientos de la Entidad anteriores a `cerrado_en` (son inmutables; sin migración). **Decidido por el usuario el mismo día:** el texto sale también en la pantalla del conteo cerrado, y esos renglones muestran cuánto había registrado al cerrar, calculado con esos mismos Movimientos |
+| `impresion/_encabezado.html` toma `hogar` y `user` del contexto de quien lo incluye | Revisión de TK-09 (`4e4fb29`, PR #3), menor 3 | La vista del conteo debe dar `hogar` |
+
 ## TK-12 · Cancelar un conteo en proceso (propuesto, sin guía todavía)
 
 **Antes de implementarlo:** un ADR nuevo que supersede en parte a ADR-0015, que fija 2 estados del conteo (`EN_PROCESO` y `CERRADO`), y la sección 3 del readme al día; revisar `uq_conteo_en_proceso`, `tg_conteo_cerrado` y `tg_detalle_conteo_cerrado` (revisión acotada de `c2140a1`, M1). Pedido en la revisión manual de TK-07 (1 de diciembre de 2026). Va al final de la planeación, si queda tiempo, o a la siguiente iteración; no suma a los 67 puntos del MVP (readme, sección 6).
@@ -158,6 +167,8 @@ Los 8 pendientes de las 2 revisiones de HB-07 están en la guía de HB-07, en la
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
+| Accesibilidad del reporte. No incumple ningún requisito: `aria-live` envuelve todo el reporte (igual que en Existencias, el historial y los conteos), así que un lector de pantalla podría leerlo entero; los avisos de los filtros no llevan `aria-describedby`; la tabla no tiene nombre; y "Recibidas" y "Enviadas" no dicen "Transferencias" | Revisión de TK-09 (`4e4fb29`, PR #3), menor 5 | El `aria-live`, en todas las pantallas a la vez; lo demás, al tocar `reportes/_reporte.html`. **Nunca ocultar una cantidad** (tampoco al lector de pantalla): el reporte tiene implicaciones legales (decisión del usuario, 3 de diciembre de 2026) |
+| Detalles de TK-09: la vista consulta `MotivoBaja` sin selector; `con_estado` repite una regla de `EntidadChoiceField`; y "Generado el" y la presentación del Medicamento se imprimen en gris | Revisión de TK-09 (`4e4fb29`, PR #3), detalles | Al tocar `apps/reportes/` o `impresion.css` |
 | 5 tests de TK-09 comprueban algo menos de lo que dice su nombre, y otro test o una rotura a propósito cubre la mayoría: `test_los_filtros_se_envian_por_get_y_por_htmx` exige el `<noscript>`, pero no pulsa "Ver"; `test_con_solo_la_entidad_abre_el_mes_anterior` no comprueba el mes; `test_un_mes_que_aun_no_comienza` no comprueba que falte "Imprimir"; `test_las_opciones_de_la_entidad` no comprueba que el Hogar vaya primero; y `test_el_nombre_de_la_entidad_no_queda_solo_al_final_de_una_hoja` no exige que haya 2 hojas (al quitar la regla del CSS sí falla) | Cierre de TK-09 (`test-writer`) | Al tocar `apps/reportes/tests/` o `e2e/test_reporte.py`: agregar esas comprobaciones |
 | `apps/conteos/selectors.py` importa `normalizar` desde `inventario.selectors`, que solo la vuelve a exportar: desde TK-10 vive en `apps/expresiones.py` | Revisión de TK-10 (`2a78ed1`, PR #3), detalle 1 | Al tocar `conteos/selectors.py`: importarla de `apps.expresiones` |
 | La búsqueda con `activo=false` no usa `ix_medicamento_nombre_trgm`, que solo cubre los vigentes. Los resultados son correctos; con un catálogo de un hogar no se nota | Revisión de TK-10 (`2a78ed1`, PR #3), detalle 1 | Si la búsqueda de dados de baja se vuelve lenta: medirla y decidir si hace falta otro índice (ADR-0018) |

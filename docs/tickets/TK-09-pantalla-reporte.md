@@ -6,13 +6,13 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 14 (impresión, para TK-11) y **consume** los puntos 4, 7, 8, 11, 13, 16 y 19.
 
-> ✅ **Ticket implementado el 3 de diciembre de 2026** (cambio de OpenSpec `tk-09-pantalla-reporte`), con el código de la sección 2 tal cual. Un solo cambio, antes de escribir los tests: el texto de un mes vacío dice "registrados" (decisión 8) y `test_un_mes_sin_nada` tiene 2 casos. Resultado: 1425 tests en verde y 1 omitido sin los e2e, 65 e2e en verde y 100 % de `apps/reportes`, con ramas. Los pasos 1 a 5 de la prueba a mano se hicieron en Chromium por HTTPS (en el 5, la hoja se guardó como PDF). El usuario hizo los pasos 6 a 8 el mismo día: el celular real (pantalla e impresión), Firefox, Chrome y una hoja en papel, en blanco y negro, se ven bien. Esa hoja llevaba texto de 9 pt; después pidió 12 pt (decisión 17), que se comprobó con los e2e, mirando el PDF de septiembre y, por el usuario, en papel. **Falta** la revisión adversarial.
+> ✅ **Ticket implementado el 3 de diciembre de 2026** (cambio de OpenSpec `tk-09-pantalla-reporte`), con el código de la sección 2 tal cual. Un solo cambio, antes de escribir los tests: el texto de un mes vacío dice "registrados" (decisión 8) y `test_un_mes_sin_nada` tiene 2 casos. Resultado: 1426 tests en verde y 1 omitido sin los e2e, 66 e2e en verde y 100 % de `apps/reportes`, con ramas. Los pasos 1 a 5 de la prueba a mano se hicieron en Chromium por HTTPS (en el 5, la hoja se guardó como PDF). El usuario hizo los pasos 6 a 8 el mismo día: el celular real (pantalla e impresión), Firefox, Chrome y una hoja en papel, en blanco y negro, se ven bien. Esa hoja llevaba texto de 9 pt; después pidió 12 pt (decisión 17), que se comprobó con los e2e, mirando el PDF de septiembre y, por el usuario, en papel. La revisión adversarial de `4e4fb29` pidió 2 arreglos, ya hechos: la leyenda del renglón, de 9 a 10.5 pt, y un test que une cada título con su cifra. También `hojas()` pide A4, para que la hoja solo salga en carta si lo manda el CSS. **Falta** la revisión acotada.
 >
-> **Roturas repetidas** (sección 3.7): sin `d-print-table`, 2 e2e; sin `novalidate`, 2 e2e; con el permiso de registrar, 51 de vista; y el nombre de la Entidad al final de una hoja, 1 e2e (la tabla dice 2: aquí solo se cambió `break-after`). Los 2 e2e que pasan desde el inicio también se comprobaron: fallan al ensanchar el nombre a 500 px y al limitarlo a 5rem.
+> **Roturas repetidas** (sección 3.7): sin `d-print-table`, 2 e2e; sin `novalidate`, 2 e2e; con el permiso de registrar, 51 de vista; y el nombre de la Entidad al final de una hoja, 1 e2e (la tabla dice 2: aquí solo se cambió `break-after`). Estas 4 se hicieron con la hoja a 9 pt. A 12 pt se repitieron 4 de la hoja, y cada una hace fallar 1 e2e: `break-after`, `thead` que no se repite, `tfoot` que no se repite y renglón que se puede partir. Con los tests de la revisión, sin `@page` fallan los 3 e2e que generan el PDF, y con los títulos cruzados, en la tabla o en las tarjetas, 1 de vista. Los 2 e2e que pasan desde el inicio también se comprobaron: fallan al ensanchar el nombre a 500 px y al limitarlo a 5rem.
 
 > **El código ya se probó.** Se ejecutó el 3 de diciembre de 2026 en una copia del repositorio, con su propia base de datos, siguiendo los pasos en orden:
 > - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas). El test de la sección 3.8 y el segundo caso de `test_un_mes_sin_nada` llegaron después, y no cuentan en los 1423.
-> - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos (el de 12 pt llegó después). Solo se probó Chromium.
+> - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos (los 2 del tamaño del texto llegaron después). Solo se probó Chromium.
 > - **Corregida el mismo día,** con la revisión de `4d6fd97` (PR #3). Lo más importante: el formulario de filtros no llevaba `novalidate`, y un año inválido no daba aviso en el navegador.
 > - **Lo que no se probó entonces:** Firefox, Safari, un celular real y una hoja en papel. Firefox, el celular y el papel se revisaron a mano después (nota de arriba). Safari en computadora no se probó.
 
@@ -112,7 +112,7 @@ El renglón y el encabezado DEBEN (MUST) mostrar "Incluye correcciones" y "Corre
 
 ### Requirement: Hoja impresa del reporte
 
-La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones, con el texto de la tabla a 12 pt. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
+La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones, con el texto de los renglones a 12 pt y ningún texto por debajo de 10.5 pt. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
 
 #### Scenario: Cada hoja lleva el encabezado y el aviso (HU-04)
 
@@ -197,10 +197,10 @@ Vienen de la sección TK-09 de [`pendientes.md`](pendientes.md).
 11. **pypdf 7.2.0, solo para pruebas.** Lee el texto de cada hoja del PDF. Es la última versión estable y es Python puro.
 12. **Los nombres de los meses salen de `conteos_extras`** (punto 19), para no tenerlos 2 veces.
 13. **El año va de 2020 a 2100, como en la API.** Los 2 números se repiten en `reportes/forms.py`: importar de `api` pondría a la pantalla a depender de la API.
-14. **La marca "Borrador" del conteo no va aquí:** es de TK-11.
+14. **El aviso de un conteo sin cerrar no va aquí:** es de TK-11.
 15. **Si la petición de un filtro falla** (sin red o error del servidor), queda el reporte anterior, sin aviso, como en las demás pantallas con filtros. El encabezado dice siempre el mes que de verdad se ve, también en la hoja.
 16. **El Hogar se lee con `hogar()`,** en `apps/entidades/selectors.py`, porque TK-11 también lo necesita. Los motivos solo los usa esta vista.
-17. **El texto de la tabla impresa mide 12 pt** (antes, 9), a petición del usuario tras imprimir una hoja. Los textos chicos (motivo, aviso) quedan en 10.5 pt, y septiembre de todas las Entidades ocupa 2 hojas en lugar de 1. `test_la_hoja_no_corta_columnas` no cambió: pasa hasta 13 pt y falla con 14. Su límite: llena 2 columnas con cantidades muy largas. Con las 6 columnas llenas a la vez, la hoja a 12 pt aguanta 99999.75 y se corta con 999999.75, un caso que no se espera en un hogar de 20 residentes.
+17. **El texto de los renglones mide 12 pt** (antes, 9), a petición del usuario tras imprimir una hoja. Los textos chicos (motivo, leyenda del renglón, "Generado el" y aviso) miden 10.5 pt, el mínimo de la hoja, y septiembre de todas las Entidades ocupa 2 hojas en lugar de 1. `test_la_hoja_no_corta_columnas` no cambió: pasa hasta 13 pt y falla con 14. Su límite: llena 2 columnas con cantidades muy largas. Con las 6 columnas llenas a la vez, la hoja a 12 pt aguanta 99999.75 y se corta con 999999.75, un caso que no se espera en un hogar de 20 residentes.
 
 ### 0.7 Cómo funciona una petición (lee esto antes de programar)
 
@@ -296,20 +296,20 @@ dtest apps/reportes/tests/test_views_mensual.py -q      # 1 error: cannot import
 dtest apps/entidades/tests/test_selectors.py -q         # 1 error: No module named 'apps.entidades.selectors'
 dtest apps/inventario/tests/test_views_sin_cache.py -q  # 3 failed, 29 passed
 dtest apps/inventario/tests/test_integracion.py -q      # 1 failed, 12 passed
-e2e e2e/test_reporte.py                                 # 19 failed, 2 passed
+e2e e2e/test_reporte.py                                 # 20 failed, 2 passed
 ```
 
-Así avanza con cada paso (comprobado en una copia limpia):
+Así avanza con cada paso (comprobado en una copia limpia, antes de agregar los 2 tests del tamaño del texto y el de los títulos, que aquí ya se suman):
 
 | Archivo | Paso 0 | Paso 1 | Paso 2 | Paso 3 | Paso 4 |
 |---|---|---|---|---|---|
 | `test_formularios.py` | Error | **23 pasan** | 23 | 23 | 23 |
 | `test_templatetags.py` | Error | **5 pasan** | 5 | 5 | 5 |
-| `test_views_mensual.py` | Error | Error | 55 pasan, 3 fallan | Igual | **58 pasan** |
+| `test_views_mensual.py` | Error | Error | 56 pasan, 3 fallan | Igual | **59 pasan** |
 | `test_selectors.py` de `entidades` | Error | Error | **1 pasa** | 1 | 1 |
 | `test_views_sin_cache.py` | 29 pasan, 3 fallan | Igual | **32 pasan** | 32 | 32 |
 | `test_integracion.py` | 12 pasan, 1 falla | Igual | **13 pasan** | 13 | 13 |
-| `e2e/test_reporte.py` | 2 pasan, 19 fallan | Igual | 5 pasan, 16 fallan | 13 pasan, 8 fallan | **21 pasan** |
+| `e2e/test_reporte.py` | 2 pasan, 20 fallan | Igual | 5 pasan, 17 fallan | 14 pasan, 8 fallan | **22 pasan** |
 
 Los 2 e2e que pasan desde el inicio son de regresión: el menú colapsado a 390 px y el nombre normal a 1400 px ya cabían. Los 3 de `test_views_mensual.py` que fallan hasta el paso 4 buscan la entrada "Reporte" del menú.
 
@@ -836,9 +836,11 @@ urlpatterns = [
     break-after: avoid;
   }
 
-  /* Los navegadores no imprimen el color de fondo: la leyenda se distingue por su borde. */
+  /* Los navegadores no imprimen el color de fondo: la leyenda se distingue por su borde. Mide
+     10.5 pt, el mínimo de la hoja: el 0.75em de Bootstrap daría 9 pt. */
   .badge {
     border: 1px solid #000;
+    font-size: 0.875em;
     background: none !important;
     color: #000 !important;
   }
@@ -1124,6 +1126,7 @@ Rojo esperado: ImportError al cargar el archivo (cannot import name 'views' from
 import re
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import pairwise
 
 import pytest
 from django.db import connection
@@ -1147,6 +1150,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.http]
 
 MARIA, JOSE, CARMEN = 101, 102, 103
 CIFRAS = ("inicial", "entradas", "recibidas", "enviadas", "bajas", "final")
+TITULOS = ("Saldo inicial", "Entradas", "Recibidas", "Enviadas", "Bajas", "Saldo final")
 INCLUYE, POSTERIORES = "Incluye correcciones", "Corregido en un mes posterior"
 
 
@@ -1366,6 +1370,50 @@ def test_las_dosis_sin_ceros_de_mas(consulta, como_app_user):
     comprobar(
         respuesta, CARMEN, demo.med["Eutirox"], (33, 0, 0, 0, "0.5", "32.5"), por=["Merma: 0.5"]
     )
+
+
+def elementos(nodo):
+    """Los hijos directos que son elementos, sin el texto suelto."""
+    return [hijo for hijo in nodo["hijos"] if isinstance(hijo, dict)]
+
+
+def titulos_por_cifra(pares):
+    """{cifra: títulos de las celdas que la llevan}: en la celda misma o en algo de adentro."""
+    return {
+        nombre: [
+            titulo
+            for titulo, celda in pares
+            if celda["attrs"].get("data-test") == nombre or buscar(celda, data_test=nombre)
+        ]
+        for nombre in CIFRAS
+    }
+
+
+def test_cada_titulo_corresponde_a_su_cifra(consulta):
+    # Los demás tests buscan cada cifra por su data-test: no ven un título puesto en otra columna
+    esperado = {nombre: [titulo] for nombre, titulo in zip(CIFRAS, TITULOS, strict=True)}
+    tabla, tarjetas = partes(pedir(consulta, 2026, 9))
+    assert renglones(tabla)  # control
+    assert list(renglones(tabla)) == list(renglones(tarjetas))
+    # En la tabla, el título es el de la columna de la celda
+    thead = uno(tabla, tag="thead")
+    (fila,) = [tr for tr in buscar(thead, "tr") if buscar(tr, "th", scope="col")]
+    columnas = buscar(fila, "th", scope="col")
+    assert columnas == elementos(fila)  # la fila no lleva otras celdas, que moverían las columnas
+    titulos = [texto_de(columna) for columna in columnas]
+    assert titulos == ["Medicamento", *TITULOS]
+    for clave, renglon in renglones(tabla).items():
+        pares = list(zip(titulos, elementos(renglon), strict=True))
+        assert titulos_por_cifra(pares) == esperado, clave
+    # En las tarjetas, es el dt que va justo antes del dd
+    for clave, renglon in renglones(tarjetas).items():
+        pares = [
+            (texto_de(dt), dd)
+            for dt, dd in pairwise(elementos(uno(renglon, tag="dl")))
+            if (dt["tag"], dd["tag"]) == ("dt", "dd")
+        ]
+        assert [titulo for titulo, _ in pares] == list(TITULOS), clave
+        assert titulos_por_cifra(pares) == esperado, clave
 
 
 @pytest.mark.parametrize("entidad", [None, MARIA], ids=["todas", "una"])
@@ -1816,7 +1864,9 @@ def impresas(pagina):
 
 def hojas(pagina):
     """El texto de cada hoja del PDF, sin el color de fondo, como lo imprime un navegador."""
-    pdf = PdfReader(io.BytesIO(pagina.pdf(prefer_css_page_size=True, print_background=False)))
+    # Pide A4 a propósito: la hoja solo sale en carta si lo manda el @page del CSS
+    contenido = pagina.pdf(format="A4", prefer_css_page_size=True, print_background=False)
+    pdf = PdfReader(io.BytesIO(contenido))
     for hoja in pdf.pages:
         assert (round(hoja.mediabox.width), round(hoja.mediabox.height)) == CARTA
     return [" ".join(hoja.extract_text().split()) for hoja in pdf.pages]
@@ -2063,6 +2113,41 @@ def test_el_texto_de_la_hoja_mide_12_pt(pagina_operador, live_server, demo_e2e):
     assert set(tamanos) == {"16px"}
 
 
+def test_ningun_texto_de_la_hoja_mide_menos_de_10_5_pt(pagina_operador, live_server, demo_e2e):  # noqa: F811
+    # 10.5 pt son 14 px. Mide cada elemento visible con texto propio: un tamaño relativo, como el
+    # de una leyenda, puede quedar más chico que el de su celda
+    pagina = pagina_operador
+    abrir(pagina, live_server, "/reportes/mensual/?anio=2026&mes=10")
+    pagina.emulate_media(media="print")
+    pagina.set_viewport_size({"width": ANCHO_UTIL, "height": 1000})
+    expect(tabla(pagina)).to_be_visible()
+    medidos = tabla(pagina).evaluate(
+        """tabla => [...tabla.querySelectorAll("*")]
+            .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+            .map((e) => ({
+                texto: [...e.childNodes]
+                    .filter((n) => n.nodeType === Node.TEXT_NODE)
+                    .map((n) => n.textContent.trim().replace(/\\s+/g, " "))
+                    .filter(Boolean)
+                    .join(" "),
+                px: parseFloat(getComputedStyle(e).fontSize),
+                lugar: e.closest("[data-test]").dataset.test,
+                enRenglon: e.closest('[data-test="renglon"]') !== null,
+            }))
+            .filter((medido) => medido.texto)"""
+    )
+    # Controles: entre lo medido están la leyenda del renglón (no la del encabezado), un motivo de
+    # baja, "Generado el" y el aviso
+    lugares = {(m["lugar"], m["enRenglon"]) for m in medidos}
+    assert {("incluye", True), ("motivo", True)} <= lugares
+    assert {("generado", False), ("confidencial", False)} <= lugares
+    textos = [m["texto"] for m in medidos]
+    for esperado in ("Generado el", CONFIDENCIAL):
+        assert any(esperado in texto for texto in textos), textos
+    chicos = sorted({(m["px"], m["texto"]) for m in medidos if m["px"] < 14})
+    assert chicos == [], f"textos de menos de 14 px (10.5 pt): {chicos}"
+
+
 # ---------------------------------------------------------------------------------------------
 # El menú, con la entrada "Reporte" (pendiente de TK-07)
 # ---------------------------------------------------------------------------------------------
@@ -2292,6 +2377,9 @@ El 3 de diciembre se puso un error a propósito en el código, uno a la vez, y s
 | El nombre de la Entidad queda solo al final de una hoja | 2 e2e |
 | Un renglón se parte entre 2 hojas | `test_ningun_renglon_se_parte_entre_2_hojas` |
 | Hoja A4 u horizontal | 2 e2e en cada caso |
+| Sin `@page` | 3 e2e |
+| Títulos cruzados, solo en la tabla o solo en las tarjetas | 1 de vista en cada caso |
+| Leyenda del renglón a 9 pt | 1 e2e |
 | Se imprime el menú, o los filtros | 2 y 4 e2e |
 | El botón no imprime después de cambiar un filtro | 1 e2e |
 | Nombre del menú con el ancho fijo de antes | 5 e2e |
@@ -2312,7 +2400,7 @@ El 3 de diciembre se puso un error a propósito en el código, uno a la vez, y s
 - **Renglones partidos:** ningún test lo cuidaba. Se agregó `test_ningun_renglon_se_parte_entre_2_hojas`.
 - **`flex-shrink: 0` en el menú:** quitarlo no cambiaba nada. Se borró esa regla.
 
-Los 2 últimos de la tabla se agregaron después, con la revisión de `4d6fd97`, y no cuentan en esos 64 errores.
+Los 2 últimos de la tabla se agregaron después, con la revisión de `4d6fd97`, y los 3 que siguen a "Hoja A4", con la de `4e4fb29`. No cuentan en esos 64 errores. La tabla se midió con la hoja a 9 pt; las que se repitieron a 12 pt están en la nota del inicio.
 
 Al implementar, repite 3 de estos errores y deja el código como estaba.
 
@@ -2381,7 +2469,7 @@ dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
 # 4. Los e2e, con la fuente del CI (sección 0.2). Con otra fuente, el e2e del menú no prueba lo que debe
 docker compose exec web fc-match system-ui   # DejaVuSans.ttf
-e2e e2e/test_reporte.py                      # 21 en verde
+e2e e2e/test_reporte.py                      # 22 en verde
 make e2e                                     # todo en verde
 
 # 5. Solo lee, y nada en línea. --untracked: los archivos nuevos aún no están en el índice
@@ -2420,7 +2508,7 @@ openspec validate --specs --strict           # sin errores nuevos
 ## 6. Lista para el *pull request*
 
 - [x] Todos los comandos de la sección 5 dan el resultado esperado.
-- [x] 3 roturas de la sección 3.7 se repitieron, y los tests fallaron como dice la tabla.
+- [x] 4 roturas de la sección 3.7 se repitieron, y los tests fallaron (una, con 1 e2e en lugar de 2: nota del inicio).
 - [x] Ningún test que ya existía se editó, salvo los de las secciones 3.5 y 3.6.
 - [x] La prueba a mano, con el celular y la hoja impresa, anotada.
 - [x] Todos los criterios de aceptación del ticket están marcados.

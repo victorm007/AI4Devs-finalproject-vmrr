@@ -14,6 +14,7 @@ Rojo esperado: ImportError al cargar el archivo (cannot import name 'views' from
 import re
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import pairwise
 
 import pytest
 from django.db import connection
@@ -37,6 +38,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.http]
 
 MARIA, JOSE, CARMEN = 101, 102, 103
 CIFRAS = ("inicial", "entradas", "recibidas", "enviadas", "bajas", "final")
+TITULOS = ("Saldo inicial", "Entradas", "Recibidas", "Enviadas", "Bajas", "Saldo final")
 INCLUYE, POSTERIORES = "Incluye correcciones", "Corregido en un mes posterior"
 
 
@@ -256,6 +258,50 @@ def test_las_dosis_sin_ceros_de_mas(consulta, como_app_user):
     comprobar(
         respuesta, CARMEN, demo.med["Eutirox"], (33, 0, 0, 0, "0.5", "32.5"), por=["Merma: 0.5"]
     )
+
+
+def elementos(nodo):
+    """Los hijos directos que son elementos, sin el texto suelto."""
+    return [hijo for hijo in nodo["hijos"] if isinstance(hijo, dict)]
+
+
+def titulos_por_cifra(pares):
+    """{cifra: títulos de las celdas que la llevan}: en la celda misma o en algo de adentro."""
+    return {
+        nombre: [
+            titulo
+            for titulo, celda in pares
+            if celda["attrs"].get("data-test") == nombre or buscar(celda, data_test=nombre)
+        ]
+        for nombre in CIFRAS
+    }
+
+
+def test_cada_titulo_corresponde_a_su_cifra(consulta):
+    # Los demás tests buscan cada cifra por su data-test: no ven un título puesto en otra columna
+    esperado = {nombre: [titulo] for nombre, titulo in zip(CIFRAS, TITULOS, strict=True)}
+    tabla, tarjetas = partes(pedir(consulta, 2026, 9))
+    assert renglones(tabla)  # control
+    assert list(renglones(tabla)) == list(renglones(tarjetas))
+    # En la tabla, el título es el de la columna de la celda
+    thead = uno(tabla, tag="thead")
+    (fila,) = [tr for tr in buscar(thead, "tr") if buscar(tr, "th", scope="col")]
+    columnas = buscar(fila, "th", scope="col")
+    assert columnas == elementos(fila)  # la fila no lleva otras celdas, que moverían las columnas
+    titulos = [texto_de(columna) for columna in columnas]
+    assert titulos == ["Medicamento", *TITULOS]
+    for clave, renglon in renglones(tabla).items():
+        pares = list(zip(titulos, elementos(renglon), strict=True))
+        assert titulos_por_cifra(pares) == esperado, clave
+    # En las tarjetas, es el dt que va justo antes del dd
+    for clave, renglon in renglones(tarjetas).items():
+        pares = [
+            (texto_de(dt), dd)
+            for dt, dd in pairwise(elementos(uno(renglon, tag="dl")))
+            if (dt["tag"], dd["tag"]) == ("dt", "dd")
+        ]
+        assert [titulo for titulo, _ in pares] == list(TITULOS), clave
+        assert titulos_por_cifra(pares) == esperado, clave
 
 
 @pytest.mark.parametrize("entidad", [None, MARIA], ids=["todas", "una"])

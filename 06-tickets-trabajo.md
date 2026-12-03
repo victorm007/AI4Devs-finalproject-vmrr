@@ -4335,6 +4335,63 @@ Sí. La parte B de la guía de HB-10 lo trae: la IP fija (paso 7), `ALLOWED_HOST
 
 ---
 
+## Prompt 184 — Usuario
+
+haz commit y push, espero resultados de la adversarial, avisame con el resumen aqui.
+
+---
+
+## Respuesta 184 — Claude
+
+Commit `4e4fb29`, subido al PR #3, con el CI en verde. La revisión adversarial dijo "no aprobable todavía": 0 bloqueantes, 2 mayores, 5 menores y 4 detalles. Ejecuté los hallazgos principales para comprobarlos. Los 2 mayores son reales: la leyenda del renglón se imprime a 9 pt, y al cruzar "Recibidas" y "Enviadas" todos los tests siguen en verde. Propuse arreglar del 1 al 5 y dejar el resto anotado.
+
+---
+
+## Prompt 185 — Usuario
+
+Hazlo como recomiendas, primero aclara porque el 7 es una desviacion?
+
+---
+
+## Respuesta 185 — Claude
+
+El 7 (accesibilidad) no es una desviación: ningún requisito lo pide, y `aria-live` se usa igual en las demás pantallas. Queda como pendiente. Los arreglos, con los tests primero:
+- **La leyenda del renglón mide 10.5 pt,** con un test que mide todos los textos de la hoja (en rojo: 9 pt).
+- **Cada título va con su cifra:** test nuevo, que falla al cruzar los títulos en la tabla o en las tarjetas.
+- **Tamaño carta:** `hojas()` pide A4, y sin `@page` fallan 3 e2e. Antes no fallaba ninguno.
+- **El test de varias hojas no cambia:** la sospecha no se cumple. A 12 pt pasa de 5 hojas a 2, y 3 veces deja las firmas solas.
+- **Documentos:** los números que habían quedado viejos. Lo de TK-11, la accesibilidad y los detalles, en `pendientes.md`.
+
+---
+
+## Prompt 186 — Usuario
+
+Para el punto 7, tiene implicaciones legales no ocultes las cantidades, adicionalmente pongamos un candado para un conteo: si no esta cerrado entonces no se puede imprimir (si es que no lo tenemos ya). En los renglones donde no este contado indiquemos que no se realizo el conteo.
+
+---
+
+## Respuesta 186 — Claude
+
+- **Punto 7:** nada oculta cantidades, y quedó escrito en `pendientes.md` que nunca se oculten.
+- **El candado no existía:** HU-05 decía que un conteo sin cerrar se imprimía con la marca "Borrador". Ahora dice que la hoja solo lleva un aviso, sin renglones ni cantidades. Un navegador no se puede bloquear, pero sí lo que sale en la hoja.
+- **"No se realizó el conteo":** también quedó en HU-05. Hoy un conteo cerrado muestra solo lo contado.
+
+Los 2 cambios se harán en TK-11, que es el conteo impreso. Quedan 2 preguntas para su plan: si el texto también sale en la pantalla, y si la hoja muestra cuánto había registrado al cerrar.
+
+---
+
+## Prompt 187 — Usuario
+
+1, si, 2. si , 3. si. Anota 2 y 3 en pendientes para TK-11.
+
+---
+
+## Respuesta 187 — Claude
+
+Anoté las 2 decisiones en `pendientes.md` y en HU-05: "No se realizó el conteo" sale también en la pantalla, y esos renglones muestran lo registrado al cerrar. Hice el commit y el push de los arreglos, y pedí la revisión acotada.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4366,7 +4423,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-08 | Backend (API) | HU-04 | 3 | TK-02, TK-05, TK-07, TK-10 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`, con el saldo calculado hacia atrás desde la Existencia de hoy) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` con un año de datos (`brin_movimiento_fecha`, sin recorrer `movimiento` completo). **Ficha completa abajo (Ticket 8) y [guía](docs/tickets/TK-08-reporte-mensual.md)** |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; el PDF se lee con pypdf en los e2e. **Ficha completa abajo (Ticket 9) y [guía](docs/tickets/TK-09-pantalla-reporte.md)** |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
-| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas. La pantalla usa una cuadrícula, así que necesita una tabla solo para imprimir (punto 14) |
+| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, un aviso en lugar de la hoja en los que siguen en proceso, "No se realizó el conteo" en lo que nadie contó, diferencia escrita con palabras y firmas. La pantalla usa una cuadrícula, así que necesita una tabla solo para imprimir (punto 14) |
 
 **Después del MVP** (no suma a los 67 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
 
@@ -5605,7 +5662,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
-**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1425 en verde y 1 omitido; los e2e, 65 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). **Falta para cerrarlo:** la revisión adversarial.
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. **Falta para cerrarlo:** la revisión acotada de estos arreglos.
 
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 
@@ -5645,10 +5702,10 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **9.** El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
 - **11.** pypdf, solo para pruebas.
 - **15.** Si la petición de un filtro falla, queda el reporte anterior.
-- **17.** El texto de la hoja mide 12 pt.
+- **17.** El texto de los renglones mide 12 pt; los textos chicos, 10.5 pt.
 
 **Fuera de alcance:**
-- Imprimir el conteo y la marca de borrador (TK-11).
+- Imprimir el conteo y el aviso de un conteo sin cerrar (TK-11).
 - Generar PDF o Excel en el servidor (sección 1.2).
 - Cambiar el selector, la API u `openapi.yaml`.
 
@@ -5666,7 +5723,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
 - [x] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
 - [x] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
-- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de la tabla mide 12 pt.
+- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
 - [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
 - [x] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
 - [x] El número de consultas no depende de cuántos renglones haya.

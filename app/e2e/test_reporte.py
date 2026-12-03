@@ -66,7 +66,9 @@ def impresas(pagina):
 
 def hojas(pagina):
     """El texto de cada hoja del PDF, sin el color de fondo, como lo imprime un navegador."""
-    pdf = PdfReader(io.BytesIO(pagina.pdf(prefer_css_page_size=True, print_background=False)))
+    # Pide A4 a propósito: la hoja solo sale en carta si lo manda el @page del CSS
+    contenido = pagina.pdf(format="A4", prefer_css_page_size=True, print_background=False)
+    pdf = PdfReader(io.BytesIO(contenido))
     for hoja in pdf.pages:
         assert (round(hoja.mediabox.width), round(hoja.mediabox.height)) == CARTA
     return [" ".join(hoja.extract_text().split()) for hoja in pdf.pages]
@@ -311,6 +313,41 @@ def test_el_texto_de_la_hoja_mide_12_pt(pagina_operador, live_server, demo_e2e):
     )
     assert tamanos  # control: hay celdas que medir
     assert set(tamanos) == {"16px"}
+
+
+def test_ningun_texto_de_la_hoja_mide_menos_de_10_5_pt(pagina_operador, live_server, demo_e2e):  # noqa: F811
+    # 10.5 pt son 14 px. Mide cada elemento visible con texto propio: un tamaño relativo, como el
+    # de una leyenda, puede quedar más chico que el de su celda
+    pagina = pagina_operador
+    abrir(pagina, live_server, "/reportes/mensual/?anio=2026&mes=10")
+    pagina.emulate_media(media="print")
+    pagina.set_viewport_size({"width": ANCHO_UTIL, "height": 1000})
+    expect(tabla(pagina)).to_be_visible()
+    medidos = tabla(pagina).evaluate(
+        """tabla => [...tabla.querySelectorAll("*")]
+            .filter((e) => e.checkVisibility({ visibilityProperty: true }))
+            .map((e) => ({
+                texto: [...e.childNodes]
+                    .filter((n) => n.nodeType === Node.TEXT_NODE)
+                    .map((n) => n.textContent.trim().replace(/\\s+/g, " "))
+                    .filter(Boolean)
+                    .join(" "),
+                px: parseFloat(getComputedStyle(e).fontSize),
+                lugar: e.closest("[data-test]").dataset.test,
+                enRenglon: e.closest('[data-test="renglon"]') !== null,
+            }))
+            .filter((medido) => medido.texto)"""
+    )
+    # Controles: entre lo medido están la leyenda del renglón (no la del encabezado), un motivo de
+    # baja, "Generado el" y el aviso
+    lugares = {(m["lugar"], m["enRenglon"]) for m in medidos}
+    assert {("incluye", True), ("motivo", True)} <= lugares
+    assert {("generado", False), ("confidencial", False)} <= lugares
+    textos = [m["texto"] for m in medidos]
+    for esperado in ("Generado el", CONFIDENCIAL):
+        assert any(esperado in texto for texto in textos), textos
+    chicos = sorted({(m["px"], m["texto"]) for m in medidos if m["px"] < 14})
+    assert chicos == [], f"textos de menos de 14 px (10.5 pt): {chicos}"
 
 
 # ---------------------------------------------------------------------------------------------

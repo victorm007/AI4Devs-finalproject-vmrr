@@ -2142,7 +2142,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Avance al 3 de diciembre de 2026:**
 - **Terminado:** 18 tickets (HB-01 a HB-09, TK-01 a TK-08 y TK-10), con 57 puntos. HU-02 está completa.
-- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, al que le falta la revisión adversarial; y TK-11.
+- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, al que le falta la revisión acotada; y TK-11.
 - **Ritmo:** del 1 de diciembre a la madrugada del 3 se terminaron 4 tickets, TK-07, TK-05, TK-10 y TK-08, con 11 puntos: unos 5 por día. A ese ritmo caben unos 15 puntos en los 3 días que quedan (del 3 al 5 de diciembre), contra 10 pendientes. El plan tiene algo de margen.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
@@ -2607,7 +2607,9 @@ Escenario: La API devuelve lo mismo que la pantalla
 
 **Reglas de negocio**
 - **Sin pantalla nueva.** Usa la hoja de estilos de impresión y el botón "Imprimir" de HU-04 sobre la pantalla del detalle del conteo de HU-03.
-- **Solo un conteo cerrado se imprime como definitivo.** El botón aparece solo en un conteo `CERRADO`. Si se imprime un conteo `EN_PROCESO` desde el navegador, cada hoja lleva la marca "Borrador: conteo en proceso".
+- **Solo se imprime un conteo cerrado.** El botón aparece solo en un conteo `CERRADO`. Si se imprime un conteo `EN_PROCESO` desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir.", sin renglones ni cantidades. (Decisión del 3 de diciembre de 2026; antes se imprimía con la marca "Borrador".)
+- **Lo que nadie contó se dice.** Un Medicamento de la Entidad que quedó sin contar al cerrar sale en la hoja y en la pantalla con "No se realizó el conteo" y con lo registrado al cerrar, nunca como si no existiera. (Misma decisión.)
+- **Ninguna cantidad de un conteo cerrado se oculta:** la hoja puede usarse como evidencia legal.
 - **Encabezado:** el nombre del Hogar, el número del conteo, la entidad, el período, la fecha y hora de cierre y el usuario que hizo el conteo, con la nota del conteo.
 - **Renglones:** medicamento, registrado (la foto), contado y diferencia. La diferencia también se escribe con palabras ("Faltante", "Sobrante" o "Cuadra"), porque en una impresión en blanco y negro el color no se ve.
 - **Igual que en HU-04,** la leyenda de documento confidencial en cada hoja y, al final, los espacios para las firmas de quien contó y de la dirección.
@@ -2624,15 +2626,22 @@ Escenario: Imprimir un conteo cerrado
   Y la nota "Corte mensual de María. Falta 1 tableta de atorvastatina; se informó a la familia."
   Y los espacios para las firmas de quien contó y de la dirección
 
-Escenario: Un conteo en proceso no se imprime como definitivo
+Escenario: Lo que nadie contó se dice
+  Dado que el conteo 2 del Hogar se cerró sin contar Losartán ni Tempra
+  Cuando lo imprimo
+  Entonces Losartán y Tempra salen con "No se realizó el conteo" y con lo registrado al cerrar
+  Y la pantalla del conteo cerrado dice lo mismo
+
+Escenario: Un conteo en proceso no se imprime
   Cuando abro el conteo 2 del Hogar, que está EN_PROCESO
   Entonces no veo el botón "Imprimir"
-  Y si lo imprimo desde el navegador, cada hoja lleva la marca "Borrador: conteo en proceso"
+  Y si lo imprimo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir."
+  Y no lleva renglones ni cantidades
 ```
 
 **Requisitos no funcionales:** la hoja impresa cabe en carta vertical sin cortar columnas, aunque se imprima desde el celular.
 
-**Definición de terminado:** tests de vista (el botón solo en los conteos cerrados y la marca de borrador), un e2e con Playwright en modo impresión sobre el conteo 1 del mock, y la revisión de una hoja impresa en blanco y negro.
+**Definición de terminado:** tests de vista (el botón solo en los conteos cerrados, el aviso de los que siguen en proceso y "No se realizó el conteo"), un e2e con Playwright en modo impresión sobre el conteo 1 del mock, y la revisión de una hoja impresa en blanco y negro.
 
 **Documentación proceso para esta seccion:** [05-historias-usuario.md](05-historias-usuario.md)
 
@@ -2667,7 +2676,7 @@ Antes de los 3, 9 **tickets de habilitación** (HB-01 a HB-09, semanas 1 y 2) de
 | TK-08 | Backend (API) | HU-04 | 3 | TK-02, TK-05, TK-07, TK-10 | App `reportes`: selector `reporte_mensual` (mes en `America/Mexico_City`, sobre `brin_movimiento_fecha`, con el saldo calculado hacia atrás desde la Existencia de hoy) y `GET /api/v1/reportes/mensual`, con el rechazo del mes que aún no comienza, `incluye_correcciones` y `correcciones_posteriores` con las 3 formas de corregir, en el mismo mes y en uno posterior (historial con fecha insertado como en `cargar_mock.sql`, y `hoy` como argumento), tests de contrato (casos 12 a 15 y 17 de la sección 4.6) y `EXPLAIN` con un año de datos (`brin_movimiento_fecha`, sin recorrer `movimiento` completo). **Ficha completa abajo (Ticket 8) y [guía](docs/tickets/TK-08-reporte-mensual.md)** |
 | TK-09 | Frontend | HU-04 | 3 | TK-08 | Pantalla `/reportes/mensual/` con filtros HTMX (mes anterior por omisión), las leyendas "Incluye correcciones" y "Corregido en un mes posterior" en el renglón y el encabezado, y versión para imprimir: hoja de estilos de impresión, botón "Imprimir" desde `static/`, encabezado, leyenda de confidencialidad y firmas; el PDF se lee con pypdf en los e2e. **Ficha completa abajo (Ticket 9) y [guía](docs/tickets/TK-09-pantalla-reporte.md)** |
 | TK-10 | Backend (API) | HU-02 | 1 | TK-05 | `GET /api/v1/medicamentos` (búsqueda sin acentos del catálogo, sección 4.5) con tests de contrato (casos 7 a 11 de la sección 4.6). La búsqueda por texto pasa de `inventario` a `catalogo` (punto de integración 21), con tests que cuidan que siga usando sus índices. **Ficha completa abajo (Ticket 10) y [guía](docs/tickets/TK-10-api-medicamentos.md)** |
-| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, marca de borrador en los que siguen en proceso, diferencia escrita con palabras y firmas. La pantalla usa una cuadrícula, así que necesita una tabla solo para imprimir (punto 14) |
+| TK-11 | Frontend | HU-05 | 2 | TK-07, TK-09 | Conteo cerrado impreso: botón "Imprimir" solo en los conteos cerrados, un aviso en lugar de la hoja en los que siguen en proceso, "No se realizó el conteo" en lo que nadie contó, diferencia escrita con palabras y firmas. La pantalla usa una cuadrícula, así que necesita una tabla solo para imprimir (punto 14) |
 
 **Después del MVP** (no suma a los 67 puntos ni a la tabla por historia de abajo). TK-12 se propuso en la revisión manual de TK-07 (1 de diciembre de 2026), y TK-13, al escribir la guía de TK-10 (2 de diciembre de 2026):
 
@@ -3906,7 +3915,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
-**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1425 en verde y 1 omitido; los e2e, 65 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). **Falta para cerrarlo:** la revisión adversarial.
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. **Falta para cerrarlo:** la revisión acotada de estos arreglos.
 
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 
@@ -3946,10 +3955,10 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **9.** El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
 - **11.** pypdf, solo para pruebas.
 - **15.** Si la petición de un filtro falla, queda el reporte anterior.
-- **17.** El texto de la hoja mide 12 pt.
+- **17.** El texto de los renglones mide 12 pt; los textos chicos, 10.5 pt.
 
 **Fuera de alcance:**
-- Imprimir el conteo y la marca de borrador (TK-11).
+- Imprimir el conteo y el aviso de un conteo sin cerrar (TK-11).
 - Generar PDF o Excel en el servidor (sección 1.2).
 - Cambiar el selector, la API u `openapi.yaml`.
 
@@ -3967,7 +3976,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
 - [x] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
 - [x] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
-- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de la tabla mide 12 pt.
+- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
 - [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
 - [x] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
 - [x] El número de consultas no depende de cuántos renglones haya.

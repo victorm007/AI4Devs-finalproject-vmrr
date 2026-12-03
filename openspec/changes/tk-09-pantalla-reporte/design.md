@@ -12,7 +12,7 @@ Ver proposal.md (Why). Las cifras salen de `reporte_mensual` (TK-08, punto 13). 
 
 ## Decisions
 
-Las 16 decisiones de la guía (sección 0.6) siguen vigentes. Las que fijan la forma del código:
+Las 17 decisiones de la guía (sección 0.6) siguen vigentes. Las que fijan la forma del código:
 
 1. **Todo lo impreso va en una sola tabla:** el encabezado en `thead`, el aviso en `tfoot` y las firmas en el último renglón. Los navegadores repiten `thead` y `tfoot` en cada hoja. Alternativa descartada: `position: fixed`, que tapa renglones.
 2. **Un filtro inválido da un aviso y ningún reporte.** Por eso el formulario lleva `novalidate`: sin él, HTMX no envía un año inválido y queda a la vista el reporte anterior.
@@ -24,6 +24,7 @@ Las 16 decisiones de la guía (sección 0.6) siguen vigentes. Las que fijan la f
 8. **El nombre del usuario en el menú no tiene ancho fijo.** Se recorta solo si no cabe. Alternativa descartada: recortarlo entre 1200 y 1399 px, como proponía el pendiente, porque dependía de la fuente.
 9. **`pypdf` 7.2.0, solo para pruebas.** `emulate_media` no muestra hojas: solo el PDF prueba lo que se repite en cada una.
 10. **El Hogar se lee con `hogar()`,** en `apps/entidades/selectors.py`, porque TK-11 también lo necesita.
+11. **El texto de los renglones impresos mide 12 pt, y ninguno, menos de 10.5 pt** (decisión 17, pedida por el usuario). Septiembre de todas las Entidades ocupa 2 hojas en lugar de 1.
 
 ## Risks / Trade-offs
 

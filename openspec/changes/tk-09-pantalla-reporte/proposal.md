@@ -18,7 +18,7 @@ TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima 
 - No hay modelos ni migraciones.
 
 **Fuera de alcance** (ficha de TK-09):
-- Imprimir el conteo y la marca de borrador (TK-11).
+- Imprimir el conteo y el aviso de un conteo sin cerrar (TK-11).
 - Generar PDF o Excel en el servidor.
 - Cambiar el selector, la API u `openapi.yaml`.
 
