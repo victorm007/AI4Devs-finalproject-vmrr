@@ -6,11 +6,15 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 14 (impresión, para TK-11) y **consume** los puntos 4, 7, 8, 11, 13, 16 y 19.
 
+> ✅ **Ticket implementado el 3 de diciembre de 2026** (cambio de OpenSpec `tk-09-pantalla-reporte`), con el código de la sección 2 tal cual. Un solo cambio, antes de escribir los tests: el texto de un mes vacío dice "registrados" (decisión 8) y `test_un_mes_sin_nada` tiene 2 casos. Resultado: 1425 tests en verde y 1 omitido sin los e2e, 65 e2e en verde y 100 % de `apps/reportes`, con ramas. Los pasos 1 a 5 de la prueba a mano se hicieron en Chromium por HTTPS (en el 5, la hoja se guardó como PDF). El usuario hizo los pasos 6 a 8 el mismo día: el celular real (pantalla e impresión), Firefox, Chrome y una hoja en papel, en blanco y negro, se ven bien. Esa hoja llevaba texto de 9 pt; después pidió 12 pt (decisión 17), que se comprobó con los e2e, mirando el PDF de septiembre y, por el usuario, en papel. **Falta** la revisión adversarial.
+>
+> **Roturas repetidas** (sección 3.7): sin `d-print-table`, 2 e2e; sin `novalidate`, 2 e2e; con el permiso de registrar, 51 de vista; y el nombre de la Entidad al final de una hoja, 1 e2e (la tabla dice 2: aquí solo se cambió `break-after`). Los 2 e2e que pasan desde el inicio también se comprobaron: fallan al ensanchar el nombre a 500 px y al limitarlo a 5rem.
+
 > **El código ya se probó.** Se ejecutó el 3 de diciembre de 2026 en una copia del repositorio, con su propia base de datos, siguiendo los pasos en orden:
-> - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas). El test de la sección 3.8 llegó después, y no cuenta en los 1423.
-> - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos. Solo se probó Chromium.
+> - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas). El test de la sección 3.8 y el segundo caso de `test_un_mes_sin_nada` llegaron después, y no cuentan en los 1423.
+> - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos (el de 12 pt llegó después). Solo se probó Chromium.
 > - **Corregida el mismo día,** con la revisión de `4d6fd97` (PR #3). Lo más importante: el formulario de filtros no llevaba `novalidate`, y un año inválido no daba aviso en el navegador.
-> - **Lo que nunca se probó:** Firefox, Safari, un celular real y una hoja en papel. Firefox, el celular y el papel se revisan a mano (paso 5 y sección 5).
+> - **Lo que no se probó entonces:** Firefox, Safari, un celular real y una hoja en papel. Firefox, el celular y el papel se revisaron a mano después (nota de arriba). Safari en computadora no se probó.
 
 **Resultado al terminar:**
 - **Una pantalla nueva:** `/reportes/mensual/`. Abre el mes anterior, y sus filtros cambian el reporte sin recargar la página.
@@ -108,7 +112,7 @@ El renglón y el encabezado DEBEN (MUST) mostrar "Incluye correcciones" y "Corre
 
 ### Requirement: Hoja impresa del reporte
 
-La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
+La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde el celular, sin menú, filtros ni botones, con el texto de la tabla a 12 pt. Cada hoja DEBE (MUST) llevar el encabezado y el aviso de confidencialidad; las firmas van una sola vez, en la última. Ningún renglón se parte entre 2 hojas. "Imprimir" DEBE (MUST) abrir el diálogo del navegador sin JavaScript en línea (ADR-0029).
 
 #### Scenario: Cada hoja lleva el encabezado y el aviso (HU-04)
 
@@ -187,7 +191,7 @@ Vienen de la sección TK-09 de [`pendientes.md`](pendientes.md).
 5. **Sin `anio` ni `mes`, abre el mes anterior** (HU-04), que es el del corte. Si llega solo uno, falta el otro.
 6. **El motivo se muestra con su descripción,** como en el historial: "Consumo / administración", no `CONSUMO`. HU-04 nombra los motivos por su clave.
 7. **Todo lo impreso va en una sola tabla:** encabezado en `<thead>`, aviso en `<tfoot>` y firmas en el último renglón.
-8. **Un mes sin datos también se puede imprimir:** dice "No hubo saldo ni movimientos en el mes." La hoja firmada también prueba eso.
+8. **Un mes sin datos también se puede imprimir:** dice "No hay saldo ni movimientos registrados en el mes." La hoja firmada también prueba eso. Dice "registrados" porque, en un mes anterior al uso del sistema, pudo haber medicamentos que nadie registró.
 9. **El nombre del usuario en el menú no tiene ancho fijo.** Ocupa el espacio libre y se recorta solo si no cabe. Con DejaVu Sans y "Reporte" en el menú, a 1200 px caben 139 px: "Jorge Salinas Pérez" pide 152 y se recorta un poco. Desde 1400 px caben 319.
 10. **La entrada del menú dice "Reporte"** y la ven los 2 grupos (`view_movimiento`).
 11. **pypdf 7.2.0, solo para pruebas.** Lee el texto de cada hoja del PDF. Es la última versión estable y es Python puro.
@@ -196,6 +200,7 @@ Vienen de la sección TK-09 de [`pendientes.md`](pendientes.md).
 14. **La marca "Borrador" del conteo no va aquí:** es de TK-11.
 15. **Si la petición de un filtro falla** (sin red o error del servidor), queda el reporte anterior, sin aviso, como en las demás pantallas con filtros. El encabezado dice siempre el mes que de verdad se ve, también en la hoja.
 16. **El Hogar se lee con `hogar()`,** en `apps/entidades/selectors.py`, porque TK-11 también lo necesita. Los motivos solo los usa esta vista.
+17. **El texto de la tabla impresa mide 12 pt** (antes, 9), a petición del usuario tras imprimir una hoja. Los textos chicos (motivo, aviso) quedan en 10.5 pt, y septiembre de todas las Entidades ocupa 2 hojas en lugar de 1. `test_la_hoja_no_corta_columnas` no cambió: pasa hasta 13 pt y falla con 14. Su límite: llena 2 columnas con cantidades muy largas. Con las 6 columnas llenas a la vez, la hoja a 12 pt aguanta 99999.75 y se corta con 999999.75, un caso que no se espera en un hogar de 20 residentes.
 
 ### 0.7 Cómo funciona una petición (lee esto antes de programar)
 
@@ -265,7 +270,7 @@ GET /reportes/mensual/?mes=9&anio=2026&entidad=101
 
 El orden es el de `implementar-ticket`: primero los tests, en rojo, y después el código.
 
-> Tabla de avance: paso 0 ☐ · paso 1 ☐ · paso 2 ☐ · paso 3 ☐ · paso 4 ☐ · paso 5 ☐.
+> Tabla de avance: paso 0 ☑ · paso 1 ☑ · paso 2 ☑ · paso 3 ☑ · paso 4 ☑ · paso 5 ☐ (falta la revisión adversarial).
 
 ### Paso 0. Tests en rojo (≈ 30 min)
 
@@ -291,7 +296,7 @@ dtest apps/reportes/tests/test_views_mensual.py -q      # 1 error: cannot import
 dtest apps/entidades/tests/test_selectors.py -q         # 1 error: No module named 'apps.entidades.selectors'
 dtest apps/inventario/tests/test_views_sin_cache.py -q  # 3 failed, 29 passed
 dtest apps/inventario/tests/test_integracion.py -q      # 1 failed, 12 passed
-e2e e2e/test_reporte.py                                 # 18 failed, 2 passed
+e2e e2e/test_reporte.py                                 # 19 failed, 2 passed
 ```
 
 Así avanza con cada paso (comprobado en una copia limpia):
@@ -300,11 +305,11 @@ Así avanza con cada paso (comprobado en una copia limpia):
 |---|---|---|---|---|---|
 | `test_formularios.py` | Error | **23 pasan** | 23 | 23 | 23 |
 | `test_templatetags.py` | Error | **5 pasan** | 5 | 5 | 5 |
-| `test_views_mensual.py` | Error | Error | 54 pasan, 3 fallan | Igual | **57 pasan** |
+| `test_views_mensual.py` | Error | Error | 55 pasan, 3 fallan | Igual | **58 pasan** |
 | `test_selectors.py` de `entidades` | Error | Error | **1 pasa** | 1 | 1 |
 | `test_views_sin_cache.py` | 29 pasan, 3 fallan | Igual | **32 pasan** | 32 | 32 |
 | `test_integracion.py` | 12 pasan, 1 falla | Igual | **13 pasan** | 13 | 13 |
-| `e2e/test_reporte.py` | 2 pasan, 18 fallan | Igual | 5 pasan, 15 fallan | 12 pasan, 8 fallan | **20 pasan** |
+| `e2e/test_reporte.py` | 2 pasan, 19 fallan | Igual | 5 pasan, 16 fallan | 13 pasan, 8 fallan | **21 pasan** |
 
 Los 2 e2e que pasan desde el inicio son de regresión: el menú colapsado a 390 px y el nombre normal a 1400 px ya cabían. Los 3 de `test_views_mensual.py` que fallan hasta el paso 4 buscan la entrada "Reporte" del menú.
 
@@ -650,7 +655,7 @@ urlpatterns = [
     {% empty %}
       <tbody>
         <tr>
-          <td colspan="7" data-test="sin-datos">No hubo saldo ni movimientos en el mes.</td>
+          <td colspan="7" data-test="sin-datos">No hay saldo ni movimientos registrados en el mes.</td>
         </tr>
       </tbody>
     {% endfor %}
@@ -713,7 +718,7 @@ urlpatterns = [
         {% endfor %}
       </ul>
     {% empty %}
-      <p data-test="sin-datos">No hubo saldo ni movimientos en el mes.</p>
+      <p data-test="sin-datos">No hay saldo ni movimientos registrados en el mes.</p>
     {% endfor %}
   </div>
 {% endif %}
@@ -808,7 +813,7 @@ urlpatterns = [
   }
 
   .tabla-impresa {
-    font-size: 9pt;
+    font-size: 12pt;
   }
 
   /* El encabezado y el aviso se repiten en cada hoja; ninguno se parte, ni los renglones. */
@@ -1363,11 +1368,12 @@ def test_las_dosis_sin_ceros_de_mas(consulta, como_app_user):
     )
 
 
-def test_un_mes_sin_nada(consulta):
-    respuesta = pedir(consulta, 2026, 1)
+@pytest.mark.parametrize("entidad", [None, MARIA], ids=["todas", "una"])
+def test_un_mes_sin_nada(consulta, entidad):
+    respuesta = pedir(consulta, 2026, 1, entidad)
     for parte in partes(respuesta):
         texto = texto_de(uno(parte, data_test="sin-datos"))
-        assert texto == "No hubo saldo ni movimientos en el mes."
+        assert texto == "No hay saldo ni movimientos registrados en el mes."
     # También se puede imprimir y firmar
     assert len(buscar(arbol(respuesta), "button", id="imprimir")) == 1
     assert len(buscar(arbol(respuesta), data_test="firmas")) == 1
@@ -2043,6 +2049,20 @@ def test_la_hoja_no_corta_columnas(pagina_operador, live_server, demo_e2e):  # n
     assert tabla(pagina).evaluate("t => t.scrollWidth - t.parentElement.clientWidth") <= 0
 
 
+def test_el_texto_de_la_hoja_mide_12_pt(pagina_operador, live_server, demo_e2e):  # noqa: F811
+    # getComputedStyle responde en píxeles de CSS: 12 pt son 16 px (96 px y 72 pt por pulgada)
+    pagina = pagina_operador
+    abrir(pagina, live_server, SEPTIEMBRE)
+    pagina.emulate_media(media="print")
+    pagina.set_viewport_size({"width": ANCHO_UTIL, "height": 1000})
+    expect(tabla(pagina)).to_be_visible()
+    tamanos = pagina.locator(f"{RENGLON} td").evaluate_all(
+        "celdas => celdas.map((celda) => getComputedStyle(celda).fontSize)"
+    )
+    assert tamanos  # control: hay celdas que medir
+    assert set(tamanos) == {"16px"}
+
+
 # ---------------------------------------------------------------------------------------------
 # El menú, con la entrada "Reporte" (pendiente de TK-07)
 # ---------------------------------------------------------------------------------------------
@@ -2361,7 +2381,7 @@ dtest -m "not e2e and not lento" --cov=apps --cov-fail-under=80
 
 # 4. Los e2e, con la fuente del CI (sección 0.2). Con otra fuente, el e2e del menú no prueba lo que debe
 docker compose exec web fc-match system-ui   # DejaVuSans.ttf
-e2e e2e/test_reporte.py                      # 20 en verde
+e2e e2e/test_reporte.py                      # 21 en verde
 make e2e                                     # todo en verde
 
 # 5. Solo lee, y nada en línea. --untracked: los archivos nuevos aún no están en el índice
@@ -2399,12 +2419,12 @@ openspec validate --specs --strict           # sin errores nuevos
 
 ## 6. Lista para el *pull request*
 
-- [ ] Todos los comandos de la sección 5 dan el resultado esperado.
-- [ ] 3 roturas de la sección 3.7 se repitieron, y los tests fallaron como dice la tabla.
-- [ ] Ningún test que ya existía se editó, salvo los de las secciones 3.5 y 3.6.
-- [ ] La prueba a mano, con el celular y la hoja impresa, anotada.
-- [ ] Todos los criterios de aceptación del ticket están marcados.
-- [ ] Los pendientes de la sección 0.3, atendidos.
+- [x] Todos los comandos de la sección 5 dan el resultado esperado.
+- [x] 3 roturas de la sección 3.7 se repitieron, y los tests fallaron como dice la tabla.
+- [x] Ningún test que ya existía se editó, salvo los de las secciones 3.5 y 3.6.
+- [x] La prueba a mano, con el celular y la hoja impresa, anotada.
+- [x] Todos los criterios de aceptación del ticket están marcados.
+- [x] Los pendientes de la sección 0.3, atendidos.
 - [ ] El PR avisa del punto 14 a TK-11: las 3 piezas de `templates/impresion/`, `impresion.css`, `impresion.js` y cómo se usan. También avisa que el conteo es una cuadrícula (ADR-0028), así que TK-11 necesita una tabla solo para imprimir.
 
 ## 7. Si te bloqueas

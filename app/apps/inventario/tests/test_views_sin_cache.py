@@ -1,7 +1,7 @@
 """Ninguna pantalla del inventario ni del conteo se guarda en el navegador (TK-04 y TK-07).
 
 Capa HTTP: URL + vista + plantilla con el cliente de pruebas de Django, sobre el dataset mock y
-como app_user (como_app_user). Cada una de las 12 pantallas responde con Cache-Control no-store y
+como app_user (como_app_user). Cada una de las 13 pantallas responde con Cache-Control no-store y
 Vary con HX-Request y HX-History-Restore-Request (SinCacheMixin, punto de integración 16;
 revisión acotada de TK-03, menor 4; ADR-0002 y ADR-0021), también en su redirección al login:
 - Las 6 de TK-04 (criterio 13): Existencias, los 3 formularios, el historial y la corrección de
@@ -12,9 +12,10 @@ revisión acotada de TK-03, menor 4; ADR-0002 y ADR-0021), también en su redire
 - Las 3 del conteo que escriben, de TK-07, parte 2 (Scenario "Sin caché en las pantallas que
   escriben"): iniciar, agregar al conteo 2 y la confirmación del cierre del conteo 2. Solo
   operador.demo las abre, así que no van en DE_LOS_2_GRUPOS.
+- El reporte mensual, de TK-09. Lo ven los 2 grupos.
 Al terminar cada test, v_conciliacion_existencia queda vacía.
 
-Cuando TK-09 y TK-11 agreguen pantallas, agregan su URL a PANTALLAS (y, si también las ve
+Cuando TK-11 agregue pantallas, agrega su URL a PANTALLAS (y, si también las ve
 consulta.demo, a DE_LOS_2_GRUPOS).
 
 Rojo esperado (TK-04): NoReverseMatch en los casos de las 5 rutas nuevas (entrada,
@@ -30,6 +31,9 @@ Rojo esperado (TK-07, parte 2): NoReverseMatch ('iniciar', 'agregar' o 'cierre' 
 view function or pattern name) en los casos iniciar-conteo, agregar y cierre de los 2 primeros
 tests (6 casos). Los otros 9 casos de cada test y los 5 de
 test_las_pantallas_de_los_2_grupos_tampoco_para_solo_lectura siguen en verde: son de regresión.
+
+Rojo esperado (TK-09): NoReverseMatch ('reportes' is not a registered namespace) en los 3 casos
+reporte-mensual. Los otros 29 siguen en verde.
 """
 
 import pytest
@@ -59,6 +63,8 @@ PANTALLAS = [
     ("conteos:iniciar", {}),
     ("conteos:agregar", {"pk": 2}),
     ("conteos:cierre", {"pk": 2}),
+    # TK-09: el reporte mensual, que abre el mes anterior
+    ("reportes:mensual", {}),
 ]
 IDS = [
     "existencias",
@@ -73,6 +79,7 @@ IDS = [
     "iniciar-conteo",
     "agregar",
     "cierre",
+    "reporte-mensual",
 ]
 
 # Las que también ve consulta.demo (Solo lectura)
@@ -82,8 +89,16 @@ DE_LOS_2_GRUPOS = [
     ("conteos:lista", {}),
     ("conteos:detalle", {"pk": 2}),
     ("conteos:movimientos", {"pk": 2, "medicamento_id": 5}),
+    ("reportes:mensual", {}),
 ]
-IDS_DE_LOS_2_GRUPOS = ["existencias", "historial", "conteos", "conteo", "movimientos-del-periodo"]
+IDS_DE_LOS_2_GRUPOS = [
+    "existencias",
+    "historial",
+    "conteos",
+    "conteo",
+    "movimientos-del-periodo",
+    "reporte-mensual",
+]
 
 
 @pytest.fixture

@@ -2142,7 +2142,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Avance al 3 de diciembre de 2026:**
 - **Terminado:** 18 tickets (HB-01 a HB-09, TK-01 a TK-08 y TK-10), con 57 puntos. HU-02 está completa.
-- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha, TK-09 y TK-11.
+- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, al que le falta la revisión adversarial; y TK-11.
 - **Ritmo:** del 1 de diciembre a la madrugada del 3 se terminaron 4 tickets, TK-07, TK-05, TK-10 y TK-08, con 11 puntos: unos 5 por día. A ese ritmo caben unos 15 puntos en los 3 días que quedan (del 3 al 5 de diciembre), contra 10 pendientes. El plan tiene algo de margen.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
@@ -2150,7 +2150,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   2. TK-07: cerrado el 1 de diciembre (cierra HU-03).
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
   4. HB-10, parte B, en el servidor del hogar.
-  5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. Sigue TK-09 (completa HU-04).
+  5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09 (completa HU-04) se implementó el mismo día y está en revisión.
   6. TK-11 (HU-05), si alcanza.
   7. HB-10, parte C: la demo.
 
@@ -2745,7 +2745,7 @@ flowchart LR
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. Al terminar TK-09, se suben al servidor con `make actualizar`.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se implementó el mismo día y está en revisión. Al terminar TK-09, se suben al servidor con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
@@ -3906,6 +3906,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1425 en verde y 1 omitido; los e2e, 65 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). **Falta para cerrarlo:** la revisión adversarial.
+
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 
 **Descripción técnica**
@@ -3944,6 +3946,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **9.** El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
 - **11.** pypdf, solo para pruebas.
 - **15.** Si la petición de un filtro falla, queda el reporte anterior.
+- **17.** El texto de la hoja mide 12 pt.
 
 **Fuera de alcance:**
 - Imprimir el conteo y la marca de borrador (TK-11).
@@ -3951,25 +3954,25 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Cambiar el selector, la API u `openapi.yaml`.
 
 **Criterios de aceptación** (con el mock de la sección 3.4)
-- [ ] Los 2 grupos ven la pantalla. Sin grupo, `403`. Sin sesión, lleva al login y después vuelve al reporte. `POST` responde `405`.
-- [ ] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, con su motivo.
-- [ ] Octubre de María: Metformina 2 + 660 − 600 = 62 con "Incluye correcciones", también en el encabezado; Atorvastatina, sin leyendas.
-- [ ] Una baja corregida el mismo mes lleva "Incluye correcciones". Un Movimiento corregido en un mes posterior lleva "Corregido en un mes posterior". El renglón y el encabezado muestran una, la otra o las 2.
-- [ ] Septiembre y octubre de todas las Entidades dan las cifras de HU-04, en su orden.
-- [ ] Un Residente egresado o fallecido lleva su estado junto al nombre.
-- [ ] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
-- [ ] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
-- [ ] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
-- [ ] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón. Con el año 1999 o vacío, también en el navegador.
-- [ ] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
-- [ ] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
-- [ ] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
-- [ ] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas.
-- [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
-- [ ] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
-- [ ] El número de consultas no depende de cuántos renglones haya.
-- [ ] El menú muestra "Reporte" a los 2 grupos, y no a un usuario sin grupo. Cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
-- [ ] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
+- [x] Los 2 grupos ven la pantalla. Sin grupo, `403`. Sin sesión, lleva al login y después vuelve al reporte. `POST` responde `405`.
+- [x] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, con su motivo.
+- [x] Octubre de María: Metformina 2 + 660 − 600 = 62 con "Incluye correcciones", también en el encabezado; Atorvastatina, sin leyendas.
+- [x] Una baja corregida el mismo mes lleva "Incluye correcciones". Un Movimiento corregido en un mes posterior lleva "Corregido en un mes posterior". El renglón y el encabezado muestran una, la otra o las 2.
+- [x] Septiembre y octubre de todas las Entidades dan las cifras de HU-04, en su orden.
+- [x] Un Residente egresado o fallecido lleva su estado junto al nombre.
+- [x] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
+- [x] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
+- [x] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
+- [x] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón. Con el año 1999 o vacío, también en el navegador.
+- [x] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
+- [x] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
+- [x] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
+- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de la tabla mide 12 pt.
+- [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
+- [x] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
+- [x] El número de consultas no depende de cuántos renglones haya.
+- [x] El menú muestra "Reporte" a los 2 grupos, y no a un usuario sin grupo. Cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
+- [x] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
 
 **Pruebas**
 - `apps/reportes/tests/`: `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` (nuevos).
@@ -3979,11 +3982,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Cobertura del 100 % de `apps/reportes`, con ramas.
-- [ ] Los e2e en verde, con DejaVu Sans instalada.
-- [ ] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
+- [x] Cobertura del 100 % de `apps/reportes`, con ramas.
+- [x] Los e2e en verde, con DejaVu Sans instalada.
+- [x] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
 - [ ] El cambio de OpenSpec `tk-09-pantalla-reporte` (`reportes`, ADDED, e `inventario`, MODIFIED), archivado.
-- [ ] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
+- [x] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
 - [ ] El aviso del punto 14 a TK-11, en el PR.
 
 **Riesgos**

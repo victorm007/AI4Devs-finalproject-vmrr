@@ -73,6 +73,12 @@
                   <a class="nav-link" href="{% url 'conteos:lista' %}">Conteos</a>
                 </li>
               {% endif %}
+              {# Reporte mensual (TK-09): lo ven los 2 grupos #}
+              {% if perms.inventario.view_movimiento %}
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'reportes:mensual' %}">Reporte</a>
+                </li>
+              {% endif %}
               {% block menu %}{% endblock %}
               {% if user.is_staff %}
                 <li class="nav-item">

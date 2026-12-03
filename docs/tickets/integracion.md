@@ -174,6 +174,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > **Ampliación de TK-08 (el reporte mensual):** el reporte agregó el escenario 12 (readme, sección 6, prueba de integración), `test_el_reporte_coincide_con_las_existencias`. Carmen recibe 30 Eutirox y se le da de baja 1.5 por rotura. El Hogar le transfiere 9 Omeprazol, y la transferencia se corrige. El reporte del mes real termina en Eutirox 61.5 y Omeprazol 0 para Carmen. Sus renglones con saldo son los mismos, y en el mismo orden, que dan `GET /api/v1/existencias` y la pantalla, y `v_conciliacion_existencia` queda vacía. El código está en la [guía de TK-08](TK-08-reporte-mensual.md), sección 3.3.
 
+> **Ampliación de TK-09 (del formulario al reporte):** la pantalla del reporte agregó el escenario 13 (readme, sección 6, prueba de integración), `test_lo_registrado_en_los_formularios_sale_en_el_reporte`. `operador.demo` registra en los formularios una entrada de 7.5 Eutirox para Carmen y una baja de 2 por rotura, y corrige la baja. `consulta.demo` lo ve en el reporte del mes real: 33 + 9.5 − 2 = 40.5, con "Incluye correcciones". El saldo final es la Existencia, y `v_conciliacion_existencia` queda vacía. El código está en la [guía de TK-09](TK-09-pantalla-reporte.md), sección 3.6.
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -191,7 +193,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 12 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07, 1 de TK-05, 1 de TK-10 y 1 de TK-08)
+dtest apps/inventario/tests/test_integracion.py -v           # los 13 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07, 1 de TK-05, 1 de TK-10, 1 de TK-08 y 1 de TK-09)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE

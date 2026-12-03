@@ -137,12 +137,21 @@
   }
 }
 
-/* Un nombre de usuario largo se recorta con puntos suspensivos (text-truncate en base.html),
-   para que la barra siga en una línea desde 1200 px también con 40 caracteres. Con DejaVu Sans,
-   la fuente de system-ui en el CI (ubuntu-latest), 14rem dejaba sin lugar a "Cerrar sesión",
-   que se partía en 2 líneas; 10rem (160 px) deja entero "Jorge Salinas Pérez" (152 px) y unos
-   58 px libres a 1200 px, y "Cerrar sesión" no se parte (text-nowrap). El nombre completo
-   queda en el texto de la página y en su title (revisión de 587f388, design, decisión 8). */
+/* Reporte mensual (TK-09): los filtros e "Imprimir", de al menos 44 px de alto para el dedo. */
+#filtro-reporte .form-control,
+#filtro-reporte .form-select,
+#filtro-reporte .btn,
+#imprimir {
+  min-height: 44px;
+}
+
+/* El nombre del usuario ocupa solo el espacio libre de la barra, en cualquier ancho y con
+   cualquier fuente; si no cabe, se recorta con puntos suspensivos (text-truncate en base.html).
+   Antes tenía un ancho fijo de 10rem, que con la entrada "Reporte" ya no cabía a 1200 px con
+   DejaVu Sans, la fuente del CI, y que recortaba también donde sobraba espacio (TK-09;
+   pendiente de TK-07). El nombre completo queda en el texto de la página y en su title. */
+.navbar .navbar-collapse,
+.navbar .navbar-collapse form,
 .navbar .nombre-usuario {
-  max-width: 10rem;
+  min-width: 0;
 }

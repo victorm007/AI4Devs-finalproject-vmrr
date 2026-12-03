@@ -1,0 +1,127 @@
+{% load inventario_extras reportes_extras %}
+{# Lo que reemplaza HTMX al cambiar un filtro (también lo incluye la página completa): los #}
+{# errores, o el reporte con su botón "Imprimir" #}
+{% if form.errors %}
+  <div class="alert alert-danger" role="alert" data-test="errores">
+    {% for campo in form %}
+      {% for error in campo.errors %}<div data-test="error-{{ campo.name }}">{{ error }}</div>{% endfor %}
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="d-print-none d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div data-test="encabezado-pantalla">{% include "reportes/_encabezado.html" %}</div>
+    <button type="button" class="btn btn-primary" id="imprimir" data-imprimir>Imprimir</button>
+  </div>
+  {# Una sola tabla: los navegadores repiten su thead y su tfoot en cada hoja. Por eso el #}
+  {# encabezado va en thead, el aviso en tfoot y las firmas en el último renglón #}
+  <table class="table table-sm align-middle tabla-impresa d-none d-md-table d-print-table"
+         data-test="tabla">
+    <thead>
+      <tr class="d-none d-print-table-row">
+        <td colspan="7" data-test="encabezado-impreso">{% include "reportes/_encabezado.html" %}</td>
+      </tr>
+      <tr>
+        <th scope="col">Medicamento</th>
+        <th scope="col" class="text-end">Saldo inicial</th>
+        <th scope="col" class="text-end">Entradas</th>
+        <th scope="col" class="text-end">Recibidas</th>
+        <th scope="col" class="text-end">Enviadas</th>
+        <th scope="col" class="text-end">Bajas</th>
+        <th scope="col" class="text-end">Saldo final</th>
+      </tr>
+    </thead>
+    {% for e in reporte.entidades %}
+      <tbody data-test="entidad" data-entidad="{{ e.entidad.pk }}">
+        <tr class="fila-entidad">
+          <th colspan="7" scope="rowgroup">{{ e.entidad|con_estado }}</th>
+        </tr>
+        {% for r in e.medicamentos %}
+          <tr data-test="renglon" data-medicamento="{{ r.medicamento.pk }}">
+            <td class="text-break">
+              {{ r.medicamento }} <span class="text-body-secondary">{{ r.medicamento.presentacion }}</span>
+              {% include "reportes/_leyendas.html" %}
+            </td>
+            <td class="text-end" data-test="inicial">{{ r.saldo_inicial|dosis }}</td>
+            <td class="text-end" data-test="entradas">{{ r.entradas|dosis }}</td>
+            <td class="text-end" data-test="recibidas">{{ r.transferencias_recibidas|dosis }}</td>
+            <td class="text-end" data-test="enviadas">{{ r.transferencias_enviadas|dosis }}</td>
+            <td class="text-end">
+              <span data-test="bajas">{{ r.bajas|dosis }}</span>
+              {% for motivo, total in r.bajas_por_motivo|por_descripcion:motivos %}
+                <div class="small" data-test="motivo">{{ motivo }}: {{ total|dosis }}</div>
+              {% endfor %}
+            </td>
+            <td class="text-end fw-semibold" data-test="final">{{ r.saldo_final|dosis }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    {% empty %}
+      <tbody>
+        <tr>
+          <td colspan="7" data-test="sin-datos">No hay saldo ni movimientos registrados en el mes.</td>
+        </tr>
+      </tbody>
+    {% endfor %}
+    <tbody>
+      <tr class="d-none d-print-table-row">
+        <td colspan="7">{% include "impresion/_firmas.html" %}</td>
+      </tr>
+    </tbody>
+    <tfoot>
+      <tr class="d-none d-print-table-row">
+        <td colspan="7">{% include "impresion/_confidencial.html" %}</td>
+      </tr>
+    </tfoot>
+  </table>
+  {# Celular (menos de 768 px): una tarjeta por Medicamento. Al imprimir se usa la tabla #}
+  <div class="d-md-none d-print-none" data-test="tarjetas">
+    {% for e in reporte.entidades %}
+      <h2 class="h6 text-break">{{ e.entidad|con_estado }}</h2>
+      <ul class="list-group mb-3"
+          data-test="entidad"
+          data-entidad="{{ e.entidad.pk }}">
+        {% for r in e.medicamentos %}
+          <li class="list-group-item"
+              data-test="renglon"
+              data-medicamento="{{ r.medicamento.pk }}">
+            <div class="text-break">
+              <span class="fw-semibold">{{ r.medicamento }}</span> {{ r.medicamento.presentacion }}
+              {% include "reportes/_leyendas.html" %}
+            </div>
+            <dl class="row row-cols-2 g-0 small mb-0">
+              <dt class="col fw-normal">Saldo inicial</dt>
+              <dd class="col text-end mb-0" data-test="inicial">
+                {{ r.saldo_inicial|dosis }}
+              </dd>
+              <dt class="col fw-normal">Entradas</dt>
+              <dd class="col text-end mb-0" data-test="entradas">
+                {{ r.entradas|dosis }}
+              </dd>
+              <dt class="col fw-normal">Recibidas</dt>
+              <dd class="col text-end mb-0" data-test="recibidas">
+                {{ r.transferencias_recibidas|dosis }}
+              </dd>
+              <dt class="col fw-normal">Enviadas</dt>
+              <dd class="col text-end mb-0" data-test="enviadas">
+                {{ r.transferencias_enviadas|dosis }}
+              </dd>
+              <dt class="col fw-normal">Bajas</dt>
+              <dd class="col text-end mb-0">
+                <span data-test="bajas">{{ r.bajas|dosis }}</span>
+                {% for motivo, total in r.bajas_por_motivo|por_descripcion:motivos %}
+                  <div data-test="motivo">{{ motivo }}: {{ total|dosis }}</div>
+                {% endfor %}
+              </dd>
+              <dt class="col">Saldo final</dt>
+              <dd class="col text-end fw-semibold mb-0" data-test="final">
+                {{ r.saldo_final|dosis }}
+              </dd>
+            </dl>
+          </li>
+        {% endfor %}
+      </ul>
+    {% empty %}
+      <p data-test="sin-datos">No hay saldo ni movimientos registrados en el mes.</p>
+    {% endfor %}
+  </div>
+{% endif %}

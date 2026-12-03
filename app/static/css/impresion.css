@@ -1,0 +1,63 @@
+/* Hoja impresa (TK-09; punto de integración 14, lo reutiliza TK-11): tamaño carta, en vertical.
+   Solo la cargan las pantallas que se imprimen. */
+@page {
+  size: letter portrait;
+  margin: 12mm;
+}
+
+.firmas {
+  display: flex;
+  gap: 2rem;
+  padding-top: 4rem;
+}
+
+.firma {
+  flex: 1;
+  padding-top: 0.25rem;
+  border-top: 1px solid #000;
+  text-align: center;
+}
+
+@media print {
+  .navbar,
+  #aviso-conexion,
+  main > .alert {
+    display: none !important;
+  }
+
+  main.container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .tabla-impresa {
+    font-size: 12pt;
+  }
+
+  /* El encabezado y el aviso se repiten en cada hoja; ninguno se parte, ni los renglones. */
+  .tabla-impresa thead {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+
+  .tabla-impresa tfoot {
+    display: table-footer-group;
+    break-inside: avoid;
+  }
+
+  .tabla-impresa tr {
+    break-inside: avoid;
+  }
+
+  /* El nombre de la Entidad no se queda solo al final de una hoja. */
+  .tabla-impresa .fila-entidad {
+    break-after: avoid;
+  }
+
+  /* Los navegadores no imprimen el color de fondo: la leyenda se distingue por su borde. */
+  .badge {
+    border: 1px solid #000;
+    background: none !important;
+    color: #000 !important;
+  }
+}

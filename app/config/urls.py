@@ -15,6 +15,7 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="inventario:existencias")),
     path("", include("apps.inventario.urls")),
     path("", include("apps.conteos.urls")),
+    path("", include("apps.reportes.urls")),
     path(
         "accounts/login/",
         auth_views.LoginView.as_view(redirect_authenticated_user=True),

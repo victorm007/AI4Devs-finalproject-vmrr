@@ -4225,6 +4225,116 @@ Agregué a la guía de TK-09 el test de `hogar()`, probado en una copia, y corre
 
 ---
 
+## Prompt 176 — Usuario
+
+Implementar TK-09
+
+---
+
+## Respuesta 176 — Claude
+
+Leí la guía, la ficha, los pendientes y los ADR, y comprobé que los tests partían en verde (1312, y 1 omitido). Creé el cambio de OpenSpec `tk-09-pantalla-reporte` y presenté el plan, sin escribir código: los 5 pasos, qué prueba cada test, los archivos que se congelan y lo que queda fuera. La revisión a mano va después de la revisión adversarial y, mientras falte, el cambio no se archiva.
+
+---
+
+## Prompt 177 — Usuario
+
+Tiene sentido probar un mes del pasado del que no existan registros?
+
+---
+
+## Respuesta 177 — Claude
+
+Sí. Es fácil llegar a un mes vacío: el primer mes de uso (la pantalla abre el anterior), un Residente nuevo o un año viejo. La pregunta mostró un problema en el texto: "No hubo saldo ni movimientos en el mes." puede ser falso en un mes anterior al uso del sistema, y esa hoja se firma. Propuse "No hay saldo ni movimientos registrados en el mes." y probarlo también con una sola residente.
+
+---
+
+## Prompt 178 — Usuario
+
+Apruebo el plan con los 2 cambios
+
+---
+
+## Respuesta 178 — Claude
+
+Implementé TK-09 con `implementar-ticket`:
+- **Tests primero:** 7 archivos, con el rojo esperado, congelados por su huella.
+- **Código:** el de la guía, sin cambios. Sin disputas.
+- **Verde:** 1425 tests y 1 omitido sin los e2e, 64 e2e con DejaVu Sans, y 100 % de `apps/reportes` con ramas.
+- **Errores a propósito:** 6, y los tests los detectaron todos.
+- **En el navegador, por HTTPS:** los pasos 1 a 5 de la prueba a mano, en Chromium y sin errores en la consola.
+
+Actualicé los documentos. Faltan la revisión adversarial y, después, la revisión a mano (un celular, Firefox y el papel). El cambio de OpenSpec sigue sin archivar, y no hice commit.
+
+---
+
+## Prompt 179 — Usuario
+
+La impresion en firefox y en chrome funcionan con el link proporcionado, imprimi el documento a papel. Es posible incrementar el tamaño de la fuente? tal vez un 12, que tamaño es actualmente? . Por otro lado reviso el codigo generado y regreso contigoi
+
+---
+
+## Respuesta 179 — Claude
+
+El texto mide 9 pt. Medí 9, 10, 11 y 12 pt: los 4 caben con cantidades normales, y con 12 pt septiembre pasa de 1 hoja a 2. Recomendé 12 pt. Dije que habría que aflojar un test, lo que resultó falso (respuesta 182).
+
+---
+
+## Prompt 180 — Usuario
+
+Pregunta para imprimir desde un cel real, no puedo acceder porque no confia en el sitio
+
+---
+
+## Respuesta 180 — Claude
+
+El certificado solo vale para `localhost` y `127.0.0.1`, y Django tampoco acepta otro nombre. Para una prueba: agregar la IP de la PC a `ALLOWED_HOSTS` y a `CSRF_TRUSTED_ORIGINS` en `.env`, reiniciar, entrar desde el mismo Wi-Fi y aceptar el aviso. Al terminar, se regresa `.env`.
+
+---
+
+## Prompt 181 — Usuario
+
+haz los pasos 1 y 2 de la prueba rapida
+
+---
+
+## Respuesta 181 — Claude
+
+Cambié las 2 líneas de `.env` y reinicié los contenedores. Comprobé desde la PC, por la IP, el login y el reporte de octubre.
+
+---
+
+## Prompt 182 — Usuario
+
+El codigo se ve bien, la impresion se ve a blanco y negro aunque haya una etiqueta en amarillo(incluye correciones), la pantalla  se ve igual en el celular real que en las devtools de Chrome, la impresion real funciona desde el cel. Cambia a 12pt el tamaño del texto.
+
+Regresa el .env a como estaba
+
+---
+
+## Respuesta 182 — Claude
+
+`.env` quedó como estaba: por la IP ya responde 400. El texto de la tabla impresa mide 12 pt:
+- **Corrección de lo que dije:** no hubo que aflojar ningún test. El que cuida el ancho pasa hasta con 13 pt y falla con 14.
+- **Test nuevo primero:** `test_el_texto_de_la_hoja_mide_12_pt` falló (12 px en lugar de 16) y se congeló antes de cambiar `impresion.css`.
+- **Verde:** 65 e2e, y la hoja de septiembre, en PDF, no corta nada y ocupa 2 hojas.
+
+La revisión a mano quedó hecha. Falta la revisión adversarial. El cambio de OpenSpec sigue sin archivar, y no hice commit.
+
+---
+
+## Prompt 183 — Usuario
+
+la impresion fisica esta perfecta. Pregunta la configuracion del certificado esta contemplado en el HB-10 ?
+
+---
+
+## Respuesta 183 — Claude
+
+Sí. La parte B de la guía de HB-10 lo trae: la IP fija (paso 7), `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` con esa IP (paso 8), el certificado y la CA del hogar en cada dispositivo (paso 9), la prueba desde un celular (paso 13) y la renovación (sección 8.5). Aún no se ha probado, porque falta el servidor. La demo (parte C) se queda a propósito en `localhost`, sin celular. Anoté que la hoja a 12 pt, en papel, se ve bien.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -4334,7 +4444,7 @@ flowchart LR
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. Al terminar TK-09, se suben al servidor con `make actualizar`.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se implementó el mismo día y está en revisión. Al terminar TK-09, se suben al servidor con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
@@ -5495,6 +5605,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1425 en verde y 1 omitido; los e2e, 65 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). **Falta para cerrarlo:** la revisión adversarial.
+
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 
 **Descripción técnica**
@@ -5533,6 +5645,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **9.** El nombre del usuario, sin ancho fijo, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente.
 - **11.** pypdf, solo para pruebas.
 - **15.** Si la petición de un filtro falla, queda el reporte anterior.
+- **17.** El texto de la hoja mide 12 pt.
 
 **Fuera de alcance:**
 - Imprimir el conteo y la marca de borrador (TK-11).
@@ -5540,25 +5653,25 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Cambiar el selector, la API u `openapi.yaml`.
 
 **Criterios de aceptación** (con el mock de la sección 3.4)
-- [ ] Los 2 grupos ven la pantalla. Sin grupo, `403`. Sin sesión, lleva al login y después vuelve al reporte. `POST` responde `405`.
-- [ ] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, con su motivo.
-- [ ] Octubre de María: Metformina 2 + 660 − 600 = 62 con "Incluye correcciones", también en el encabezado; Atorvastatina, sin leyendas.
-- [ ] Una baja corregida el mismo mes lleva "Incluye correcciones". Un Movimiento corregido en un mes posterior lleva "Corregido en un mes posterior". El renglón y el encabezado muestran una, la otra o las 2.
-- [ ] Septiembre y octubre de todas las Entidades dan las cifras de HU-04, en su orden.
-- [ ] Un Residente egresado o fallecido lleva su estado junto al nombre.
-- [ ] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
-- [ ] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
-- [ ] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
-- [ ] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón. Con el año 1999 o vacío, también en el navegador.
-- [ ] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
-- [ ] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
-- [ ] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
-- [ ] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas.
-- [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
-- [ ] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
-- [ ] El número de consultas no depende de cuántos renglones haya.
-- [ ] El menú muestra "Reporte" a los 2 grupos, y no a un usuario sin grupo. Cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
-- [ ] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
+- [x] Los 2 grupos ven la pantalla. Sin grupo, `403`. Sin sesión, lleva al login y después vuelve al reporte. `POST` responde `405`.
+- [x] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, con su motivo.
+- [x] Octubre de María: Metformina 2 + 660 − 600 = 62 con "Incluye correcciones", también en el encabezado; Atorvastatina, sin leyendas.
+- [x] Una baja corregida el mismo mes lleva "Incluye correcciones". Un Movimiento corregido en un mes posterior lleva "Corregido en un mes posterior". El renglón y el encabezado muestran una, la otra o las 2.
+- [x] Septiembre y octubre de todas las Entidades dan las cifras de HU-04, en su orden.
+- [x] Un Residente egresado o fallecido lleva su estado junto al nombre.
+- [x] La pantalla y `GET /api/v1/reportes/mensual` dan los mismos números.
+- [x] Sin filtros, abre el mes anterior de todas las Entidades, medido en la hora del hogar.
+- [x] El mes en curso lleva "Saldo a la fecha" con la fecha y la hora. Un mes que aún no comienza da "El mes aún no comienza." y ningún reporte.
+- [x] Un mes, un año o una Entidad inválidos dan su aviso y ningún reporte ni botón. Con el año 1999 o vacío, también en el navegador.
+- [x] Cambiar un filtro cambia solo el reporte y la URL. "Atrás" y sin JavaScript también funcionan.
+- [x] A 390 px se ven tarjetas, sin desplazamiento horizontal, y cada control mide al menos 44 px.
+- [x] "Imprimir" abre el diálogo del navegador una sola vez, también después de cambiar un filtro.
+- [x] La hoja impresa es carta vertical y usa la tabla, también desde el celular. No muestra el menú, los filtros ni los botones, y no corta columnas. El texto de la tabla mide 12 pt.
+- [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y una vez el aviso. Las firmas salen una sola vez, en la última, también si quedan solas en ella. Ningún renglón se parte, y el nombre de una Entidad no queda solo al final de una hoja.
+- [x] La pantalla y la redirección al login llevan `no-store`, y no hay JavaScript ni estilos en línea.
+- [x] El número de consultas no depende de cuántos renglones haya.
+- [x] El menú muestra "Reporte" a los 2 grupos, y no a un usuario sin grupo. Cabe en una línea desde 1200 px, medido con DejaVu Sans y un nombre de 40 caracteres.
+- [x] Una entrada, una baja y una corrección hechas en los formularios salen en el reporte, y su saldo final es la Existencia (prueba de integración, escenario 13).
 
 **Pruebas**
 - `apps/reportes/tests/`: `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` (nuevos).
@@ -5568,11 +5681,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Cobertura del 100 % de `apps/reportes`, con ramas.
-- [ ] Los e2e en verde, con DejaVu Sans instalada.
-- [ ] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
+- [x] Cobertura del 100 % de `apps/reportes`, con ramas.
+- [x] Los e2e en verde, con DejaVu Sans instalada.
+- [x] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
 - [ ] El cambio de OpenSpec `tk-09-pantalla-reporte` (`reportes`, ADDED, e `inventario`, MODIFIED), archivado.
-- [ ] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
+- [x] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
 - [ ] El aviso del punto 14 a TK-11, en el PR.
 
 **Riesgos**

@@ -1,4 +1,4 @@
-"""Integración de TK-01 a TK-08 y TK-10.
+"""Integración de TK-01 a TK-10.
 
 Escenarios de la sección 6 del readme y de integracion.md.
 
@@ -73,6 +73,12 @@ mes real termina en las mismas Existencias que dan la pantalla (TK-03) y GET /ap
 (TK-05), y v_conciliacion_existencia queda vacía. Las rutas de la API se resuelven dentro del
 test. Rojo esperado: NoReverseMatch ('reporte-mensual' is not a valid view function or pattern
 name) solo en ese test; los escenarios anteriores siguen en verde.
+
+TK-09, escenario 13 (test_lo_registrado_en_los_formularios_sale_en_el_reporte): operador.demo
+registra una entrada, una baja y su corrección desde los formularios (TK-04), y consulta.demo las
+ve en la pantalla del reporte del mes real (TK-09): el saldo final es la Existencia, con la leyenda
+"Incluye correcciones", y v_conciliacion_existencia queda vacía. Rojo esperado: NoReverseMatch
+('reportes' is not a registered namespace) solo en ese test.
 """
 
 from decimal import Decimal
@@ -87,7 +93,7 @@ from apps.accounts.models import Usuario
 from apps.inventario import services
 from apps.inventario.exceptions import ExistenciaInsuficiente
 from apps.inventario.models import Movimiento
-from pruebas import ejecutar_sql
+from pruebas import ejecutar_sql, saldo
 
 pytestmark = pytest.mark.integracion
 URL = reverse("inventario:existencias")
@@ -595,3 +601,54 @@ def test_el_reporte_coincide_con_las_existencias(cliente, demo):
     assert con_saldo == en_api == pantalla(cliente)  # también en el mismo orden
     assert len(con_saldo) == 12  # control
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+
+
+def test_lo_registrado_en_los_formularios_sale_en_el_reporte(cliente, como_app_user):
+    # Escenario 13: formularios (TK-04) → services.py (TK-02) → base → pantalla del reporte (TK-09)
+    demo = como_app_user
+    eutirox = demo.med["Eutirox"]
+    hoy = timezone.localdate()
+    cliente.force_login(demo.operador)
+    entrada = cliente.post(
+        reverse("inventario:entrada"),
+        {
+            "destino": demo.carmen.pk,
+            "medicamento": eutirox.pk,
+            "cantidad": "7.5",
+            "origen_entrada": "FAMILIAR",
+            "entregado_por": "Rosa Torres",
+        },
+    )
+    baja = cliente.post(
+        reverse("inventario:baja"),
+        {
+            "origen": demo.carmen.pk,
+            "medicamento": eutirox.pk,
+            "cantidad": "2",
+            "motivo_baja": demo.motivo["ROTURA"].pk,
+        },
+    )
+    assert (entrada.status_code, baja.status_code) == (302, 302)
+    registrada = Movimiento.objects.filter(tipo="BAJA").latest("pk")
+    correccion = cliente.post(reverse("inventario:correccion", args=[registrada.pk]), {"nota": ""})
+    assert correccion.status_code == 302
+
+    # consulta.demo, que no puede registrar, sí ve el reporte del mes real
+    cliente.force_login(Usuario.objects.get(username="consulta.demo"))
+    respuesta = cliente.get(
+        reverse("reportes:mensual"),
+        {"anio": hoy.year, "mes": hoy.month, "entidad": demo.carmen.pk},
+    )
+    assert respuesta.status_code == 200
+    (de_carmen,) = respuesta.context["reporte"].entidades
+    renglon = next(r for r in de_carmen.medicamentos if r.medicamento == eutirox)
+    # 33 + 7.5 + 2 (la corrección es una entrada) − 2 = 40.5
+    assert (renglon.saldo_inicial, renglon.entradas) == (Decimal("33"), Decimal("9.5"))
+    assert renglon.bajas_por_motivo == {"ROTURA": Decimal("2")}
+    html = texto(respuesta)
+    assert "Rotura: 2" in html
+    assert "Incluye correcciones" in html
+    assert "Saldo a la fecha" in html
+    # Y el saldo final es la Existencia, la misma que muestra su pantalla
+    assert renglon.saldo_final == saldo(demo.carmen, eutirox) == Decimal("40.5")
+    assert (demo.carmen.pk, "Eutirox", Decimal("40.5")) in pantalla(cliente, entidad=demo.carmen.pk)

@@ -55,13 +55,12 @@ Sin pendientes. Los 3 que le tocaban quedaron atendidos (cambio de OpenSpec `tk-
 
 ## TK-09 · Pantalla e impresión del reporte ([guía](TK-09-pantalla-reporte.md))
 
-La guía dice cómo se atiende cada uno (sección 0.3). Se quitan de aquí al cerrar el ticket.
+Sin pendientes. Los 3 que tenía quedaron atendidos (cambio de OpenSpec `tk-09-pantalla-reporte`):
+- **Los *mixins* y `no-store`:** la vista usa `SinCacheMixin` y `HtmxLoginMixin`, y `test_views_sin_cache.py` suma la pantalla.
+- **Las 2 leyendas en la pantalla:** 5 tests de vista, en el renglón y en el encabezado, una sin la otra y las 2. La vista no pasa `hoy` al selector.
+- **El nombre del usuario en el menú:** ya no tiene ancho fijo y usa el espacio libre, en lugar del recorte entre 1200 y 1399 px que proponía el pendiente (guía, decisión 9).
 
-| Pendiente | Origen | Qué hacer |
-|---|---|---|
-| La pantalla del reporte hereda `SinCacheMixin` y `HtmxLoginMixin` de `app/apps/vistas.py` (ADR-0002: las pantallas con datos no se guardan en el navegador) | Cierre de TK-04 (punto de integración 16) | Usarlos y agregar su URL a un test de `no-store` como `test_views_sin_cache.py` |
-| Los escenarios del 15 de noviembre de HU-04 piden ver las leyendas en la pantalla, pero la Definición de terminado los prueba en el selector, que no pinta nada. Ningún test de vista ni e2e produce "Corregido en un mes posterior", ni comprueba que el encabezado muestra cada leyenda por separado | Revisión de `c05b9eb` (PR #3), menor 4 | Tests de vista que siembren el historial con fecha como los del selector (`ejecutar_sql(..., rol="app_owner")`) y comprueben las 2 leyendas en el renglón y en el encabezado, una sin la otra y las 2 juntas. Decidir en la guía si la vista pasa `hoy` al selector o usa su valor por omisión (la fecha actual en `America/Mexico_City`), y cómo lo fija el test |
-| `.navbar .nombre-usuario { max-width: 10rem; }` (`app/static/css/app.css`) recorta el nombre en todos los anchos, también en el menú colapsado y desde 1400 px, donde sobra espacio; el nombre completo solo queda en `title`, que no se ve en pantallas táctiles | Revisión acotada de `c2140a1` (PR #3), menor 5 | Según la guía de TK-07 (sección 1.1), TK-09 agrega su entrada al menú en `base.html`, así que tiene que volver a medir la barra: limitar el recorte a `@media (min-width: 1200px) and (max-width: 1399.98px)` y medir con DejaVu Sans (`fonts-dejavu-core` en `web`), como el CI, con `test_menu_con_un_nombre_largo` y `test_menu_en_el_celular` |
+Los huecos de sus tests que no cambian el resultado están en "Al tocar el archivo".
 
 ## TK-10 · API de medicamentos ([guía](TK-10-api-medicamentos.md))
 
@@ -159,6 +158,7 @@ Los 8 pendientes de las 2 revisiones de HB-07 están en la guía de HB-07, en la
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
+| 5 tests de TK-09 comprueban algo menos de lo que dice su nombre, y otro test o una rotura a propósito cubre la mayoría: `test_los_filtros_se_envian_por_get_y_por_htmx` exige el `<noscript>`, pero no pulsa "Ver"; `test_con_solo_la_entidad_abre_el_mes_anterior` no comprueba el mes; `test_un_mes_que_aun_no_comienza` no comprueba que falte "Imprimir"; `test_las_opciones_de_la_entidad` no comprueba que el Hogar vaya primero; y `test_el_nombre_de_la_entidad_no_queda_solo_al_final_de_una_hoja` no exige que haya 2 hojas (al quitar la regla del CSS sí falla) | Cierre de TK-09 (`test-writer`) | Al tocar `apps/reportes/tests/` o `e2e/test_reporte.py`: agregar esas comprobaciones |
 | `apps/conteos/selectors.py` importa `normalizar` desde `inventario.selectors`, que solo la vuelve a exportar: desde TK-10 vive en `apps/expresiones.py` | Revisión de TK-10 (`2a78ed1`, PR #3), detalle 1 | Al tocar `conteos/selectors.py`: importarla de `apps.expresiones` |
 | La búsqueda con `activo=false` no usa `ix_medicamento_nombre_trgm`, que solo cubre los vigentes. Los resultados son correctos; con un catálogo de un hogar no se nota | Revisión de TK-10 (`2a78ed1`, PR #3), detalle 1 | Si la búsqueda de dados de baja se vuelve lenta: medirla y decidir si hace falta otro índice (ADR-0018) |
 | `normalizar` (Python) no trata igual que `f_unaccent` (PostgreSQL) letras como `ß`, `æ` u `ø`: una búsqueda con ellas puede no encontrar nada. Es anterior a TK-10 | Revisión de TK-10 (`2a78ed1`, PR #3), detalle 5 | Al tocar `normalizar`: decidir si se igualan las 2, con su test |
