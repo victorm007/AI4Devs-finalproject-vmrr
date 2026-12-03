@@ -1428,7 +1428,7 @@ Cada renglón de la consulta de Existencias (tabla y tarjetas) DEBE (MUST) ofrec
 
 ### Requirement: Menú de Movimientos según el permiso
 
-El menú DEBE (MUST) mostrar "Historial" con `inventario.view_movimiento` y el desplegable "Registrar" ("Registrar entrada", "Transferencia" y "Baja") solo con `inventario.add_movimiento`, sin JavaScript en línea. La barra DEBE (MUST) quedar colapsada por debajo de 1200 px y caber en una línea desde ahí, también con un nombre de usuario largo; a 390 px, cada entrada del menú abierto DEBE (MUST) medir al menos 44 px.
+El menú DEBE (MUST) mostrar "Historial" y "Reporte" con `inventario.view_movimiento` y el desplegable "Registrar" solo con `inventario.add_movimiento`, sin JavaScript en línea. La barra DEBE (MUST) quedar colapsada por debajo de 1200 px y caber en una línea desde ahí; un nombre de usuario largo DEBE (MUST) usar el espacio libre y recortarse solo si no cabe. A 390 px, cada entrada del menú abierto DEBE (MUST) medir al menos 44 px.
 
 #### Scenario: Menú de cada grupo (TK-04, descripción técnica 7)
 
@@ -1456,6 +1456,19 @@ El menú DEBE (MUST) mostrar "Historial" con `inventario.view_movimiento` y el d
 - **WHEN** la ventana mide 1200, 1280 o 1400 px
 - **THEN** la barra mide lo mismo que con una sola línea
 - **AND** el nombre completo sigue en la página, aunque se vea recortado
+
+#### Scenario: La entrada "Reporte" (TK-09, criterio 18)
+
+- **WHEN** "operador.demo" o "consulta.demo" abre una pantalla
+- **THEN** el menú muestra "Reporte"
+- **AND** un usuario sin grupo no la ve
+
+#### Scenario: El nombre usa el espacio libre (TK-09, criterio 18)
+
+- **GIVEN** la fuente DejaVu Sans y la sesión de "operador.demo"
+- **WHEN** la ventana mide 1400 px
+- **THEN** el nombre se ve completo
+- **AND** con un nombre de 40 caracteres, la barra sigue en una línea a 1200 px
 
 ### Requirement: Pantallas de Movimientos accesibles y para el celular
 

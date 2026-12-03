@@ -6,7 +6,9 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 14 (impresión, para TK-11) y **consume** los puntos 4, 7, 8, 11, 13, 16 y 19.
 
-> ✅ **Ticket implementado el 3 de diciembre de 2026** (cambio de OpenSpec `tk-09-pantalla-reporte`), con el código de la sección 2 tal cual. Un solo cambio, antes de escribir los tests: el texto de un mes vacío dice "registrados" (decisión 8) y `test_un_mes_sin_nada` tiene 2 casos. Resultado: 1426 tests en verde y 1 omitido sin los e2e, 66 e2e en verde y 100 % de `apps/reportes`, con ramas. Los pasos 1 a 5 de la prueba a mano se hicieron en Chromium por HTTPS (en el 5, la hoja se guardó como PDF). El usuario hizo los pasos 6 a 8 el mismo día: el celular real (pantalla e impresión), Firefox, Chrome y una hoja en papel, en blanco y negro, se ven bien. Esa hoja llevaba texto de 9 pt; después pidió 12 pt (decisión 17), que se comprobó con los e2e, mirando el PDF de septiembre y, por el usuario, en papel. La revisión adversarial de `4e4fb29` pidió 2 arreglos, ya hechos: la leyenda del renglón, de 9 a 10.5 pt, y un test que une cada título con su cifra. También `hojas()` pide A4, para que la hoja solo salga en carta si lo manda el CSS. La revisión acotada de `6637978` lo dio por aprobable. **Falta** archivar el cambio.
+> ✅ **Ticket implementado el 3 de diciembre de 2026** (cambio de OpenSpec `tk-09-pantalla-reporte`), con el código de la sección 2 tal cual. Un solo cambio, antes de escribir los tests: el texto de un mes vacío dice "registrados" (decisión 8) y `test_un_mes_sin_nada` tiene 2 casos. Resultado: 1426 tests en verde y 1 omitido sin los e2e, 66 e2e en verde y 100 % de `apps/reportes`, con ramas. Los pasos 1 a 5 de la prueba a mano se hicieron en Chromium por HTTPS (en el 5, la hoja se guardó como PDF). El usuario hizo los pasos 6 a 8 el mismo día: el celular real (pantalla e impresión), Firefox, Chrome y una hoja en papel, en blanco y negro, se ven bien. Esa hoja llevaba texto de 9 pt; después pidió 12 pt (decisión 17), que se comprobó con los e2e, mirando el PDF de septiembre y, por el usuario, en papel. La revisión adversarial de `4e4fb29` pidió 2 arreglos, ya hechos: la leyenda del renglón, de 9 a 10.5 pt, y un test que une cada título con su cifra. También `hojas()` pide A4, para que la hoja solo salga en carta si lo manda el CSS. La revisión acotada de `6637978` lo dio por aprobable.
+>
+> **Ticket cerrado el 3 de diciembre de 2026:** `4e4fb29` y `6637978`, con el CI en verde (corrida 47211012701).
 >
 > **Roturas repetidas** (sección 3.7): sin `d-print-table`, 2 e2e; sin `novalidate`, 2 e2e; con el permiso de registrar, 51 de vista; y el nombre de la Entidad al final de una hoja, 1 e2e (la tabla dice 2: aquí solo se cambió `break-after`). Estas 4 se hicieron con la hoja a 9 pt. A 12 pt se repitieron 4 de la hoja, y cada una hace fallar 1 e2e: `break-after`, `thead` que no se repite, `tfoot` que no se repite y renglón que se puede partir. Con los tests de la revisión, sin `@page` fallan los 3 e2e que generan el PDF, y con los títulos cruzados, en la tabla o en las tarjetas, 1 de vista. Los 2 e2e que pasan desde el inicio también se comprobaron: fallan al ensanchar el nombre a 500 px y al limitarlo a 5rem.
 
@@ -270,7 +272,7 @@ GET /reportes/mensual/?mes=9&anio=2026&entidad=101
 
 El orden es el de `implementar-ticket`: primero los tests, en rojo, y después el código.
 
-> Tabla de avance: paso 0 ☑ · paso 1 ☑ · paso 2 ☑ · paso 3 ☑ · paso 4 ☑ · paso 5 ☐ (falta la revisión adversarial).
+> Tabla de avance: paso 0 ☑ · paso 1 ☑ · paso 2 ☑ · paso 3 ☑ · paso 4 ☑ · paso 5 ☑.
 
 ### Paso 0. Tests en rojo (≈ 30 min)
 
@@ -2513,7 +2515,7 @@ openspec validate --specs --strict           # sin errores nuevos
 - [x] La prueba a mano, con el celular y la hoja impresa, anotada.
 - [x] Todos los criterios de aceptación del ticket están marcados.
 - [x] Los pendientes de la sección 0.3, atendidos.
-- [ ] El PR avisa del punto 14 a TK-11: las 3 piezas de `templates/impresion/`, `impresion.css`, `impresion.js` y cómo se usan. También avisa que el conteo es una cuadrícula (ADR-0028), así que TK-11 necesita una tabla solo para imprimir.
+- [x] El PR avisa del punto 14 a TK-11: las 3 piezas de `templates/impresion/`, `impresion.css`, `impresion.js` y cómo se usan. También avisa que el conteo es una cuadrícula (ADR-0028), así que TK-11 necesita una tabla solo para imprimir.
 
 ## 7. Si te bloqueas
 

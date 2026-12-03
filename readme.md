@@ -2141,16 +2141,16 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 67 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 3 de diciembre de 2026:**
-- **Terminado:** 18 tickets (HB-01 a HB-09, TK-01 a TK-08 y TK-10), con 57 puntos. HU-02 está completa.
-- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, con sus 2 revisiones hechas y por cerrar; y TK-11.
-- **Ritmo:** del 1 de diciembre a la madrugada del 3 se terminaron 4 tickets, TK-07, TK-05, TK-10 y TK-08, con 11 puntos: unos 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 25 puntos en los 5 días que quedan (del 3 al 7 de diciembre), contra 10 pendientes. El plan tiene margen, aunque TK-11 se vuelva a estimar (`docs/tickets/pendientes.md`).
+- **Terminado:** 19 tickets (HB-01 a HB-09 y TK-01 a TK-10), con 60 puntos. HU-02 y HU-04 están completas.
+- **Pendiente:** 2 tickets con 7 puntos (5 sin HU-05): HB-10, con su parte A ya hecha, y TK-11.
+- **Ritmo:** del 1 al 3 de diciembre se terminaron 5 tickets, TK-07, TK-05, TK-10, TK-08 y TK-09, con 14 puntos: casi 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 18 puntos en los 4 días que quedan (del 4 al 7 de diciembre), contra 7 pendientes. El plan tiene margen, aunque TK-11 se vuelva a estimar (`docs/tickets/pendientes.md`).
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
   2. TK-07: cerrado el 1 de diciembre (cierra HU-03).
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
   4. HB-10, parte B, en el servidor del hogar.
-  5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09 (completa HU-04) se implementó el mismo día y está en revisión.
+  5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09: cerrado el mismo día (completa HU-04).
   6. TK-11 (HU-05), si alcanza.
   7. HB-10, parte C: la demo.
 
@@ -2750,12 +2750,12 @@ flowchart LR
 2. **TK-02 y TK-03 pueden avanzar en paralelo.** TK-03 se desarrolla con los saldos del mock y no necesita el servicio. Con un solo desarrollador, va primero TK-02, porque está en el camino crítico de TK-04 y TK-06.
 3. **Orden de integración: TK-01 → TK-02 → TK-03.** El último en integrar hace `git rebase main`, ejecuta la **prueba de integración** (más abajo) en su rama y la deja en el repositorio. Desde ahí corre en CI en cada PR.
 4. **HB-10 en 3 momentos, no solo al final.** Sus scripts y el ensayo en el equipo de desarrollo (parte A de la guía) pueden hacerse desde que TK-01 está en `main`, porque usan su `Makefile` y su lectura de `.env`, así que estaban previstos primero. La instalación en el servidor del hogar (parte B) espera a lo *Must* integrado, con la prueba de integración y los e2e en verde. La demo local (parte C) usa el mock de TK-01 y va al final, para mostrar todo lo que haya entrado. La semana 6 es la última, y la parte B necesita una noche para comprobar el cron. La parte A no se adelantó como estaba previsto: va ahora, antes de TK-07 (paso 5).
-5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 3 de diciembre de 2026: TK-04 a TK-08 y TK-10 están cerrados):
+5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 3 de diciembre de 2026: TK-04 a TK-10 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se implementó el mismo día y está en revisión. Al terminar TK-09, se suben al servidor con `make actualizar`.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se cerró el mismo día. Los 2 se suben al servidor con `make actualizar`, cuando esté listo.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
@@ -3916,7 +3916,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
-**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. La revisión acotada de `6637978` lo dio por aprobable. **Falta para cerrarlo:** archivar su cambio de OpenSpec.
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. La revisión acotada de `6637978` lo dio por aprobable. **Cerrado el 3 de diciembre de 2026:** `4e4fb29` y `6637978`, con el CI en verde (corrida 47211012701) y el cambio de OpenSpec archivado.
 
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 
@@ -3991,13 +3991,13 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `test_views_sin_cache.py`: 1 pantalla más. `test_integracion.py`: escenario 13.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
 - [x] Cobertura del 100 % de `apps/reportes`, con ramas.
 - [x] Los e2e en verde, con DejaVu Sans instalada.
 - [x] Revisión a mano: el reporte en un celular y una hoja impresa en blanco y negro, también desde Firefox.
-- [ ] El cambio de OpenSpec `tk-09-pantalla-reporte` (`reportes`, ADDED, e `inventario`, MODIFIED), archivado.
+- [x] El cambio de OpenSpec `tk-09-pantalla-reporte` (`reportes`, ADDED, e `inventario`, MODIFIED), archivado.
 - [x] Los pendientes de TK-09 de `docs/tickets/pendientes.md`, atendidos.
-- [ ] El aviso del punto 14 a TK-11, en el PR.
+- [x] El aviso del punto 14 a TK-11, en el PR.
 
 **Riesgos**
 - **Que una hoja salga sin encabezado o sin aviso.** Se cubre leyendo el PDF, en 40 largos distintos.
