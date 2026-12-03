@@ -342,7 +342,11 @@ def test_una_sola_busqueda_por_texto():
     # aquí; la de Medicamentos se reutiliza
     codigo = codigo_de_las_apps()
     con_busqueda = {ruta for ruta, arbol in codigo.items() if busca_por_texto(arbol)}
-    assert con_busqueda == {"catalogo/selectors.py", "panel.py"}
+    # reportes/selectors.py suma el mes con SQL directo (TK-08); no busca texto
+    assert con_busqueda == {"catalogo/selectors.py", "panel.py", "reportes/selectors.py"}
+    # Cuenta llamadas, y la única es el execute de su SQL directo: así una copia de la búsqueda con
+    # el ORM no pasa inadvertida. No ve un LIKE escrito dentro del texto del SQL
+    assert contar_comparaciones_de_texto(codigo["reportes/selectors.py"]) == 1
     (existencias,) = [
         n
         for n in ast.walk(codigo["inventario/selectors.py"])

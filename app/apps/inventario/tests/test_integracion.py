@@ -1,4 +1,4 @@
-"""Integración de TK-01 a TK-07 y TK-10.
+"""Integración de TK-01 a TK-08 y TK-10.
 
 Escenarios de la sección 6 del readme y de integracion.md.
 
@@ -66,6 +66,13 @@ de una entrada de 30 Hyzaar a Carmen con el servicio de TK-02, las 2 consultas d
 pantalla encuentran Cozaar, Hyzaar y Losartán, y v_conciliacion_existencia queda vacía. La ruta se
 resuelve dentro del test. Rojo esperado: NoReverseMatch ('medicamentos' is not a valid view function
 or pattern name) solo en ese test; los 10 escenarios anteriores siguen en verde.
+
+TK-08, escenario 12 (test_el_reporte_coincide_con_las_existencias): después de una entrada, una
+baja y una transferencia corregida con los servicios de TK-02, GET /api/v1/reportes/mensual del
+mes real termina en las mismas Existencias que dan la pantalla (TK-03) y GET /api/v1/existencias
+(TK-05), y v_conciliacion_existencia queda vacía. Las rutas de la API se resuelven dentro del
+test. Rojo esperado: NoReverseMatch ('reporte-mensual' is not a valid view function or pattern
+name) solo en ese test; los escenarios anteriores siguen en verde.
 """
 
 from decimal import Decimal
@@ -74,6 +81,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import Usuario
 from apps.inventario import services
@@ -529,4 +537,61 @@ def test_el_catalogo_y_las_existencias_encuentran_lo_mismo(cliente, demo):
     assert {m["nombre_comercial"] for m in por_api(catalogo)} == del_catalogo
     assert {e["medicamento"]["nombre_comercial"] for e in por_api(existencias)} == del_catalogo
     assert en_pantalla() == del_catalogo
+    # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
+
+
+# ---------------------------------------------------------------------------------------------
+# Integración de TK-08: services.py (TK-02) → base (TK-01) → reporte mensual (TK-08), API de
+# Existencias (TK-05) y pantalla (TK-03) → v_conciliacion_existencia (readme, sección 6, prueba de
+# integración, escenario 12).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_el_reporte_coincide_con_las_existencias(cliente, demo):
+    # HU-04: el saldo final del mes en curso es la Existencia de HU-02
+    api, reporte = reverse("api:existencias"), reverse("api:reporte-mensual")
+    eutirox, omeprazol = demo.med["Eutirox"], demo.med["Omeprazol"]
+    services.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.carmen,
+        medicamento=eutirox,
+        cantidad=Decimal("30"),
+        origen_entrada="FAMILIAR",
+        entregado_por="Rosa Torres",
+    )
+    services.dar_de_baja(
+        usuario=demo.operador,
+        origen=demo.carmen,
+        medicamento=eutirox,
+        cantidad=Decimal("1.5"),
+        motivo=demo.motivo["ROTURA"],
+    )
+    transferencia = services.transferir(
+        usuario=demo.operador,
+        origen=demo.hogar,
+        destino=demo.carmen,
+        medicamento=omeprazol,
+        cantidad=Decimal("9"),
+    )
+    correccion = services.corregir(usuario=demo.operador, movimiento=transferencia)
+
+    dia = timezone.localdate(correccion.fecha_hora, timezone.get_default_timezone())
+    respuesta = cliente.get(reporte, {"anio": dia.year, "mes": dia.month})
+    assert respuesta.status_code == 200
+    finales = [
+        (e["entidad"]["id"], r["medicamento"]["nombre_comercial"], Decimal(str(r["saldo_final"])))
+        for e in respuesta.json()["entidades"]
+        for r in e["medicamentos"]
+    ]
+    # La transferencia corregida deja a Carmen en 0 Omeprazol: el reporte lo muestra, porque tuvo
+    # Movimientos en el mes; Existencias, no
+    assert (demo.carmen.pk, "Omeprazol", Decimal("0")) in finales
+    assert (demo.carmen.pk, "Eutirox", Decimal("61.5")) in finales
+    con_saldo = [renglon for renglon in finales if renglon[2] > 0]
+    en_api = [
+        (r["entidad"]["id"], r["medicamento"]["nombre_comercial"], Decimal(str(r["saldo"])))
+        for r in cliente.get(api).json()["resultados"]
+    ]
+    assert con_saldo == en_api == pantalla(cliente)  # también en el mismo orden
+    assert len(con_saldo) == 12  # control
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)

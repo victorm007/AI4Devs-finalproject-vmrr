@@ -172,6 +172,8 @@ def test_el_ultimo_movimiento_actualiza_la_fecha_de_la_pantalla(cliente, demo):
 
 > **Ampliación de TK-10 (una sola búsqueda):** la API de medicamentos agregó el escenario 11 (readme, sección 6, prueba de integración), `test_el_catalogo_y_las_existencias_encuentran_lo_mismo`: `inventario/services.py` → base → `GET /api/v1/medicamentos`, `GET /api/v1/existencias` y pantalla de Existencias → `v_conciliacion_existencia`. Hyzaar no tiene Existencias: "LOSARTÁN" lo encuentra en el catálogo, pero no en la pantalla. Después de una entrada de 30 Hyzaar a Carmen, las 3 consultas encuentran Cozaar, Hyzaar y Losartán. El código está en la [guía de TK-10](TK-10-api-medicamentos.md), sección 3.4.
 
+> **Ampliación de TK-08 (el reporte mensual):** el reporte agregó el escenario 12 (readme, sección 6, prueba de integración), `test_el_reporte_coincide_con_las_existencias`. Carmen recibe 30 Eutirox y se le da de baja 1.5 por rotura. El Hogar le transfiere 9 Omeprazol, y la transferencia se corrige. El reporte del mes real termina en Eutirox 61.5 y Omeprazol 0 para Carmen. Sus renglones con saldo son los mismos, y en el mismo orden, que dan `GET /api/v1/existencias` y la pantalla, y `v_conciliacion_existencia` queda vacía. El código está en la [guía de TK-08](TK-08-reporte-mensual.md), sección 3.3.
+
 ---
 
 ## 3. Verificación completa sobre una instalación desde cero
@@ -189,7 +191,7 @@ dpsql -v ON_ERROR_STOP=1 -f /tmp/mock/cargar_mock.sql      # resumen: 28 movimie
 docker compose exec web ruff check . && docker compose exec web ruff format --check .
 dj makemigrations --check --dry-run                          # No changes detected
 dtest -q -m "not e2e"                                         # todo en verde (los e2e, en el paso 3)
-dtest apps/inventario/tests/test_integracion.py -v           # los 11 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07, 1 de TK-05 y 1 de TK-10)
+dtest apps/inventario/tests/test_integracion.py -v           # los 12 escenarios en PASSED (5 de TK-03, 2 de TK-04, 1 de TK-06, 1 de TK-07, 1 de TK-05, 1 de TK-10 y 1 de TK-08)
 
 # 3. Extremo a extremo en Chromium
 # Van aparte: con el resto de la suite, desde el segundo e2e falta el Hogar, y piden DJANGO_ALLOW_ASYNC_UNSAFE

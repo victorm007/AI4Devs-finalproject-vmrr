@@ -456,6 +456,8 @@ Cookie: sessionid=<sesión>
 }
 ```
 
+Las sumas del mes (entradas, transferencias, bajas y cada motivo) usan el esquema `TotalDelMes`, sin máximo, porque la suma puede pasar del máximo de un Movimiento. Los 2 saldos usan `Saldo`.
+
 El reporte de octubre de María muestra la corrección: 660 de entradas (600 capturadas por error y 60 correctas) y 600 de baja `CORRECCION`. El saldo final cuadra: 2 + 660 − 600 = 62.
 
 `incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección (`corrige_a_id`). Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.

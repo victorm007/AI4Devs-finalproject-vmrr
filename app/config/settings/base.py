@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.pautas",
     "apps.inventario",
     "apps.conteos",
+    "apps.reportes",
     "apps.api",
 ]
 

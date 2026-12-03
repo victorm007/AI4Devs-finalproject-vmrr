@@ -91,7 +91,7 @@ def movimientos_con_detalle() -> QuerySet[Movimiento]:
     ).annotate(tiene_correccion=Exists(Movimiento.objects.filter(corrige_a=OuterRef("pk"))))
 
 
-def _inicio_del_dia(dia: date) -> datetime:
+def inicio_del_dia(dia: date) -> datetime:
     """Las 00:00 del día en la hora del hogar (TIME_ZONE, America/Mexico_City).
 
     Ejemplo: date(2026, 10, 1) -> 2026-10-01 00:00-06:00 (06:00 en UTC). Así el período se mide
@@ -135,7 +135,7 @@ def historial_movimientos(
     if medicamento is not None:
         movimientos = movimientos.filter(medicamento=medicamento)
     if desde is not None:
-        movimientos = movimientos.filter(fecha_hora__gte=_inicio_del_dia(desde))
+        movimientos = movimientos.filter(fecha_hora__gte=inicio_del_dia(desde))
     if hasta is not None and hasta < date.max:  # date.max + 1 día no existe: sin tope
-        movimientos = movimientos.filter(fecha_hora__lt=_inicio_del_dia(hasta + timedelta(days=1)))
+        movimientos = movimientos.filter(fecha_hora__lt=inicio_del_dia(hasta + timedelta(days=1)))
     return movimientos.order_by("-fecha_hora", "-id")

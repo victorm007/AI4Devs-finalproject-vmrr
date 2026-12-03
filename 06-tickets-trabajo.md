@@ -3875,6 +3875,154 @@ Ya cerro la TK-10, haz 1,2 y 3. Revisa pendientes.md
 
 ---
 
+## Prompt 152 — Usuario
+
+1. Si haz el commit. 2. No tengo PC en donde hago el desarrollo, se podria hacer aqui con una maquina virtual como virtual box? 3. Apruebo
+
+---
+
+## Respuesta 152 — Claude
+
+- **Commit** `3d4a0aa`, solo de documentos.
+- **TK-08 implementado** con `implementar-ticket`: pruebas en rojo, congeladas por su huella, código y verde. Sin desviaciones ni disputas.
+- **Resultado:** 1327 pruebas en verde y 1 omitida, 44 de navegador en verde, y la prueba con curl como se esperaba.
+- **Máquina virtual:** sí, pero como ensayo.
+
+---
+
+## Prompt 153 — Usuario
+
+La maquina virtual como ensayo, seria suficiente?
+
+---
+
+## Respuesta 153 — Claude
+
+Basta para probar el procedimiento de HB-10, parte B. No basta para decir que el sistema está instalado en el hogar, que es lo que pide ADR-0026.
+
+---
+
+## Prompt 154 — Usuario
+
+tambien se podria probar en un ambiente WSL limpio en esta maquina de desarrollo?
+
+---
+
+## Respuesta 154 — Claude
+
+Sí, para probar la instalación, pero no reemplaza a la máquina virtual: WSL no tiene disco cifrado propio ni un arranque real.
+
+---
+
+## Prompt 155 — Usuario
+
+es windows, por alguna razon que desconozco
+
+---
+
+## Respuesta 155 — Claude
+
+Lo había medido: el reloj de Windows iba 45.6 segundos atrasado de la hora de internet. El de Docker iba bien y por eso parecía adelantado.
+
+---
+
+## Prompt 156 — Usuario
+
+sincronizado
+
+---
+
+## Respuesta 156 — Claude
+
+Lo comprobé: Windows, WSL y Docker dan la misma hora. Con eso, `test_cerrar_el_conteo` pasó en la suite completa.
+
+---
+
+## Prompt 157 — Usuario
+
+pregunta, para que los evaluadores puedan probarlo en sus maquinas podrian instalarlo en un wsl con ubuntu?
+
+---
+
+## Respuesta 157 — Claude
+
+Sí, con Docker, `make` y `mkcert` en Ubuntu. El navegador de Windows no confía en el certificado creado dentro de WSL, y los puertos 80 y 443 deben estar libres. No lo he probado.
+
+---
+
+## Prompt 158 — Usuario
+
+Corre el adversarial-reviwer ahora, sobre la guia y el codigo juntos. Antes que archivar el cambiod e openspec y el commit, no los hagas pide confirmacion. Compara con HU-04, los ADRs, openapi.yaml, y los 5 huecos del test-writer. Si encuentras algo corregirlo ahora., si tocas pruebas congeladas, vuelven a fallar y  a congelar
+
+---
+
+## Respuesta 158 — Claude
+
+Ya había archivado el cambio, así que lo devolví a activo. La revisión no encontró nada grave: 8 menores, 7 detalles y los 5 huecos confirmados.
+
+- **Contrato:** un test aceptaba una suma mayor que el máximo de `openapi.yaml`. El contrato suma `TotalDelMes`, sin máximo, para las sumas del mes.
+- **Tests (con `test-writer`):** un Residente fallecido y su estado, los saldos sumados por otro camino, `TRACE` y `PROPFIND`, los mensajes y que no se calcule con un parámetro inválido, la búsqueda por texto y el mes del último Movimiento. Son 5 tests más.
+- **Se vieron fallar:** el de la suma, por el contrato; los demás, con 14 daños a propósito en el código, todos detectados. Después se congelaron otra vez.
+- **Planes con `EXPLAIN (ANALYZE, BUFFERS)`** (ADR-0018): 19, 36 y 204 ms.
+- **Documentos:** el paso 1 de la guía, los ADR mal rotulados, los 67 puntos y las casillas marcadas antes de tiempo.
+- **Sin cambio, con su razón:** la hora del reporte (guía, decisión 16), el lugar de `inicio_del_dia` (17) y 2 límites ya aceptados (leer de más sin filtrar la Entidad, y medir con 1 año de datos). Los enteros escritos de otra forma (`+9`) quedan en `pendientes.md`.
+
+No se archivó ni se hizo commit: queda la confirmación del usuario.
+
+---
+
+## Prompt 159 — Usuario
+
+Despues de tus correcciones quedaron hallazgos por atender ?
+
+---
+
+## Respuesta 159 — Claude
+
+Ninguno que detuviera el commit. Encontré uno mío: la spec ya decía que el aviso del mes futuro sale al final, y ningún test lo protegía. También faltaban repetir `/openspec-verify-change` y que el revisor viera las correcciones.
+
+---
+
+## Prompt 160 — Usuario
+
+haz del 1 al 3
+
+---
+
+## Respuesta 160 — Claude
+
+- **El test que faltaba:** agregado, visto fallar y congelado.
+- **Revisión corta:** aprobable, con 2 menores de documentos y varios detalles. Se corrigieron el readme (el contrato sí cambió), el anexo, un comentario de un test y la hora del reporte, que ahora tiene su test. Con los Residentes fallecidos, son 17 daños a propósito, todos detectados.
+- **`/openspec-verify-change`:** repetido.
+
+El cambio sigue sin archivar y sin commit, a la espera de la confirmación del usuario.
+
+---
+
+## Prompt 161 — Usuario
+
+Vale la pena anotar los detalles de riesgo muy bajos?
+
+---
+
+## Respuesta 161 — Claude
+
+No: los que importan ya están en la guía o en `pendientes.md`. El único sin anotar no es un riesgo.
+
+---
+
+## Prompt 162 — Usuario
+
+1. Si, 2. Si, 3.Si dime que seguiria?
+
+---
+
+## Respuesta 162 — Claude
+
+Archivé el cambio de OpenSpec con las specs sincronizadas, hice el commit de TK-08 y subí los 2 commits al PR #3. Sigue TK-09, la pantalla del reporte. Antes faltan 2 decisiones del usuario: probar la instalación en un WSL limpio y ensayar la parte B de HB-10 en una máquina virtual.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3984,7 +4132,7 @@ flowchart LR
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
-   5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
+   5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se implementó el 2 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. Al terminar, se suben al servidor con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
@@ -4070,7 +4218,7 @@ Quién revisa: el Tech Lead, o, si el autor es el único desarrollador, el propi
 | **BD** (TK-01, TK-06, HB-03, HB-05 a HB-07) | Nombres idénticos a las secciones 3.1 y 3.3; toda migración reversible; `sqlmigrate` revisado; sin índices duplicados; privilegios de `app_user` intactos; los conjuntos exactos de permisos de los grupos, al día en sus tests y en la spec de `accounts` | Bloqueante |
 | **Backend** (TK-02, TK-06) | Bloqueo en orden fijo; sin `FOR UPDATE` sobre `movimiento`; cada excepción con su `code`; el servicio valida antes de que actúe un *trigger* (el usuario nunca ve un `500` por una regla de negocio); *docstrings* con ejemplo. En los conteos: un solo bloqueo, la fila del conteo, tomado antes de leer su estado; la foto se lee de `existencia.saldo` sin bloquearla; ninguna escritura en `existencia` ni en `movimiento`; un pendiente no expone lo registrado; las carreras, con una prueba determinista | Bloqueante |
 | **Frontend** (TK-03, TK-04, TK-07, HB-08, HB-09) | Sin JavaScript en línea (CSP); `<label>` en cada campo; *responsive* a 390 px; la vista sin lógica de búsqueda; sin N+1. En los formularios: escriben solo por `services.py`, validan solo el formato, muestran cada excepción del servicio en su campo, siguen *Post/Redirect/Get* y bloquean el doble envío, salvo la captura de cada renglón del conteo, que se guarda en su lugar porque es idempotente (ADR-0028); toda pantalla usa `SinCacheMixin`. En el conteo: un pendiente nunca muestra lo registrado; cada vista llama al servicio una sola vez por petición; al guardar, la captura reemplaza solo el resultado del renglón, no su campo (el foco y la cola de HTMX se conservan; solo un error, y la primera captura correcta después de un error, reemplazan el campo: ADR-0028); ningún `id` repetido; la diferencia con palabra además del color, y cada `POST` con CSRF real en `test_views_csrf.py`, con el token leído del `<form>` | Bloqueante |
-| **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia; todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1; una sola búsqueda por texto del catálogo (punto 21), que filtra `activo` y usa sus índices trigram | Bloqueante |
+| **API** (TK-05, TK-08, TK-10) | Solo `GET`: la vista valida los parámetros con un *serializer* de consulta y llama a un selector, sin reglas de negocio ni escrituras; cada código HTTP de cada operación tiene un test de contrato (`validar_contrato` o `validar_problema`) contra `openapi.yaml`, que no cambia (salvo `TotalDelMes`, en TK-08); todo error en Problem Details con su `code` de la sección 4.4 y sin detalles internos; `401` y no `403` sin sesión; `405` antes de autenticar, probado con `enforce_csrf_checks=True`; cantidades como números JSON; `no-store`; sin N+1; una sola búsqueda por texto del catálogo (punto 21), que filtra `activo` y usa sus índices trigram | Bloqueante |
 | Legibilidad | Nombres y comentarios en español, como el resto del código; funciones cortas; sin código muerto | Sugerencia |
 | Documentación | El readme refleja cualquier cambio de diseño | Bloqueante si cambia un contrato |
 
@@ -5034,6 +5182,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-08-reporte-mensual.md`](docs/tickets/TK-08-reporte-mensual.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-08-reporte-mensual`), con una desviación de la guía inicial: el contrato suma `TotalDelMes`. La suite sin los e2e: 1334 en verde y 1 omitido; los e2e, 44 en verde. Cobertura con ramas: 100 % de `apps/reportes` y 99.65 % de `apps/api`. Los 9 tests `lento` están en verde: el reporte más lento tardó menos de 0.2 s con 175,200 Movimientos. 3 roturas a propósito hicieron fallar los tests (2, 10 y 2), y el código quedó como estaba. La prueba de humo con curl dio lo esperado. La revisión adversarial no encontró nada grave: se corrigieron los tests y el contrato (`TotalDelMes`), y otras 17 roturas a propósito hicieron fallar los tests. El cambio de OpenSpec se archivó el 3 de diciembre. Faltan las salidas en el PR y el CI.
+
 **Contexto.** Cada mes, la dirección necesita saber cuánto había, qué entró, qué salió y por qué. Este ticket calcula esas cifras y las da por API. La pantalla y la impresión son TK-09, que usa el mismo cálculo.
 
 **Descripción técnica**
@@ -5048,7 +5198,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | `dataclasses`, de Python | 3.12 | Los objetos que devuelve el selector |
 | pytest-django | La del proyecto | Tests de selector, de vista y de integración, y el tiempo y el plan (`lento`) |
 | jsonschema y PyYAML | 4.26.0 y 6.0.4 | Validar cada respuesta contra `openapi.yaml`, con el *helper* de TK-05 |
-| Redocly CLI | La del *job* `contrato` | El contrato no cambia: 0 errores y las 2 advertencias de siempre |
+| Redocly CLI | La del *job* `contrato` | El contrato solo suma `TotalDelMes`: 0 errores y las 2 advertencias de siempre |
 
 1. **La app `reportes`**, sin modelos. `reporte_mensual(*, anio, mes, entidad_id=None, hoy=None)` está en `selectors.py`, y `MesNoComienza` y `EntidadNoExiste`, en `exceptions.py` (punto 13).
 2. **El saldo se calcula hacia atrás:** la Existencia de hoy menos lo que pasó después. Así, el reporte de cada mes no se vuelve más lento con los años.
@@ -5062,7 +5212,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
    | `mes` | Obligatorio, de 1 a 12, y que ya haya comenzado | `CAMPO_REQUERIDO`, `TIPO_INVALIDO` o `VALOR_FUERA_DE_RANGO` |
    | `entidad_id` | Opcional, de 1 a 2^63 − 1, y que exista | `TIPO_INVALIDO`, `VALOR_FUERA_DE_RANGO` o `404 NO_ENCONTRADO` |
 
-6. **`_inicio_del_dia` pasa a llamarse `inicio_del_dia`** (`inventario/selectors.py`), porque ya la usan 2 apps.
+6. **El contrato:** `openapi.yaml` suma `TotalDelMes`, sin máximo, para las sumas de `LineaReporte`. Los 2 saldos conservan el máximo de `Saldo`.
+7. **`_inicio_del_dia` pasa a llamarse `inicio_del_dia`** (`inventario/selectors.py`), porque ya la usan 2 apps.
 
 **Puntos de integración:** provee el 13 y consume el 4, 7, 8, 11 y 20.
 
@@ -5075,46 +5226,46 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 2. SQL escrito a mano, con los valores como parámetros.
 3. `hoy` es un argumento del selector, no un parámetro de la API.
 4. Una Entidad que no existe da `404`; una que no tuvo nada en el mes, `200` con la lista vacía.
-5. Si el mes no comienza y la Entidad no existe, gana el `400`.
+5. Si el mes no comienza y la Entidad no existe, gana el `400`. El aviso del mes sale cuando los demás parámetros están bien.
 6. La API pide solo sesión; `view_movimiento` lo pedirá la pantalla (TK-09).
 
 **Fuera de alcance:**
 - La pantalla, el celular y la impresión (TK-09).
 - Medir la velocidad del historial y de los conteos: no tienen requisito de tiempo.
-- Cambiar `openapi.yaml` o crear índices.
+- Cambiar `openapi.yaml`, salvo `TotalDelMes`, o crear índices.
 
 **Criterios de aceptación** (con el mock de la sección 3.4; casos 12 a 15 y 17 de la sección 4.6)
-- [ ] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200`.
-- [ ] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, las 2 por CONSUMO y sin leyendas (caso 12).
-- [ ] Octubre de María: Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }` e `incluye_correcciones: true`; Atorvastatina, sin leyendas (caso 13).
-- [ ] Septiembre sin Entidad: el Hogar, María, José Luis y Carmen, en ese orden. El Hogar tiene Aspirina Protect con 2 de MERMA, Tempra 0 + 24 − 24 = 0 por CADUCIDAD y Paracetamol con 20 enviadas; Carmen, Paracetamol con 20 recibidas.
-- [ ] Octubre sin Entidad: Losartán del Hogar 30 − 10 = 20 y de José Luis 0 + 10 = 10; Omeprazol 60 − 1 por ROTURA = 59; Tempra no aparece.
-- [ ] En cada renglón: inicial + entradas + recibidas − enviadas − bajas = final, y la suma de los motivos es igual a las bajas.
-- [ ] El saldo final del mes en curso es la Existencia de hoy.
-- [ ] El mes se mide en la hora del hogar: las 23:30 del día 30 es de ese mes; las 00:00 del día 1, del siguiente.
-- [ ] Una entrada, una baja y una transferencia corregidas en el mismo mes llevan `incluye_correcciones` (la transferencia, en las 2 Entidades). Corregidas en el mes siguiente o 2 meses después, llevan `correcciones_posteriores` en el mes del original. Un renglón puede llevar las 2.
-- [ ] En el mes en curso, `correcciones_posteriores` siempre es `false`.
-- [ ] Los Residentes egresados y los Medicamentos dados de baja aparecen si tuvieron saldo o Movimientos.
-- [ ] `mes=13`, un año fuera de 2020 a 2100, un texto o un parámetro que falta dan su código en un solo `400` y sin calcular el reporte (caso 14). Un mes que aún no comienza da `VALOR_FUERA_DE_RANGO` con "El mes aún no comienza." (caso 17).
-- [ ] `entidad_id=999` responde `404 NO_ENCONTRADO` (caso 15).
-- [ ] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
-- [ ] Con 175,200 Movimientos, responde en menos de 1 segundo, también el mes más viejo. El mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones no recorre `movimiento` completo.
-- [ ] El número de consultas no depende de cuántos renglones haya.
-- [ ] Después de una entrada, una baja y una transferencia corregida, los renglones con saldo del reporte son los mismos, y en el mismo orden, que dan la API de existencias y la pantalla, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 12).
+- [x] Sin sesión, `401 NO_AUTENTICADO`. Con sesión, los 2 grupos reciben `200`.
+- [x] Septiembre de María: Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2, las 2 por CONSUMO y sin leyendas (caso 12).
+- [x] Octubre de María: Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }` e `incluye_correcciones: true`; Atorvastatina, sin leyendas (caso 13).
+- [x] Septiembre sin Entidad: el Hogar, María, José Luis y Carmen, en ese orden. El Hogar tiene Aspirina Protect con 2 de MERMA, Tempra 0 + 24 − 24 = 0 por CADUCIDAD y Paracetamol con 20 enviadas; Carmen, Paracetamol con 20 recibidas.
+- [x] Octubre sin Entidad: Losartán del Hogar 30 − 10 = 20 y de José Luis 0 + 10 = 10; Omeprazol 60 − 1 por ROTURA = 59; Tempra no aparece.
+- [x] En cada renglón: inicial + entradas + recibidas − enviadas − bajas = final, y la suma de los motivos es igual a las bajas.
+- [x] El saldo final del mes en curso es la Existencia de hoy.
+- [x] El mes se mide en la hora del hogar: las 23:30 del día 30 es de ese mes; las 00:00 del día 1, del siguiente.
+- [x] Una entrada, una baja y una transferencia corregidas en el mismo mes llevan `incluye_correcciones` (la transferencia, en las 2 Entidades). Corregidas en el mes siguiente o 2 meses después, llevan `correcciones_posteriores` en el mes del original. Un renglón puede llevar las 2.
+- [x] En el mes en curso, `correcciones_posteriores` siempre es `false`.
+- [x] Los Residentes egresados o fallecidos y los Medicamentos dados de baja aparecen si tuvieron saldo o Movimientos.
+- [x] `mes=13`, un año fuera de 2020 a 2100, un texto o un parámetro que falta dan su código en un solo `400` y sin calcular el reporte (caso 14). Un mes que aún no comienza da `VALOR_FUERA_DE_RANGO` con "El mes aún no comienza." (caso 17).
+- [x] `entidad_id=999` responde `404 NO_ENCONTRADO` (caso 15).
+- [x] Cualquier método distinto de `GET` y `HEAD` responde `405`, y todas las respuestas llevan `no-store`.
+- [x] Con 175,200 Movimientos, responde en menos de 1 segundo, también el mes más viejo. El mes anterior usa `brin_movimiento_fecha`, y la búsqueda de las correcciones no recorre `movimiento` completo.
+- [x] El número de consultas no depende de cuántos renglones haya.
+- [x] Después de una entrada, una baja y una transferencia corregida, los renglones con saldo del reporte son los mismos, y en el mismo orden, que dan la API de existencias y la pantalla, y `v_conciliacion_existencia` queda vacía (prueba de integración, escenario 12).
 
 **Pruebas**
 - `apps/reportes/tests/test_selectors.py` (nuevo): las cifras, el orden, las fronteras, las correcciones y, con un año de datos, el tiempo y el plan (`lento`).
 - `apps/api/tests/test_views_reporte_mensual.py` (nuevo): la API por HTTP, contra `openapi.yaml`, como `app_user`.
 - `test_integracion.py`, escenario 12: el reporte, la API de existencias y la pantalla coinciden.
-- `apps/catalogo/tests/test_selectors.py`: `reportes/selectors.py` entra en la lista de `test_una_sola_busqueda_por_texto`, porque usa SQL directo.
+- `apps/catalogo/tests/test_selectors.py`: `reportes/selectors.py` entra en la lista de `test_una_sola_busqueda_por_texto`, porque usa SQL directo, con 1 sola coincidencia permitida.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Los tests `lento` en verde, con su salida en el PR.
-- [ ] Cobertura ≥ 95 % de `apps/api` y 100 % de `apps/reportes`, con ramas.
-- [ ] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.
-- [ ] El cambio de OpenSpec `tk-08-reporte-mensual`: `reportes` (nueva) y `api` (ADDED).
-- [ ] Los pendientes de TK-08 de `docs/tickets/pendientes.md`, atendidos o movidos.
+- [ ] Criterios de aceptación cumplidos (sí) y definición de hecho común (falta el PR).
+- [ ] Los tests `lento` en verde (sí), con su salida y la de los planes en el PR.
+- [x] Cobertura ≥ 95 % de `apps/api` y 100 % de `apps/reportes`, con ramas.
+- [x] `openapi.yaml` solo con `TotalDelMes` y Redocly con 0 errores y las 2 advertencias de siempre.
+- [x] El cambio de OpenSpec `tk-08-reporte-mensual` (`reportes`, nueva, y `api`, ADDED), archivado.
+- [x] Los pendientes de TK-08 de `docs/tickets/pendientes.md`, atendidos o movidos.
 - [ ] La prueba de humo con curl y el aviso del punto 13, en el PR.
 
 **Riesgos**

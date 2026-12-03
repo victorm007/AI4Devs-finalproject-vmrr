@@ -6,13 +6,17 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 13 (`reporte_mensual`, para TK-09) y **consume** los puntos 4, 7, 8, 11 y 20.
 
+> ✅ **Ticket implementado el 2 de diciembre de 2026** (cambio de OpenSpec `tk-08-reporte-mensual`), con una desviación: el contrato suma `TotalDelMes`. Esta vez sí se corrieron los e2e (44 en verde) y la prueba de humo con curl. `test_cerrar_el_conteo` volvió a fallar antes de escribir el código de TK-08, y pasó con el reloj de Windows ya sincronizado.
+>
+> **Revisión adversarial, el mismo día** (sin nada grave; 8 menores y 7 detalles): se corrigieron los tests, el contrato (`TotalDelMes`) y esta guía. El código de la sección 2 no cambió. Ahora son 1334 tests en verde y 1 omitido: este ticket agrega 115. Lo que no se cambió, y por qué, está en la sección 0.6 (decisiones 15 a 17).
+
 > ✅ **El código de esta guía ya se ejecutó** el 2 de diciembre de 2026, en una copia de `b0e8f8c` (con TK-10 cerrado), fuera del repositorio y con su propia base.
 > - **La suite, con los lentos y sin los e2e:** 1327 en verde y 1 omitido. Antes eran 1219: este ticket agrega 108.
 > - **También se siguió paso por paso** en una copia limpia: los tests fallan antes de escribir el código y pasan después.
 > - **Cobertura:** 100 % de `apps/reportes` y 99 % de `apps/api`, con ramas.
 > - **Los cambios malos de la sección 3.5** se probaron antes, sobre `d9acff6`. El código del reporte no cambió después.
 > - **No se corrieron** los e2e ni la prueba de humo por nginx: van al implementar.
-> - **Una falla que no se repitió:** `test_cerrar_el_conteo`, de TK-06, falló en la primera de las 2 corridas completas. No se guardó el mensaje. Después pasó 3 veces solo y en la segunda corrida. Puede ser el reloj de Docker (`pendientes.md`, "Al tocar el archivo"), pero no está confirmado.
+> - **Una falla que no se repitió:** `test_cerrar_el_conteo`, de TK-06, falló en la primera de las 2 corridas completas. No se guardó el mensaje. Después pasó 3 veces solo y en la segunda corrida. La causa es casi seguro el reloj de Windows, que iba 45 segundos atrasado (`pendientes.md`, "Al tocar el archivo").
 >
 > Aun así, `implementar-ticket` sigue su orden completo: tests, rojo, huella, verde.
 
@@ -36,7 +40,7 @@
 | La operación `obtenerReporteMensual` y los esquemas `ReporteMensual` y `LineaReporte` | `docs/api/openapi.yaml` |
 | La base que reutilizas | `app/apps/api/` y la guía de TK-05, secciones 0.3 y 0.6 |
 | Cómo se mide un día en la hora del hogar | `inicio_del_dia` e `historial_movimientos` en `app/apps/inventario/selectors.py` (TK-07) |
-| ADR-0010 (cantidades), 0011 (una sola vía de escritura), 0012 (Movimientos inmutables), 0013 (Entidad), 0018 (índices) y 0019 (API de solo lectura) | `docs/adr/` |
+| ADR-0010 (cantidades), 0011 (una sola vía de escritura), 0012 (Movimientos inmutables), 0008 (Entidad), 0013 (la Existencia se deriva de los Movimientos), 0018 (índices) y 0019 (API de solo lectura) | `docs/adr/` |
 
 ### 0.2 Requisitos previos
 
@@ -195,7 +199,10 @@ Hacia atrás, el reporte de cada mes no se vuelve más lento con los años. El m
 11. **La API pide solo sesión** (sección 4.2), también a un usuario sin grupo, como las otras 2 consultas. El permiso `view_movimiento` lo pedirá la pantalla (TK-09).
 12. **`_inicio_del_dia` pasa a llamarse `inicio_del_dia`,** porque ahora la usan 2 apps. Es solo el nombre.
 13. **El mensaje es "El mes aún no comienza.",** con punto, como los demás de la API.
-14. **Límite aceptado:** si las dosis de un renglón en un mes pasaran de 99,999,999.99, la respuesta sería correcta, pero mayor que el máximo de `Saldo` en el contrato. Con ~20 Residentes no ocurre.
+14. **Las sumas del mes no tienen máximo en el contrato** (`TotalDelMes`). Cada Movimiento admite hasta 99,999,999.99, y la suma puede pasar de ahí. Los saldos sí lo conservan: son los de una Existencia.
+15. **El mes futuro se avisa al final.** Los demás errores de los parámetros salen juntos en un solo `400`. Este sale solo, cuando los demás están bien, porque depende de la fecha de hoy y lo decide el selector. Ejemplo: `anio=2100&mes=1&entidad_id=abc` avisa primero de `entidad_id`.
+16. **`generado_en` se toma antes de la consulta.** Así el reporte incluye todo lo que ya estaba confirmado a esa hora; también puede incluir algo confirmado un instante después. Si se tomara después, podría faltarle una corrección anterior a su hora. Lo comprueba `test_generado_en_se_toma_antes_de_calcular`.
+17. **`inicio_del_dia` se queda en `inventario/selectors.py`.** La usan 2 apps; moverla cambiaría código de TK-07 sin ganar nada.
 
 ### 0.7 Cómo funciona una petición (lee esto antes de programar)
 
@@ -246,7 +253,9 @@ La vista no decide nada: valida, llama al selector y traduce 2 excepciones. La b
 
 Sin migraciones: la app no tiene modelos.
 
-**No cambian:** `openapi.yaml`, `pruebas.py`, `conftest.py`, `services.py`, las pantallas ni los tests que ya existían, salvo los 2 de la tabla. Si otro de esos tests falla, el error está en el código nuevo, no en el test.
+**El contrato cambia en un punto:** `docs/api/openapi.yaml` suma el esquema `TotalDelMes`, sin máximo, para las sumas de `LineaReporte` (entradas, transferencias, bajas y cada motivo). Los 2 saldos siguen con `Saldo`. Solo `GET /reportes/mensual` usa `LineaReporte`.
+
+**No cambian:** `pruebas.py`, `conftest.py`, `services.py`, las pantallas ni los tests que ya existían, salvo los 2 de la tabla. Si otro de esos tests falla, el error está en el código nuevo, no en el test.
 
 ### 1.1 Archivos compartidos: con quién choca cada uno
 
@@ -256,7 +265,8 @@ Sin migraciones: la app no tiene modelos.
 | `app/apps/api/errores.py` | TK-05 y TK-10 | Nada: solo lo usa |
 | `app/apps/inventario/selectors.py` | TK-03, TK-04, TK-07 y TK-10 | Solo el cambio de nombre a `inicio_del_dia` |
 | `app/apps/inventario/tests/test_integracion.py` | TK-03 a TK-07 y TK-10 | Agrega el escenario 12 (el 11 es de TK-10) |
-| `app/apps/catalogo/tests/test_selectors.py` | TK-10 | Agrega `reportes/selectors.py` a una lista |
+| `app/apps/catalogo/tests/test_selectors.py` | TK-10 | Agrega `reportes/selectors.py` a una lista y exige 1 sola coincidencia en él |
+| `docs/api/openapi.yaml` | Todos los de la API | Agrega `TotalDelMes` (decisión 14) |
 | `readme.md`, `CLAUDE.md`, `pendientes.md`, `integracion.md` y `06-tickets-trabajo.md` | Todos | Al cerrar, en el commit de este ticket |
 
 **TK-10 ya está cerrado.** **TK-09 va después:** necesita el punto 13.
@@ -267,7 +277,7 @@ Sin migraciones: la app no tiene modelos.
 
 El orden es el de `implementar-ticket`: primero los tests, en rojo, y después el código.
 
-> Tabla de avance: paso 0 ☐ · paso 1 ☐ · paso 2 ☐ · paso 3 ☐ · paso 4 ☐ · paso 5 ☐.
+> Tabla de avance: paso 0 ☑ · paso 1 ☑ · paso 2 ☑ · paso 3 ☑ · paso 4 ☑ · paso 5 ☑.
 
 ### Paso 0. Tests en rojo (≈ 30 min)
 
@@ -293,8 +303,8 @@ Así avanza el rojo con cada paso (comprobado en una copia limpia):
 |---|---|---|---|---|
 | Paso 1 | Igual | Igual | Igual | Igual |
 | Paso 2 | Cambia: falta `apps.reportes.selectors` | Igual | Igual | Igual |
-| Paso 3 | **60 en verde** (9 son lentos) | Cambia: `NoReverseMatch` (falta la ruta) | Igual | **En verde** |
-| Paso 4 | 60 en verde | **47 en verde** | **En verde** | En verde |
+| Paso 3 | **64 en verde** (9 son lentos) | Cambia: `NoReverseMatch` (falta la ruta) | Igual | **En verde** |
+| Paso 4 | 64 en verde | **50 en verde**, con el contrato del paso 4 | **En verde** | En verde |
 
 ### Paso 1. La app y el cambio de nombre (≈ 10 min)
 
@@ -312,7 +322,7 @@ class ReportesConfig(AppConfig):
 
 2. En `app/config/settings/base.py`, agrega `"apps.reportes",` después de `"apps.conteos",`.
 3. En `app/apps/inventario/selectors.py`, cambia `_inicio_del_dia` por `inicio_del_dia` en sus 3 lugares (la definición y 2 usos). Ningún test la usa.
-4. Comprueba: `dj check` sin errores, y `dtest apps/inventario apps/conteos -q -m "not lento"` en verde.
+4. Comprueba: `dj check` sin errores, y `dtest apps/inventario apps/conteos -q -m "not lento" --deselect apps/inventario/tests/test_integracion.py::test_el_reporte_coincide_con_las_existencias` en verde. El escenario 12 sigue en rojo hasta el paso 4.
 
 ### Paso 2. Las excepciones (≈ 5 min)
 
@@ -601,7 +611,7 @@ def _renglon(medicamento: Medicamento, cifras: tuple) -> RenglonDelReporte:
 | `motivo` | Las bajas del mes por motivo |
 | El `SELECT` final | Parte de la Existencia de hoy y resta. Deja fuera lo que no tuvo saldo ni Movimientos en el mes |
 
-Comprueba: `dtest apps/reportes -q` da 60 en verde, con los 9 lentos.
+Comprueba: `dtest apps/reportes -q` da 64 en verde, con los 9 lentos.
 
 ### Paso 4. La API (≈ 30 min)
 
@@ -730,6 +740,19 @@ class ReporteMensualApi(ConsultaApiMixin, APIView):
 ```python
     path("reportes/mensual", views.ReporteMensualApi.as_view(), name="reporte-mensual"),
 ```
+
+5. En `docs/api/openapi.yaml`, agrega el esquema `TotalDelMes` antes de `Diferencia`:
+
+```yaml
+    TotalDelMes:
+      description: |
+        Suma de las dosis de varios movimientos de un mes. No tiene máximo: cada movimiento admite hasta
+        99999999.99, y la suma puede pasar de ahí.
+      type: number
+      minimum: 0
+```
+
+   En `LineaReporte`, cambia `Saldo` por `TotalDelMes` en `entradas`, `transferencias_recibidas`, `transferencias_enviadas`, `bajas` y los valores de `bajas_por_motivo`. `saldo_inicial` y `saldo_final` siguen con `Saldo`. Sin este paso falla `test_una_suma_mayor_que_el_maximo_de_una_cantidad`.
 
 Comprueba: `dtest apps/api -q` y `dtest -m integracion -q`, todo en verde.
 
@@ -925,8 +948,8 @@ def registrar(
 
 
 def registrar_3(demo, cuando):
-    """Las 3 formas de Movimiento de Omeprazol, para corregirlas: entrada y baja de Carmen, y
-    transferencia del Hogar a José Luis. Devuelve sus ids."""
+    """Las 3 formas de Movimiento, para corregirlas: entrada de Omeprazol y baja de Eutirox de
+    Carmen, y transferencia de Omeprazol del Hogar a José Luis. Devuelve sus ids."""
     omeprazol = demo.med["Omeprazol"]
     return (
         registrar("ENTRADA", omeprazol, 8, cuando, destino=demo.carmen),
@@ -997,7 +1020,11 @@ def con_leyenda(reporte, nombre):
 
 
 def cuadra(reporte):
-    """El invariante del saldo en cada renglón, y la suma de los motivos igual a las bajas."""
+    """El invariante del saldo en cada renglón, y la suma de los motivos igual a las bajas.
+
+    Su límite: los 2 saldos salen de la misma Existencia, así que el invariante no ve una Existencia
+    mal sumada. Eso lo comprueba test_los_saldos_son_la_suma_de_los_movimientos.
+    """
     todos = list(renglones(reporte).values())
     assert todos, "control: sin renglones no se comprobaría nada"
     for r in todos:
@@ -1042,6 +1069,48 @@ def test_las_cifras_del_hogar(como_app_user):
     assert {clave: cifras(r) for clave, r in renglones(reporte).items()} == {
         clave: c for clave, c in SEPTIEMBRE.items() if clave[0] == "HOGAR"
     }
+
+
+@pytest.mark.parametrize("mes", [9, 10])
+def test_los_saldos_son_la_suma_de_los_movimientos(como_app_user, mes):
+    # Un cálculo independiente: suma los Movimientos hacia adelante, sin leer existencia
+    demo = como_app_user
+    # En noviembre: así también hay Movimientos después del mes del reporte
+    cuando = hora(2026, 11, 3)
+    registrar("BAJA", demo.med["Eutirox"], 5, cuando, origen=demo.carmen, motivo="CONSUMO")
+    registrar(
+        "TRANSFERENCIA", demo.med["Omeprazol"], 4, cuando, origen=demo.hogar, destino=demo.carmen
+    )
+    sumas = ejecutar_sql(
+        """
+        WITH efectos AS (
+            SELECT entidad_destino_id AS entidad_id, medicamento_id, cantidad AS efecto, fecha_hora
+              FROM movimiento WHERE entidad_destino_id IS NOT NULL
+             UNION ALL
+            SELECT entidad_origen_id, medicamento_id, -cantidad, fecha_hora
+              FROM movimiento WHERE entidad_origen_id IS NOT NULL
+        )
+        SELECT entidad_id, medicamento_id,
+               coalesce(sum(efecto) FILTER (WHERE fecha_hora < %(inicio)s), 0),
+               coalesce(sum(efecto) FILTER (WHERE fecha_hora < %(fin)s), 0),
+               bool_or(fecha_hora >= %(inicio)s AND fecha_hora < %(fin)s)
+          FROM efectos
+         GROUP BY entidad_id, medicamento_id
+        """,
+        {"inicio": hora(2026, mes, 1, 0), "fin": hora(2026, mes + 1, 1, 0)},
+    )
+    esperado = {
+        (entidad_id, medicamento_id): (inicial, final)
+        for entidad_id, medicamento_id, inicial, final, se_movio in sumas
+        if inicial or se_movio
+    }
+    assert len(esperado) == 12  # control
+    reporte = reporte_mensual(anio=2026, mes=mes, hoy=NOVIEMBRE)
+    assert {
+        (e.entidad.pk, r.medicamento.pk): (r.saldo_inicial, r.saldo_final)
+        for e in reporte.entidades
+        for r in e.medicamentos
+    } == esperado
 
 
 def test_las_bajas_por_motivo(como_app_user):
@@ -1149,11 +1218,14 @@ def test_el_orden_no_depende_de_los_acentos(como_app_user):
     assert carmen == ["Ácido fólico", "Eutirox", "Exelon"]
 
 
-def test_un_residente_egresado_y_un_medicamento_de_baja_aparecen(como_app_user):
+@pytest.mark.parametrize("estado", ["EGRESADO", "FALLECIDO"])
+def test_un_residente_que_ya_no_esta_y_un_medicamento_de_baja_aparecen(
+    como_app_user, django_assert_num_queries, estado
+):
     # HU-04, "Residentes egresados o fallecidos"
     ejecutar_sql(
-        "UPDATE residente SET estado = 'EGRESADO', fecha_baja = '2026-10-16' WHERE entidad_id = %s",
-        [JOSE],
+        "UPDATE residente SET estado = %s, fecha_baja = '2026-10-16' WHERE entidad_id = %s",
+        [estado, JOSE],
         rol="app_owner",
     )
     # Donepezilo se agota primero: un Medicamento con Existencias no se puede dar de baja
@@ -1172,7 +1244,10 @@ def test_un_residente_egresado_y_un_medicamento_de_baja_aparecen(como_app_user):
     )
     reporte = reporte_mensual(anio=2026, mes=10, entidad_id=JOSE, hoy=HOY)
     (jose,) = reporte.entidades
-    assert jose.entidad.activa is False
+    # La pantalla de TK-09 muestra el estado junto al nombre: leerlo no consulta más
+    with django_assert_num_queries(0):
+        assert jose.entidad.activa is False
+        assert jose.entidad.residente.estado == estado
     assert [r.medicamento.nombre_comercial for r in jose.medicamentos] == [
         "Cozaar",
         "Donepezilo",
@@ -1309,6 +1384,27 @@ def test_generado_en_es_la_hora_real_aunque_se_fije_hoy(como_app_user):
     assert antes <= reporte.generado_en <= timezone.now()
 
 
+def test_generado_en_se_toma_antes_de_calcular(como_app_user, monkeypatch):
+    # Así el reporte incluye todo lo confirmado hasta la hora que muestra
+    instante = datetime(2026, 10, 19, 18, 0, tzinfo=ZoneInfo("UTC"))
+    ya_calculado = []
+
+    def hay_cifras(capturadas):
+        return any("WITH lado" in c["sql"] for c in capturadas.captured_queries)
+
+    with CaptureQueriesContext(connection) as capturadas:
+
+        def reloj():
+            ya_calculado.append(hay_cifras(capturadas))
+            return instante
+
+        monkeypatch.setattr(timezone, "now", reloj)
+        reporte = reporte_mensual(anio=2026, mes=9, hoy=HOY)
+    assert reporte.generado_en == instante
+    assert ya_calculado and not any(ya_calculado)
+    assert hay_cifras(capturadas)  # control: la consulta de las cifras sí se capturó
+
+
 # ---------------------------------------------------------------------------------------------
 # Correcciones: en el mismo mes
 # ---------------------------------------------------------------------------------------------
@@ -1350,7 +1446,7 @@ def test_las_3_formas_corregidas_en_el_mismo_mes(como_app_user):
 
 def test_las_3_formas_con_los_servicios_reales(como_app_user):
     # Pendiente de TK-08: la corrección del mismo mes, tal como la registran los servicios
-    # (la fecha_hora la pone PostgreSQL; hoy, por omisión)
+    # (la fecha_hora la pone PostgreSQL; hoy es el día del último Movimiento)
     demo = como_app_user
     omeprazol, eutirox = demo.med["Omeprazol"], demo.med["Eutirox"]
     comunes = {"usuario": demo.operador}
@@ -1373,10 +1469,10 @@ def test_las_3_formas_con_los_servicios_reales(como_app_user):
         **comunes, origen=demo.hogar, destino=demo.jose, medicamento=omeprazol, cantidad=4
     )
     for movimiento in (entrada, baja, transferencia):
-        services.corregir(**comunes, movimiento=movimiento)
+        ultimo = services.corregir(**comunes, movimiento=movimiento)
 
-    dia = timezone.localdate(entrada.fecha_hora, HOGAR_TZ)
-    reporte = reporte_mensual(anio=dia.year, mes=dia.month)
+    dia = timezone.localdate(ultimo.fecha_hora, HOGAR_TZ)
+    reporte = reporte_mensual(anio=dia.year, mes=dia.month, hoy=dia)
     r = renglones(reporte)
     esperado = {
         (CARMEN, "Omeprazol"): (0, 8, 0, 0, 8, 0),
@@ -1701,11 +1797,13 @@ Rojo esperado: ImportError (cannot import name 'selectors' from 'apps.reportes')
 módulo. Con el selector ya escrito y sin la ruta, NoReverseMatch ('reporte-mensual').
 """
 
+import copy
 import logging
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+import jsonschema
 import pytest
 from django.conf import settings
 from django.db import connection
@@ -1718,7 +1816,7 @@ from apps.accounts.models import Usuario
 from apps.inventario import services
 from apps.inventario.models import Existencia, Movimiento
 from apps.reportes import selectors
-from pruebas import ejecutar_sql, validar_contrato, validar_problema
+from pruebas import ejecutar_sql, validar_contrato, validar_esquema, validar_problema
 
 pytestmark = [pytest.mark.django_db, pytest.mark.http]
 URL = reverse("api:reporte-mensual")
@@ -1726,6 +1824,7 @@ RUTA = "/reportes/mensual"
 SEPTIEMBRE = {"anio": 2026, "mes": 9}
 MENSAJE_ANIO = "El año debe ser un número entero de 2020 a 2100."
 MENSAJE_MES = "El mes debe ser un número entero de 1 a 12."
+MENSAJE_ID = "Debe ser un número entero de 1 a 9223372036854775807."
 
 
 @pytest.fixture
@@ -1759,6 +1858,13 @@ def cifras(renglon):
             "saldo_final",
         )
     )
+
+
+def mes_de(movimiento):
+    """El año y el mes de un Movimiento, en la hora del hogar: no cambian aunque cambie el mes
+    mientras corre el test."""
+    dia = timezone.localdate(movimiento.fecha_hora, timezone.get_default_timezone())
+    return {"anio": dia.year, "mes": dia.month}
 
 
 def calcula_el_reporte(captura):
@@ -1938,22 +2044,21 @@ def test_las_fechas(cliente):
 def test_las_cantidades_son_numeros(cliente, como_app_user):
     # Un número JSON, no "0.50" (COERCE_DECIMAL_TO_STRING), también dentro de bajas_por_motivo
     demo = como_app_user
-    services.dar_de_baja(
+    baja = services.dar_de_baja(
         usuario=demo.operador,
         origen=demo.carmen,
         medicamento=demo.med["Eutirox"],
         cantidad="0.5",
         motivo=demo.motivo["ROTURA"],
     )
-    hoy = timezone.localdate()
-    respuesta, _ = consultar(cliente, anio=hoy.year, mes=hoy.month, entidad_id=103)
+    respuesta, _ = consultar(cliente, **mes_de(baja), entidad_id=103)
     assert b'"bajas":0.5' in respuesta.content
     assert b'"bajas_por_motivo":{"ROTURA":0.5}' in respuesta.content
 
 
 def test_una_suma_mayor_que_el_maximo_de_una_cantidad(cliente, como_app_user):
-    # Riesgo de la guía: cada Movimiento admite 99999999.99, pero la suma del mes puede pasar de
-    # ahí, y DRF daría un 500 al redondearla a 10 dígitos
+    # Cada Movimiento admite 99999999.99, pero la suma del mes puede pasar de ahí: el contrato no le
+    # pone máximo, y DRF daría un 500 si la redondeara a 10 dígitos
     demo = como_app_user
     for _ in range(2):
         entrada = services.registrar_entrada(
@@ -1964,11 +2069,11 @@ def test_una_suma_mayor_que_el_maximo_de_una_cantidad(cliente, como_app_user):
             origen_entrada="FAMILIAR",
             entregado_por="Rosa Torres",
         )
-        services.corregir(usuario=demo.operador, movimiento=entrada)
-    hoy = timezone.localdate()
-    respuesta = cliente.get(URL, {"anio": hoy.year, "mes": hoy.month, "entidad_id": 103})
+        ultima = services.corregir(usuario=demo.operador, movimiento=entrada)
+    respuesta, datos = consultar(cliente, **mes_de(ultima), entidad_id=103)
     assert respuesta.status_code == 200, respuesta.content.decode()
-    assert cifras(de_la_entidad(respuesta.json(), 103)["Omeprazol"]) == (
+    omeprazol = de_la_entidad(datos, 103)["Omeprazol"]
+    assert cifras(omeprazol) == (
         0,
         Decimal("199999999.98"),
         0,
@@ -1976,6 +2081,14 @@ def test_una_suma_mayor_que_el_maximo_de_una_cantidad(cliente, como_app_user):
         Decimal("199999999.98"),
         0,
     )
+    por_motivo = {m: Decimal(str(v)) for m, v in omeprazol["bajas_por_motivo"].items()}
+    assert por_motivo == {"CORRECCION": Decimal("199999999.98")}
+    # El saldo sí conserva su máximo en el contrato: es el de una Existencia
+    con_saldo_enorme = copy.deepcopy(datos)
+    de_la_entidad(con_saldo_enorme, 103)["Omeprazol"]["saldo_final"] = 199999999.98
+    with pytest.raises(jsonschema.ValidationError) as error:
+        validar_esquema(con_saldo_enorme, "/components/schemas/ReporteMensual")
+    assert (error.value.absolute_path[-1], error.value.validator) == ("saldo_final", "maximum")
 
 
 @pytest.mark.parametrize("accept", ["text/html", "application/problem+json"])
@@ -2027,6 +2140,21 @@ def test_un_mes_que_aun_no_comienza(cliente, parametros):
     with CaptureQueriesContext(connection) as valida:
         consultar(cliente, **SEPTIEMBRE)
     assert calcula_el_reporte(valida)
+
+
+def test_el_mes_que_aun_no_comienza_se_avisa_al_final(cliente):
+    # El mes depende de la fecha de hoy y lo decide el selector: no va con los demás errores
+    with CaptureQueriesContext(connection) as consultas:
+        respuesta, datos = consultar(cliente, anio=2100, mes=1, entidad_id="abc")
+    assert (respuesta.status_code, datos["code"]) == (400, "VALIDACION")
+    assert datos["errores"] == [
+        {
+            "campo": "entidad_id",
+            "codigo": "TIPO_INVALIDO",
+            "mensaje": MENSAJE_ID,
+        }
+    ]
+    assert not calcula_el_reporte(consultas)  # el control está en el caso 17
 
 
 @pytest.mark.parametrize(
@@ -2082,13 +2210,19 @@ def test_anio_y_mes_invalidos(cliente, parametros, esperado):
     ],
 )
 def test_entidad_invalida(cliente, entidad_id, codigo):
-    respuesta, datos = consultar(cliente, **SEPTIEMBRE, entidad_id=entidad_id)
+    with CaptureQueriesContext(connection) as consultas:
+        respuesta, datos = consultar(cliente, **SEPTIEMBRE, entidad_id=entidad_id)
     assert (respuesta.status_code, datos["code"]) == (400, "VALIDACION")
-    assert [(e["campo"], e["codigo"]) for e in datos["errores"]] == [("entidad_id", codigo)]
+    assert [(e["campo"], e["codigo"], e["mensaje"]) for e in datos["errores"]] == [
+        ("entidad_id", codigo, MENSAJE_ID)
+    ]
+    assert not calcula_el_reporte(consultas)  # el control está en el caso 17
 
 
 def test_todos_los_errores_en_una_respuesta(cliente):
-    respuesta, datos = consultar(cliente, anio="abc", mes=13, entidad_id=0)
+    with CaptureQueriesContext(connection) as consultas:
+        respuesta, datos = consultar(cliente, anio="abc", mes=13, entidad_id=0)
+    assert not calcula_el_reporte(consultas)  # el control está en el caso 17
     assert respuesta.status_code == 400
     assert datos["detail"] == "La petición tiene 3 errores de validación."
     # El orden de errores[] no es parte del contrato (TK-10)
@@ -2115,14 +2249,16 @@ def test_hoy_no_se_puede_pedir_por_la_api(cliente):
 # ---------- Solo lectura y errores inesperados ----------
 
 
-@pytest.mark.parametrize("metodo", ["post", "put", "patch", "delete", "options"])
+@pytest.mark.parametrize(
+    "metodo", ["POST", "PUT", "PATCH", "DELETE", "OPTIONS", "TRACE", "PROPFIND"]
+)
 def test_cualquier_metodo_distinto_de_get_responde_405(metodo, como_app_user):
     antes = Movimiento.objects.count()
     for usuario in (None, como_app_user.operador):
         navegador = Client(enforce_csrf_checks=True)
         if usuario:
             navegador.force_login(usuario)
-        respuesta = getattr(navegador, metodo)(URL, "{}", content_type="application/json")
+        respuesta = navegador.generic(metodo, URL, "{}", content_type="application/json")
         validar_problema(respuesta, status=405, code="METODO_NO_PERMITIDO")
         assert respuesta["Allow"] == "GET, HEAD"
     assert Movimiento.objects.count() == antes
@@ -2220,9 +2356,9 @@ def test_el_reporte_coincide_con_las_existencias(cliente, demo):
         medicamento=omeprazol,
         cantidad=Decimal("9"),
     )
-    services.corregir(usuario=demo.operador, movimiento=transferencia)
+    correccion = services.corregir(usuario=demo.operador, movimiento=transferencia)
 
-    dia = timezone.localdate(transferencia.fecha_hora, timezone.get_default_timezone())
+    dia = timezone.localdate(correccion.fecha_hora, timezone.get_default_timezone())
     respuesta = cliente.get(reporte, {"anio": dia.year, "mes": dia.month})
     assert respuesta.status_code == 200
     finales = [
@@ -2230,7 +2366,7 @@ def test_el_reporte_coincide_con_las_existencias(cliente, demo):
         for e in respuesta.json()["entidades"]
         for r in e["medicamentos"]
     ]
-    # El préstamo corregido deja a Carmen en 0 Omeprazol: el reporte lo muestra, porque tuvo
+    # La transferencia corregida deja a Carmen en 0 Omeprazol: el reporte lo muestra, porque tuvo
     # Movimientos en el mes; Existencias, no
     assert (demo.carmen.pk, "Omeprazol", Decimal("0")) in finales
     assert (demo.carmen.pk, "Eutirox", Decimal("61.5")) in finales
@@ -2244,13 +2380,16 @@ def test_el_reporte_coincide_con_las_existencias(cliente, demo):
     # todo_cuadra_al_terminar (autouse) exige v_conciliacion_existencia vacía (punto 8)
 ```
 
-### 3.4 `apps/catalogo/tests/test_selectors.py` (1 línea)
+### 3.4 `apps/catalogo/tests/test_selectors.py` (2 líneas)
 
 `test_una_sola_busqueda_por_texto` (TK-10) vigila que nadie más busque por texto. También cuenta cualquier archivo con SQL directo. El reporte usa SQL directo, aunque no busca texto, así que entra en la lista:
 
 ```python
     # reportes/selectors.py suma el mes con SQL directo (TK-08); no busca texto
     assert con_busqueda == {"catalogo/selectors.py", "panel.py", "reportes/selectors.py"}
+    # Cuenta llamadas, y la única es el execute de su SQL directo: así una copia de la búsqueda con
+    # el ORM no pasa inadvertida. No ve un LIKE escrito dentro del texto del SQL
+    assert contar_comparaciones_de_texto(codigo["reportes/selectors.py"]) == 1
 ```
 
 ### 3.5 Comprobado rompiendo el código a propósito
@@ -2275,6 +2414,8 @@ En la copia se hicieron 50 cambios malos, uno a la vez. **Los tests detectaron 4
 | Quitar el filtro de la Entidad en `lado` | **No:** el resultado es el mismo, porque el `SELECT` final también filtra. Solo lee datos de más |
 | Quitarle el índice `uq_movimiento_corrige` a la búsqueda de correcciones | **No:** la encuentra por el índice de la fecha, y sigue sin recorrer la tabla |
 
+**Después de la revisión adversarial** se hicieron otros 17 cambios malos para los tests nuevos o corregidos. Los detectaron todos: copiar la búsqueda por texto (1 test), los saldos (16 y 19), el estado del Residente con otra consulta (4), calcular antes de validar (17), otro mensaje del id (3), aceptar `TRACE` o `PROPFIND` (1 y 1), 10 dígitos (1), el máximo del contrato al revés (1 y 1), ocultar lo que quedó en 0 (1), no marcar las correcciones (9), las cantidades como texto (17), avisar del mes futuro junto con los demás errores (1), ocultar a los Residentes fallecidos (1) y tomar la hora después de calcular (1). Cada número es cuántos tests fallan.
+
 ---
 
 ## 4. Criterios de calidad
@@ -2282,7 +2423,7 @@ En la copia se hicieron 50 cambios malos, uno a la vez. **Los tests detectaron 4
 | Criterio | Cómo se comprueba |
 |---|---|
 | Las cifras son las de HU-04 | Los tests de la sección 3, con el mock |
-| El saldo cuadra en cada renglón | `cuadra()` |
+| El saldo cuadra en cada renglón | `cuadra()`, y `test_los_saldos_son_la_suma_de_los_movimientos`, que suma los Movimientos por su cuenta |
 | Menos de 1 segundo con un año de datos | `test_responde_en_menos_de_1_segundo` (6 casos) |
 | Sin recorrer `movimiento` completo | `test_el_mes_anterior_usa_brin_movimiento_fecha` y `test_las_correcciones_posteriores_se_buscan_por_indice` |
 | Solo lee; ningún `float` | Comando 4 de la sección 5; `test_las_cifras_son_decimal_con_centesimas` |
@@ -2290,7 +2431,7 @@ En la copia se hicieron 50 cambios malos, uno a la vez. **Los tests detectaron 4
 | Cada código HTTP, contra `openapi.yaml` | `validar_contrato` o `validar_problema` en cada test de vista |
 | Sin N+1 | `test_numero_fijo_de_consultas` y `test_sin_n_mas_1` |
 | Cobertura ≥ 95 % de `apps/api` y 100 % de `apps/reportes`, con ramas | Comando 3 de la sección 5 |
-| El contrato no cambia | `git diff --stat HEAD -- docs/api` vacío |
+| El contrato solo suma `TotalDelMes` | `git diff HEAD -- docs/api`: ese esquema y sus 5 usos |
 
 **Criterios de revisión de código** (además de los de la sección 6 del readme):
 - ¿Los límites del mes salen de `inicio_del_dia()`, sin `::date` ni `AT TIME ZONE` en el SQL?
@@ -2325,18 +2466,55 @@ git grep --untracked -n "_inicio_del_dia" -- app
 
 # 5. Los tests que no debían cambiar
 git diff --stat HEAD -- app/apps/conteos app/apps/api/errores.py app/apps/api/tests/test_views_existencias.py \
-    app/conftest.py app/pruebas.py docs/api
+    app/conftest.py app/pruebas.py
 # (vacío)
+git diff HEAD -- docs/api                     # solo TotalDelMes y sus 5 usos en LineaReporte
 
 # 6. Django, migraciones, contrato y specs
 dj check                                     # sin errores
 dj makemigrations --check --dry-run          # No changes detected
-make openapi                                 # 0 errores y 2 advertencias (sin cambios)
+make openapi                                 # 0 errores y 2 advertencias (las de siempre)
 openspec validate --specs --strict           # sin errores nuevos
 
 # 7. Los e2e: no cambian, pero el paso 1 toca un selector de las pantallas
 make e2e
 ```
+
+**Los planes, con `EXPLAIN (ANALYZE, BUFFERS)`** (ADR-0018). Es un test temporal: imprime los 3 planes y se borra. Su salida va en el PR.
+
+```bash
+cat > app/apps/reportes/tests/test_planes_tmp.py <<'EOF'
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+
+from apps.reportes.selectors import reporte_mensual
+from apps.reportes.tests.test_selectors import FIN_DEL_ANIO, anio_de_datos  # noqa: F401
+from pruebas import ejecutar_sql
+
+
+@pytest.mark.lento
+@pytest.mark.django_db
+def test_planes(anio_de_datos):  # noqa: F811
+    for anio, mes in ((2027, 8), (2027, 7), (2026, 9)):
+        with CaptureQueriesContext(connection) as capturadas:
+            reporte_mensual(anio=anio, mes=mes, hoy=FIN_DEL_ANIO)
+        sql = next(c["sql"] for c in capturadas.captured_queries if "WITH lado" in c["sql"])
+        print(f"\n=== {anio}-{mes:02d}")
+        for (linea,) in ejecutar_sql("EXPLAIN (ANALYZE, BUFFERS) " + sql):
+            print(linea)
+EOF
+dtest apps/reportes/tests/test_planes_tmp.py -q -s -m lento
+rm app/apps/reportes/tests/test_planes_tmp.py
+```
+
+Resultado del 2 de diciembre de 2026, con 175,200 Movimientos:
+
+| Mes | Cómo lee `movimiento` | Cómo busca las correcciones | Tiempo |
+|---|---|---|---|
+| En curso (2027-08) | `brin_movimiento_fecha` | No las busca | 19 ms |
+| Anterior (2027-07) | `brin_movimiento_fecha` | `uq_movimiento_corrige` | 36 ms |
+| Hace un año (2026-09) | Casi toda: `ix_movimiento_dest_med_fecha` y `Seq Scan` (decisión 1) | `uq_movimiento_corrige` | 204 ms |
 
 **Prueba de humo con curl**, con el mock recién cargado y las funciones `BASE`, `JAR`, `CURL` y `login()` de la guía de TK-05, sección 5:
 
@@ -2360,12 +2538,12 @@ $CURL -b "$JAR" -o /dev/null -D - "$R?anio=2026&mes=9" | grep -i cache-control  
 
 ## 6. Lista para el *pull request*
 
-- [ ] Todos los comandos de la sección 5 dan el resultado esperado.
-- [ ] Los tests `lento` pasan, con su salida en el PR.
-- [ ] 3 roturas de la sección 3.5 se repitieron, y los tests fallaron como dice la tabla.
-- [ ] Ningún test que ya existía se editó, salvo el escenario 12 en `test_integracion.py` y la lista de `test_una_sola_busqueda_por_texto`.
-- [ ] Todos los criterios de aceptación del ticket están marcados.
-- [ ] Los pendientes de la sección 0.3, atendidos o movidos.
+- [x] Todos los comandos de la sección 5 dan el resultado esperado.
+- [ ] Los tests `lento` pasan, con su salida y la de los planes en el PR.
+- [x] 3 roturas de la sección 3.5 se repitieron, y los tests fallaron como dice la tabla.
+- [x] Ningún test que ya existía se editó, salvo el escenario 12 en `test_integracion.py` y `test_una_sola_busqueda_por_texto`.
+- [x] Todos los criterios de aceptación del ticket están marcados.
+- [x] Los pendientes de la sección 0.3, atendidos o movidos.
 - [ ] El PR avisa del punto 13 a TK-09: `reporte_mensual`, sus objetos, `en_curso`, las 2 leyendas del encabezado y las 2 excepciones con `code`, `campo` y `mensaje`.
 
 ## 7. Si te bloqueas

@@ -2167,6 +2167,12 @@ components:
       type: number
       minimum: 0
       maximum: 99999999.99
+    TotalDelMes:
+      description: |
+        Suma de las dosis de varios movimientos de un mes. No tiene máximo: cada movimiento admite hasta
+        99999999.99, y la suma puede pasar de ahí.
+      type: number
+      minimum: 0
     Diferencia:
       description: Cantidad física menos cantidad del sistema.
       type: number
@@ -2899,18 +2905,18 @@ components:
         saldo_inicial:
           $ref: '#/components/schemas/Saldo'
         entradas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         transferencias_recibidas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         transferencias_enviadas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         bajas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         bajas_por_motivo:
           description: Dosis dadas de baja por clave de motivo.
           type: object
           additionalProperties:
-            $ref: '#/components/schemas/Saldo'
+            $ref: '#/components/schemas/TotalDelMes'
         saldo_final:
           $ref: '#/components/schemas/Saldo'
         incluye_correcciones:

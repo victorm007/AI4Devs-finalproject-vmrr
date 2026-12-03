@@ -161,3 +161,83 @@ class MedicamentoSerializer(serializers.Serializer):
     activo = serializers.BooleanField()
     creado_en = serializers.DateTimeField()
     actualizado_en = serializers.DateTimeField()
+
+
+ANIO_MINIMO, ANIO_MAXIMO = 2020, 2100  # openapi.yaml
+MENSAJE_ANIO = f"El año debe ser un número entero de {ANIO_MINIMO} a {ANIO_MAXIMO}."
+MENSAJE_MES = "El mes debe ser un número entero de 1 a 12."
+ERRORES_DE_ENTERO = ("invalid", "min_value", "max_value", "max_string_length")
+
+
+class EnteroObligatorio(serializers.IntegerField):
+    """Un entero obligatorio: vacío equivale a omitido (CAMPO_REQUERIDO), como en los filtros.
+
+    Sin esto, DRF toma ?anio= como un texto que no es un número (TIPO_INVALIDO).
+    """
+
+    def get_value(self, dictionary):
+        valor = super().get_value(dictionary)
+        return serializers.empty if valor == "" else valor
+
+
+class ConsultaReporteMensual(serializers.Serializer):
+    """Los parámetros de GET /reportes/mensual, que no es paginada.
+
+    anio y mes son obligatorios: omitidos o vacíos dan CAMPO_REQUERIDO. Que el mes no haya
+    comenzado lo decide el selector, porque depende de la fecha de hoy.
+    """
+
+    anio = EnteroObligatorio(
+        min_value=ANIO_MINIMO,
+        max_value=ANIO_MAXIMO,
+        error_messages={
+            "required": "El año es obligatorio.",
+            **dict.fromkeys(ERRORES_DE_ENTERO, MENSAJE_ANIO),
+        },
+    )
+    mes = EnteroObligatorio(
+        min_value=1,
+        max_value=12,
+        error_messages={
+            "required": "El mes es obligatorio.",
+            **dict.fromkeys(ERRORES_DE_ENTERO, MENSAJE_MES),
+        },
+    )
+    entidad_id = campo_id()
+
+
+def campo_dosis() -> serializers.DecimalField:
+    """Dosis del reporte. 14 dígitos y no 10: una suma del mes puede pasar de numeric(10,2), y
+    DRF fallaría (un 500) al redondearla a 10."""
+    return serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class RenglonDelReporteSerializer(serializers.Serializer):
+    """LineaReporte de openapi.yaml."""
+
+    medicamento = MedicamentoResumenSerializer()
+    saldo_inicial = campo_dosis()
+    entradas = campo_dosis()
+    transferencias_recibidas = campo_dosis()
+    transferencias_enviadas = campo_dosis()
+    bajas = campo_dosis()
+    bajas_por_motivo = serializers.DictField(child=campo_dosis())
+    saldo_final = campo_dosis()
+    incluye_correcciones = serializers.BooleanField()
+    correcciones_posteriores = serializers.BooleanField()
+
+
+class EntidadDelReporteSerializer(serializers.Serializer):
+    entidad = EntidadResumenSerializer()
+    medicamentos = RenglonDelReporteSerializer(many=True)
+
+
+class ReporteMensualSerializer(serializers.Serializer):
+    """ReporteMensual de openapi.yaml. en_curso y las leyendas del encabezado son de la pantalla."""
+
+    anio = serializers.IntegerField()
+    mes = serializers.IntegerField()
+    desde = serializers.DateField()
+    hasta = serializers.DateField()
+    generado_en = serializers.DateTimeField()
+    entidades = EntidadDelReporteSerializer(many=True)

@@ -7,16 +7,22 @@ reglas de negocio, no arma SQL y no escribe (ADR-0011).
 from django.utils.cache import add_never_cache_headers
 from rest_framework import exceptions
 from rest_framework.generics import ListAPIView
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.catalogo import selectors as selectores_del_catalogo
 from apps.inventario import selectors
+from apps.reportes import selectors as selectores_de_reportes
+from apps.reportes.exceptions import EntidadNoExiste, MesNoComienza
 
 from .paginacion import PaginacionHogar
 from .serializers import (
     ConsultaExistencias,
     ConsultaMedicamentos,
+    ConsultaReporteMensual,
     ExistenciaSerializer,
     MedicamentoSerializer,
+    ReporteMensualSerializer,
 )
 
 
@@ -80,3 +86,25 @@ class MedicamentosApi(ConsultaApiMixin, ListAPIView):
     def get_queryset(self):
         consulta = self.validar_consulta()
         return selectores_del_catalogo.buscar_medicamentos(**consulta.argumentos_del_selector())
+
+
+class ReporteMensualApi(ConsultaApiMixin, APIView):
+    """GET /api/v1/reportes/mensual (sección 4.5; casos 12 a 15 y 17 de la sección 4.6).
+
+    No pagina: devuelve el mes completo. Las cifras son las de reporte_mensual (punto 13), las
+    mismas que mostrará la pantalla (TK-09).
+    """
+
+    consulta_class = ConsultaReporteMensual
+
+    def get(self, request):
+        consulta = self.validar_consulta()
+        try:
+            reporte = selectores_de_reportes.reporte_mensual(**consulta.validated_data)
+        except MesNoComienza as exc:
+            # max_value sale como VALOR_FUERA_DE_RANGO (errores.py)
+            error = exceptions.ErrorDetail(exc.mensaje, code="max_value")
+            raise exceptions.ValidationError({exc.campo: [error]}) from exc
+        except EntidadNoExiste as exc:
+            raise exceptions.NotFound(exc.mensaje) from exc
+        return Response(ReporteMensualSerializer(reporte).data)
