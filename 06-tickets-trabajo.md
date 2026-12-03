@@ -4035,6 +4035,18 @@ Cerré TK-08 en los documentos, con el CI de `c66b224` en verde: 18 tickets y 57
 
 ---
 
+## Prompt 164 — Usuario
+
+4. Anota el fallo en pendientes
+
+---
+
+## Respuesta 164 — Claude
+
+Anotado en `pendientes.md`, "Al tocar el archivo": el test con navegador que falló una vez en el CI de `8d68312` y pasó al repetirlo. La causa no está comprobada.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
