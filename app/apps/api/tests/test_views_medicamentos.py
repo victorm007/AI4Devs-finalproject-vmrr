@@ -197,6 +197,81 @@ def test_q_acepta_hasta_100_caracteres(cliente):
     assert datos["total"] == 0
 
 
+# Scenario: Casos límite de la consulta de Medicamentos (TK-10, revisión de 2a78ed1, M4). Son de
+# regresión: nacen en verde. Los que dan 400 están en test_parametros_invalidos
+
+
+def test_q_de_un_espacio_equivale_a_omitirlo(cliente):
+    respuesta, datos = consultar(cliente, q=" ")
+    assert respuesta.status_code == 200
+    assert nombres(datos) == TODOS
+
+
+@pytest.mark.parametrize(
+    ("consulta", "total"),
+    [
+        ("?tipo=GENERICO&tipo=ORIGINAL", 7),
+        ("?tipo=ORIGINAL&tipo=GENERICO", 8),
+        ("?activo=false&activo=true", 15),
+        ("?activo=true&activo=false", 0),
+    ],
+)
+def test_de_un_filtro_repetido_vale_el_ultimo(cliente, consulta, total):
+    respuesta = cliente.get(URL + consulta)
+    datos = validar_contrato(respuesta, ruta=RUTA)
+    assert respuesta.status_code == 200
+    assert (datos["total"], len(datos["resultados"])) == (total, total)
+
+
+@pytest.mark.parametrize(
+    ("consulta", "esperado"),
+    [
+        ("?orden=-nombre_comercial&orden=nombre_comercial", TODOS),
+        ("?orden=nombre_comercial&orden=-nombre_comercial", TODOS[::-1]),
+    ],
+    ids=["ascendente", "descendente"],
+)
+def test_de_un_orden_repetido_vale_el_ultimo(cliente, consulta, esperado):
+    respuesta = cliente.get(URL + consulta)
+    datos = validar_contrato(respuesta, ruta=RUTA)
+    assert respuesta.status_code == 200
+    assert nombres(datos) == esperado
+
+
+def test_activo_acepta_yes_y_no(cliente):
+    ejecutar_sql(
+        "UPDATE medicamento SET activo = false WHERE nombre_comercial = 'Tempra'", rol="app_owner"
+    )
+    _, datos = consultar(cliente, activo="yes")
+    assert nombres(datos) == [n for n in TODOS if n != "Tempra"]
+    _, datos = consultar(cliente, activo="no")
+    assert nombres(datos) == ["Tempra"]
+
+
+def test_por_pagina_acepta_hasta_100(cliente):
+    respuesta, datos = consultar(cliente, por_pagina=100)
+    assert respuesta.status_code == 200
+    assert (datos["total"], datos["por_pagina"]) == (15, 100)
+    assert nombres(datos) == TODOS
+
+
+def test_todos_los_filtros_a_la_vez(cliente, como_app_user):
+    parametros = {
+        "q": "losartan",
+        "principio_activo_id": PrincipioActivo.objects.get(nombre="Losartán").pk,
+        "tipo": "ORIGINAL",
+        "presentacion_id": como_app_user.med["Cozaar"].presentacion_id,
+        "activo": "true",
+        "orden": "-nombre_comercial",
+        "por_pagina": 1,
+    }
+    for pagina, esperado in ((1, "Hyzaar"), (2, "Cozaar")):
+        respuesta, datos = consultar(cliente, **parametros, pagina=pagina)
+        assert respuesta.status_code == 200
+        assert datos["total"] == 2
+        assert nombres(datos) == [esperado]
+
+
 # ---------- La respuesta ----------
 
 
@@ -271,6 +346,11 @@ def test_sin_n_mas_1(cliente):
         ({"activo": "quizas"}, {("activo", "TIPO_INVALIDO")}),
         ({"principio_activo_id": "0"}, {("principio_activo_id", "VALOR_FUERA_DE_RANGO")}),
         ({"presentacion_id": "abc"}, {("presentacion_id", "TIPO_INVALIDO")}),
+        # Revisión de 2a78ed1, M4: un espacio no equivale a omitirlos, y el tope de por_pagina
+        ({"tipo": " "}, {("tipo", "OPCION_INVALIDA")}),
+        ({"orden": " "}, {("orden", "OPCION_INVALIDA")}),
+        ({"activo": " "}, {("activo", "TIPO_INVALIDO")}),
+        ({"por_pagina": "101"}, {("por_pagina", "VALOR_FUERA_DE_RANGO")}),
         (
             {"q": "lo", "tipo": "X", "pagina": "0"},
             {
@@ -292,6 +372,10 @@ def test_sin_n_mas_1(cliente):
         "booleano-invalido",
         "id-cero",
         "id-texto",
+        "tipo-un-espacio",
+        "orden-un-espacio",
+        "activo-un-espacio",
+        "por-pagina-101",
         "varios-a-la-vez",
     ],
 )

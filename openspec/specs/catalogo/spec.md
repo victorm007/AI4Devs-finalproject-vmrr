@@ -479,3 +479,22 @@ La búsqueda por texto de Medicamentos DEBE (MUST) vivir en `catalogo/selectors.
 - **WHEN** se registra una entrada de 30 Hyzaar a Carmen y se busca "LOSARTÁN" en las 2 consultas de la API y en la pantalla de Existencias
 - **THEN** las 3 encuentran Cozaar, Hyzaar y Losartán
 - **AND** `v_conciliacion_existencia` queda vacía
+
+#### Scenario: La forma del SQL también con los dados de baja (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** la búsqueda de "Losartán" entre los Medicamentos dados de baja
+- **WHEN** se revisa su SQL
+- **THEN** las 2 ramas filtran los que no están vigentes, comparan con `f_unaccent(lower(...))` y se unen con un solo `UNION`
+
+#### Scenario: Una copia escrita de otra forma también se detecta (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** código que busca texto con "empieza con", "termina con", expresiones regulares, semejanza de trigramas o SQL directo
+- **WHEN** lo revisa el test de la búsqueda única
+- **THEN** lo detecta
+- **AND** también detecta una tercera comparación por "contiene" dentro de la búsqueda del catálogo
+
+#### Scenario: Las consultas usan el resultado de la búsqueda (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** una búsqueda por texto que no encuentra ningún Medicamento
+- **WHEN** se busca "losartan" en el catálogo y en Existencias
+- **THEN** las 2 consultas quedan vacías

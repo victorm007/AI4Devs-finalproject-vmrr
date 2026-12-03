@@ -47,6 +47,8 @@ CODIGOS_DE_CAMPO = {
     "invalid_choice": "OPCION_INVALIDA",
 }
 
+SIN_CAMPO = "non_field_errors"  # el campo de los errores que no son de ningún parámetro
+
 MENSAJE_SIN_SESION = "Inicie sesión para continuar."  # el ejemplo sinSesion de openapi.yaml
 MENSAJE_PETICION_INVALIDA = "La petición no es válida."
 
@@ -113,12 +115,13 @@ def _detail(exc, request) -> str:
 def _errores_de_campo(detalle) -> list[dict]:
     """errores[] desde el detail de un ValidationError: {campo: [ErrorDetail, ...]} si viene de
     un serializer, o [ErrorDetail, ...] (campo non_field_errors) si no tiene campo.
-    De cada campo sale solo el primer error: el contrato pide uno por parámetro (TK-10).
+    De cada parámetro sale solo el primer error: el contrato pide uno por parámetro (TK-10).
+    Los errores sin campo salen todos, en su orden.
 
     Los serializers anidados de la V2 (principios_activos_ids[0]) se agregarán cuando existan.
     """
     if not isinstance(detalle, dict):
-        detalle = {"non_field_errors": detalle}
+        detalle = {SIN_CAMPO: detalle}
     return [
         {
             "campo": campo,
@@ -126,7 +129,9 @@ def _errores_de_campo(detalle) -> list[dict]:
             "mensaje": str(error),
         }
         for campo, errores in detalle.items()
-        for error in (errores if isinstance(errores, list) else [errores])[:1]
+        for error in (errores if isinstance(errores, list) else [errores])[
+            : None if campo == SIN_CAMPO else 1
+        ]
     ]
 
 

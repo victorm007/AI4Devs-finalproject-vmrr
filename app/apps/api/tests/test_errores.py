@@ -8,6 +8,9 @@ Rojo esperado: ModuleNotFoundError: No module named 'apps.api.errores'.
 Cambio tk-05-ajustes-revision (revisión de f734e86), M1:
 test_una_peticion_mal_hecha_responde_400 (SuspiciousOperation, su subclase TooManyFieldsSent y
 BadRequest). Rojo esperado en los 3 casos: llega 500 ERROR_INTERNO.
+
+Cambio tk-10-ajustes-revision (revisión de 2a78ed1), M2: test_2_errores_sin_campo_salen_los_2.
+Rojo esperado: sale 1 solo error.
 """
 
 import logging
@@ -126,8 +129,8 @@ def test_varios_errores_y_un_error_sin_campo():
 
 
 def test_de_cada_parametro_sale_un_solo_error():
-    # Scenario: Un parámetro con 2 errores (TK-10). Ejemplo: un q de más de 100 caracteres que
-    # además lleva un carácter nulo
+    # Scenario: Un parámetro que falla por 2 motivos (TK-10). Ejemplo: un q de más de 100 caracteres
+    # que además lleva un carácter nulo
     exc = exceptions.ValidationError(
         {
             "q": [
@@ -153,6 +156,40 @@ def test_un_error_de_campo_sin_lista():
     assert r.data["errores"] == [
         {"campo": "mes", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "El mes aún no comienza."}
     ]
+
+
+def test_2_errores_sin_campo_salen_los_2():
+    # Scenario: 2 errores sin campo (TK-10, revisión de 2a78ed1, M2)
+    sin_campo = [ErrorDetail("A.", code="invalid"), ErrorDetail("B.", code="max_value")]
+    esperados = [
+        {"campo": "non_field_errors", "codigo": "TIPO_INVALIDO", "mensaje": "A."},
+        {"campo": "non_field_errors", "codigo": "VALOR_FUERA_DE_RANGO", "mensaje": "B."},
+    ]
+    r = manejar(exceptions.ValidationError(sin_campo))
+    assert r.status_code == 400
+    assert r.data["code"] == "VALIDACION"
+    assert r.data["errores"] == esperados
+    assert r.data["detail"] == "La petición tiene 2 errores de validación."
+
+    # Así los da un serializer: junto a los de un parámetro, que sí se recortan a uno
+    r = manejar(
+        exceptions.ValidationError(
+            {
+                "q": [
+                    ErrorDetail("C.", code="max_length"),
+                    ErrorDetail("D.", code="null_characters_not_allowed"),
+                ],
+                "non_field_errors": sin_campo,
+            }
+        )
+    )
+    assert r.status_code == 400
+    # El orden entre campos no es parte del contrato; sorted conserva el de los 2 sin campo
+    assert sorted(r.data["errores"], key=lambda e: e["campo"]) == [
+        *esperados,
+        {"campo": "q", "codigo": "LONGITUD_INVALIDA", "mensaje": "C."},
+    ]
+    assert r.data["detail"] == "La petición tiene 3 errores de validación."
 
 
 @pytest.mark.parametrize(

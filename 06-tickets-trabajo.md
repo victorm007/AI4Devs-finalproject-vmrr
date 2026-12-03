@@ -3631,6 +3631,50 @@ TK-10 quedó implementado, sin commit.
 
 ---
 
+## Prompt 136 — Usuario
+
+prepara todos los archivos de este encargo luego haz commit y entonces push.
+
+---
+
+## Respuesta 136 — Claude
+
+Hice el commit `2a78ed1` y lo subí al PR #3. El CI quedó en verde: los 8 *jobs*, con los e2e. En el PR publiqué los resultados, el aviso de los puntos 20 y 21 y la revisión adversarial: aprobable con ajustes, sin bloqueantes ni mayores, con 5 menores y 6 detalles. Ofrecí preparar el plan de los arreglos.
+
+---
+
+## Prompt 137 — Usuario
+
+si
+
+---
+
+## Respuesta 137 — Claude
+
+Creé el cambio de OpenSpec `tk-10-ajustes-revision` y presenté el plan: un solo cambio de código (los errores sin campo salen todos), más tests para la búsqueda única y los casos límite, y las correcciones de documentos. Quedaron fuera los errores anidados (V2) y los detalles 2 y 4.
+
+---
+
+## Prompt 138 — Usuario
+
+apruebo
+
+---
+
+## Respuesta 138 — Claude
+
+Los arreglos quedaron hechos, sin commit.
+
+- **Rojo:** falló solo el test de los 2 errores sin campo. Los demás tests nuevos nacieron en verde, como decía el plan.
+- **Verde:** 1219 tests, con los lentos. Cobertura: 99.57 % de `apps/api` sola y 99.11 % la general del CI. Los e2e no se corrieron en local.
+- **Huella:** los 9 archivos congelados no cambiaron.
+- **Roturas a propósito:** 7, y cada una hizo fallar al menos un test nuevo. El código quedó como estaba.
+- **Una corrida con una falla ajena:** un test que compara horas falló una vez y pasó al repetirlo. Es el salto del reloj de Docker, ya anotado en `pendientes.md`.
+- **Documentos:** TK-10 cuenta como implementado y en revisión, no como terminado, y se desmarcó la casilla marcada antes de tiempo.
+- **Desviaciones y disputas:** ninguna.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -3738,7 +3782,7 @@ flowchart LR
 5. **El backlog, primero lo *Must*, con HB-10 intercalado** (actualizado el 2 de diciembre de 2026: TK-04 a TK-07 están cerrados):
    1. **HB-10, parte A.** Estaba prevista primero, porque no depende de ningún ticket pendiente, y no se adelantó. Se hizo el 30 de noviembre, antes de TK-07: si se quedaba para el final, la parte B no podía empezar. El *job* `respaldos` ya está en verde en el PR.
    2. **TK-07 (HU-03), cerrado el 1 de diciembre.** Cierra la cadena más larga, TK-04 → TK-06 → TK-07 (HU-01 y HU-03). Usa los formularios prellenados, los *mixins* y el historial de TK-04 (puntos de integración 15 a 17), y el servicio y los selectores de TK-06 (punto 12).
-   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre, y TK-10 se implementó el mismo día: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
+   3. **TK-05 → TK-10 (HU-02). TK-05 se cerró el 2 de diciembre, y TK-10 se implementó el mismo día y está en revisión: al cerrarse completa HU-02.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** Al terminar, se suben al servidor del hogar con `make actualizar`.
    6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09.
@@ -3786,7 +3830,7 @@ Son los contratos entre las capas. Si un ticket cambia uno, avisa en su PR a los
 | 17 | Selector `historial_movimientos` | TK-04; TK-07 agrega `desde` y `hasta` | TK-07 (movimientos del período de un renglón) | Argumentos por nombre (`entidad`, `medicamento` opcional); movimientos como origen o destino, del más reciente al más antiguo, con `tiene_correccion`. `desde` y `hasta` (TK-07) son fechas de calendario opcionales e incluidas, medidas en la hora del hogar: `fecha_hora` desde las 00:00 de `desde` y antes de las 00:00 del día siguiente a `hasta`. Sin ellas, devuelve lo mismo que antes | Tests de selector de TK-04 y TK-07 |
 | 18 | Permisos de los grupos sobre los conteos | TK-06 (migración `conteos/0006_permisos_grupos`, sobre los grupos de HB-08) | TK-07 | Los 2 grupos tienen `view_conteofisico` y `view_detalleconteo`; *Lectura y escritura* además `add_` y `change_` de los 2 modelos (10 y 25 permisos en total). Nadie recibe `delete_`. TK-07 pide `view_conteofisico` para la lista y el detalle, `add_conteofisico` para iniciar, `add_detalleconteo` y `change_detalleconteo` para capturar (la misma pantalla crea el renglón o lo recaptura) y `change_conteofisico` para cerrar | `apps/accounts/tests/test_grupos.py` |
 | 19 | Detalle del conteo y las palabras de la diferencia | TK-07 | TK-11 (conteo impreso) | `conteos:detalle` (`/conteos/<id>/`) con su plantilla `conteos/detalle.html`, y los filtros de `conteos_extras`: `periodo` ("del 1 al 30 de septiembre de 2026"), `fecha_hora_larga` ("30 de septiembre de 2026 a las 21:30"), `con_signo` ("−1"), `resultado` ("Faltante", "Sobrante" o "Cuadra", porque en blanco y negro el color no se ve) y `clase_diferencia` (el color); y las funciones `url_para_resolver` (el formulario de TK-04 que resuelve una diferencia), `nota_de_resolucion` ("Diferencia del conteo #N") y `resumen_de_lo_registrado` ("Movimientos registrados: 33 de 32.5 dosis · 0.5 de más") | `test_templatetags.py` y los tests de vista de TK-07 |
-| 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, desde TK-10 con un solo error por parámetro, llegue en lista o no; `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
+| 20 | Base de la API y *helper* de los tests de contrato | TK-05 (`app/apps/api/` y `app/pruebas.py`) | TK-10 y TK-08 | `ConsultaApiMixin` (solo `GET` y `HEAD`, `405` antes de autenticar, `no-store`, `validar_consulta`), `ConsultaPaginada` y `PaginacionHogar` (`{total, pagina, por_pagina, resultados}`; una página de más da `resultados` vacíos), `manejador_de_errores` (Problem Details: `VALIDACION` con `errores[]`, desde TK-10 con un solo error por parámetro, llegue en lista o no; los errores sin campo, `non_field_errors`, salen todos, y el orden de `errores[]` no es parte del contrato; `NO_AUTENTICADO`, `NO_ENCONTRADO` con el `detail` de un `NotFound`, `METODO_NO_PERMITIDO` y `ERROR_INTERNO` con referencia), `SesionDjango` (`401` con `WWW-Authenticate`) y, en `pruebas.py`, `validar_contrato(respuesta, *, ruta, metodo="get")`, `validar_problema(respuesta, *, status, code)` y `validar_esquema(datos, puntero)` contra `docs/api/openapi.yaml` | `test_errores.py`, `test_contrato.py` y los tests de vista de TK-05 |
 | 21 | Búsqueda por texto del catálogo | TK-10 (`app/apps/catalogo/selectors.py`) | TK-03 (`buscar_existencias`) y la API de medicamentos | `medicamentos_por_texto(q, *, activo=True)`: ids de los Medicamentos cuyo nombre o principio activo contiene `q`, sin mayúsculas ni acentos; es la única búsqueda por texto del catálogo fuera del panel `/admin/`. Se usa solo dentro de `id__in`: es una `UNION` y no admite más filtros. `buscar_medicamentos(*, q=None, principio_activo=None, tipo=None, presentacion=None, activo=True, orden="nombre_comercial")`: `QuerySet[Medicamento]` ordenado, sin N+1. `catalogo/selectors.py` no importa de `inventario` | `apps/catalogo/tests/test_selectors.py`: la forma del SQL y la búsqueda única, en cada PR; el plan con 5000 Medicamentos, con `lento` |
 
 #### Prueba de integración final
@@ -4789,7 +4833,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-10-api-medicamentos.md`](docs/tickets/TK-10-api-medicamentos.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (2 de diciembre de 2026).
 
-**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones de la guía. Cobertura con ramas: 99.62 % de `apps/api` y `catalogo/selectors.py` juntos, y 100 % de `catalogo/selectors.py` solo. Los tests `lento` están en verde antes (11) y después (13). Las 3 primeras roturas de la guía y las 3 del contrato hicieron fallar los tests, y el código quedó como estaba. No deja pendientes. Falta la revisión en el PR #3, con la salida de la prueba de humo y el aviso de los puntos 20 y 21.
+**Avance:** implementado el 2 de diciembre de 2026 (cambio de OpenSpec `tk-10-api-medicamentos`), sin desviaciones de la guía. Cobertura con ramas: 99.62 % de `apps/api` y `catalogo/selectors.py` juntos, y 100 % de `catalogo/selectors.py` solo. Los tests `lento` están en verde antes (11) y después (13). Las 3 primeras roturas de la guía y las 3 del contrato hicieron fallar los tests, y el código quedó como estaba. La salida de la prueba de humo y el aviso de los puntos 20 y 21 están en el PR #3. La revisión de `2a78ed1` (aprobable, 0 bloqueantes, 0 mayores, 5 menores y 6 detalles) se atendió en el cambio `tk-10-ajustes-revision`: los errores sin campo salen todos, la búsqueda única tiene salvaguardas más amplias y los casos límite de los parámetros tienen test. Con ese cambio, `apps/api` sola tiene 99.57 % de cobertura con ramas. Los detalles 1 y 5 están en `pendientes.md`, "Al tocar el archivo". Falta la revisión acotada de ese cambio y cerrar el ticket.
 
 **Contexto.** Es la segunda de las 3 consultas de la API. Busca en el catálogo: por ejemplo, `?q=paracetamol` encuentra Paracetamol, y también Tempra, porque ese es su principio activo. La búsqueda por texto ya existe (TK-03), pero vive en `inventario`. Este ticket la mueve a `catalogo`, para que las 3 consultas que la usan compartan el mismo código.
 
@@ -4873,7 +4917,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Los demás tests de `inventario`, `conteos` y `test_views_existencias.py` no cambian: son la prueba de que mover la búsqueda no rompió nada.
 
 **Definición de hecho**
-- [x] Criterios de aceptación cumplidos y definición de hecho común.
+- [ ] Criterios de aceptación cumplidos y definición de hecho común.
 - [ ] Los tests `lento` en verde antes y después, con su salida en el PR (el CI del PR no los corre, y el nocturno no corre en esta rama).
 - [x] Cobertura ≥ 95 % de `apps/api` y 100 % de `catalogo/selectors.py`, con ramas.
 - [x] `openapi.yaml` sin cambios y Redocly con 0 errores y las 2 advertencias de siempre.

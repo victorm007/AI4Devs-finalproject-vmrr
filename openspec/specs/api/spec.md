@@ -126,6 +126,22 @@ La API DEBE (MUST) validar todos los parámetros antes de consultar la base y re
 - **WHEN** lo recibe el manejador de errores
 - **THEN** responde `400 VALIDACION` con ese error en `errores[]`, y no `500`
 
+#### Scenario: 2 errores sin campo (TK-10, revisión de 2a78ed1, M2)
+
+- **GIVEN** 2 errores de validación que no son de ningún parámetro
+- **WHEN** los recibe el manejador de errores
+- **THEN** responde un solo `400 VALIDACION` con los 2 en `errores[]`, con `campo` `non_field_errors`
+- **AND** el `detail` dice "La petición tiene 2 errores de validación."
+
+#### Scenario: Casos límite de la consulta de Medicamentos (TK-10, revisión de 2a78ed1, M4)
+
+- **GIVEN** el mock cargado y una sesión de `consulta.demo`
+- **WHEN** consulta `/api/v1/medicamentos` con un solo espacio en `tipo`, `orden` o `activo`, con un solo espacio en `q`, con `tipo`, `activo` u `orden` repetidos, con `activo=yes`, y con `por_pagina` 100 y 101
+- **THEN** el espacio en `tipo`, `orden` y `activo` da `400`, y en `q` equivale a omitirlo
+- **AND** de un parámetro repetido vale el último
+- **AND** `activo=yes` equivale a `true`
+- **AND** `por_pagina=100` se acepta y `101` da `400` con `VALOR_FUERA_DE_RANGO`
+
 ### Requirement: Paginación de la API
 
 La API DEBE (MUST) paginar con `pagina` (desde 1) y `por_pagina` (de 1 a 100; 20 por omisión). Una página después de la última DEBE (MUST) dar `200` con `resultados` vacíos y el `total`.

@@ -20,6 +20,7 @@ import pytest
 from apps.catalogo import selectors
 from apps.catalogo.models import Medicamento, MedicamentoPrincipioActivo, PrincipioActivo
 from apps.catalogo.selectors import buscar_medicamentos, medicamentos_por_texto
+from apps.inventario import selectors as selectores_de_inventario
 from apps.inventario.selectors import buscar_existencias
 from pruebas import ejecutar_sql
 
@@ -150,9 +151,22 @@ RAMA_POR_NOMBRE = re.compile(
     r'AND f_unaccent\(LOWER\("?\w+"?\."nombre_comercial"\)\)(::text)? LIKE '
 )
 RAMA_POR_PRINCIPIO = re.compile(
-    r'WHERE \("?\w+"?\."activo" '
+    r'WHERE \((?P<negado>NOT )?"?\w+"?\."activo" '
     r'AND f_unaccent\(LOWER\("?\w+"?\."nombre"\)\)(::text)? LIKE '
 )
+
+
+def comprobar_la_forma(sql, *, negado):
+    """Cada rama, con activo (negado: None o "NOT ") y f_unaccent(lower(...)); las 2, unidas con
+    UNION y sin OR (ADR-0017)."""
+    for patron in (RAMA_POR_NOMBRE, RAMA_POR_PRINCIPIO):
+        rama = patron.search(sql)
+        assert rama, sql
+        assert rama["negado"] == negado, sql
+    assert sql.count(" UNION ") == 1, sql
+    assert " UNION ALL " not in sql, sql
+    assert " OR " not in sql, sql
+    assert sql.count("%losartan%") == 2, sql  # normalizado en Python: un literal constante
 
 
 @pytest.mark.parametrize(
@@ -165,21 +179,67 @@ RAMA_POR_PRINCIPIO = re.compile(
     ids=["medicamentos_por_texto", "buscar_medicamentos", "buscar_existencias"],
 )
 def test_la_busqueda_conserva_la_forma_que_usan_los_indices(consulta):
-    # Cada rama, con activo y f_unaccent(lower(...)); las 2, unidas con UNION y sin OR (ADR-0017)
-    sql = str(consulta().query)
-    rama = RAMA_POR_NOMBRE.search(sql)
-    assert rama, sql
-    assert rama["negado"] is None, sql
-    assert RAMA_POR_PRINCIPIO.search(sql), sql
-    assert sql.count(" UNION ") == 1, sql
-    assert " UNION ALL " not in sql, sql
-    assert " OR " not in sql, sql
-    assert sql.count("%losartan%") == 2, sql  # normalizado en Python: un literal constante
+    comprobar_la_forma(str(consulta().query), negado=None)
+
+
+@pytest.mark.parametrize(
+    "consulta",
+    [
+        lambda: medicamentos_por_texto("Losartán", activo=False),
+        lambda: buscar_medicamentos(q="Losartán", activo=False),
+    ],
+    ids=["medicamentos_por_texto", "buscar_medicamentos"],
+)
+def test_la_busqueda_conserva_la_forma_con_los_dados_de_baja(consulta):
+    # Scenario: La forma del SQL también con los dados de baja (TK-10, revisión de 2a78ed1, M3)
+    comprobar_la_forma(str(consulta().query), negado="NOT ")
+
+
+def test_las_2_consultas_usan_el_resultado_de_la_busqueda(como_app_user, monkeypatch):
+    # Scenario: Las consultas usan el resultado de la búsqueda (TK-10, revisión de 2a78ed1, M3)
+    assert len(buscar_medicamentos(q="losartan")) > 0  # control: sin sustituir, sí encuentran
+    assert len(buscar_existencias(q="losartan")) > 0
+
+    def sin_resultados(q, *, activo=True):
+        return Medicamento.objects.none().values("id")
+
+    for modulo in (selectors, selectores_de_inventario):
+        monkeypatch.setattr(modulo, "medicamentos_por_texto", sin_resultados)
+    assert list(buscar_medicamentos(q="losartan")) == []
+    assert list(buscar_existencias(q="losartan")) == []
 
 
 APPS = Path(selectors.__file__).resolve().parents[1]
-LOOKUPS_DE_TEXTO = ("__contains", "__icontains")
-CLASES_DE_TEXTO = {"Contains", "IContains"}
+LOOKUPS_DE_TEXTO = (
+    "__contains",
+    "__icontains",
+    "__startswith",
+    "__istartswith",
+    "__endswith",
+    "__iendswith",
+    "__regex",
+    "__iregex",
+    "__search",
+    "__trigram_similar",
+    "__trigram_word_similar",
+    "__trigram_strict_word_similar",
+)
+CLASES_DE_TEXTO = {
+    "Contains",
+    "IContains",
+    "StartsWith",
+    "IStartsWith",
+    "EndsWith",
+    "IEndsWith",
+    "Regex",
+    "IRegex",
+    "RawSQL",
+    "SearchVector",
+    "TrigramSimilarity",
+    "TrigramWordSimilarity",
+    "StrIndex",
+}
+METODOS_DE_SQL_DIRECTO = {"extra", "raw", "execute"}
 
 
 def codigo_de_las_apps():
@@ -189,20 +249,97 @@ def codigo_de_las_apps():
     return {r.as_posix(): ast.parse((APPS / r).read_text(encoding="utf-8")) for r in rutas}
 
 
+def es_comparacion_de_texto(nodo):
+    """Un lookup (filter(x__contains=...) o {"x__contains": ...}), una clase (Contains) o un método
+    de SQL directo (.raw(...))."""
+    textos = [getattr(nodo, "arg", None), getattr(nodo, "value", None)]
+    if any(isinstance(x, str) and x.endswith(LOOKUPS_DE_TEXTO) for x in textos):
+        return True
+    if getattr(nodo, "id", getattr(nodo, "attr", None)) in CLASES_DE_TEXTO:
+        return True
+    # Solo la llamada a un método: el argumento extra= del registro no es una comparación
+    return (
+        isinstance(nodo, ast.Call)
+        and isinstance(nodo.func, ast.Attribute)
+        and nodo.func.attr in METODOS_DE_SQL_DIRECTO
+    )
+
+
+def contar_comparaciones_de_texto(arbol):
+    return sum(es_comparacion_de_texto(nodo) for nodo in ast.walk(arbol))
+
+
 def busca_por_texto(arbol):
-    """Si el código usa un "contiene": filter(x__contains=...), {"x__contains": ...} o Contains."""
-    for nodo in ast.walk(arbol):
-        textos = [getattr(nodo, "arg", None), getattr(nodo, "value", None)]
-        if any(isinstance(x, str) and x.endswith(LOOKUPS_DE_TEXTO) for x in textos):
-            return True
-        if getattr(nodo, "id", getattr(nodo, "attr", None)) in CLASES_DE_TEXTO:
-            return True
-    return False
+    return contar_comparaciones_de_texto(arbol) > 0
+
+
+FORMAS_DE_BUSCAR = {
+    "contains": "x.filter(nombre__contains=q)",
+    "contains-diccionario": 'x.filter(**{"nombre__contains": q})',
+    "icontains": "x.filter(nombre__icontains=q)",
+    "icontains-diccionario": 'x.filter(**{"nombre__icontains": q})',
+    "startswith": "x.filter(nombre__startswith=q)",
+    "istartswith": "x.filter(nombre__istartswith=q)",
+    "endswith": "x.filter(nombre__endswith=q)",
+    "iendswith": "x.filter(nombre__iendswith=q)",
+    "regex": "x.filter(nombre__regex=q)",
+    "iregex": "x.filter(nombre__iregex=q)",
+    "search": "x.filter(nombre__search=q)",
+    "trigram-similar": "x.filter(nombre__trigram_similar=q)",
+    "trigram-word-similar": "x.filter(nombre__trigram_word_similar=q)",
+    "trigram-strict-word-similar": "x.filter(nombre__trigram_strict_word_similar=q)",
+    "Contains": "x.filter(Contains(nombre, q))",
+    "lookups.Contains": "x.filter(lookups.Contains(nombre, q))",
+    "IContains": "x.filter(IContains(nombre, q))",
+    "StartsWith": "x.filter(StartsWith(nombre, q))",
+    "IStartsWith": "x.filter(IStartsWith(nombre, q))",
+    "EndsWith": "x.filter(EndsWith(nombre, q))",
+    "IEndsWith": "x.filter(IEndsWith(nombre, q))",
+    "Regex": "x.filter(Regex(nombre, q))",
+    "IRegex": "x.filter(IRegex(nombre, q))",
+    "RawSQL": 'x.filter(id__in=RawSQL("SELECT 1", []))',
+    "SearchVector": 'x.annotate(v=SearchVector("nombre"))',
+    "TrigramSimilarity": 'x.annotate(s=TrigramSimilarity("nombre", q))',
+    "TrigramWordSimilarity": 'x.annotate(s=TrigramWordSimilarity(q, "nombre"))',
+    "StrIndex": 'x.annotate(i=StrIndex("nombre", q))',
+    "extra": 'x.extra(where=["true"])',
+    "raw": 'x.raw("SELECT 1")',
+    "execute": 'cursor.execute("SELECT 1")',
+}
+
+
+@pytest.mark.parametrize("codigo", FORMAS_DE_BUSCAR.values(), ids=FORMAS_DE_BUSCAR.keys())
+def test_el_detector_ve_cada_forma_de_buscar_texto(codigo):
+    # Scenario: Una copia escrita de otra forma también se detecta (TK-10, revisión de 2a78ed1, M3)
+    arbol = ast.parse(codigo)
+    assert busca_por_texto(arbol)
+    assert contar_comparaciones_de_texto(arbol) == 1  # ninguna se cuenta 2 veces
+
+
+@pytest.mark.parametrize(
+    "codigo",
+    [
+        'logger.info("x", extra={"a": 1})',
+        'orden.startswith("-")',
+        'x.filter(nombre="a")',
+        "x.filter(id__in=[1])",
+    ],
+    ids=["extra-del-registro", "startswith-de-python", "igualdad", "id-in"],
+)
+def test_el_detector_no_ve_lo_que_no_busca_texto(codigo):
+    assert not busca_por_texto(ast.parse(codigo))
+
+
+def test_la_busqueda_del_catalogo_tiene_exactamente_2_comparaciones():
+    # Scenario: Una copia escrita de otra forma también se detecta: una tercera comparación, en el
+    # mismo archivo, no la ve test_una_sola_busqueda_por_texto
+    assert contar_comparaciones_de_texto(codigo_de_las_apps()["catalogo/selectors.py"]) == 2
 
 
 def test_una_sola_busqueda_por_texto():
     # panel.py es la búsqueda por palabras de /admin/ (ADR-0017). Si un ticket agrega una búsqueda
-    # sobre otra tabla, se suma aquí; la de Medicamentos se reutiliza
+    # sobre otra tabla, o SQL directo (.raw, .execute...) aunque no busque texto, su archivo se suma
+    # aquí; la de Medicamentos se reutiliza
     codigo = codigo_de_las_apps()
     con_busqueda = {ruta for ruta, arbol in codigo.items() if busca_por_texto(arbol)}
     assert con_busqueda == {"catalogo/selectors.py", "panel.py"}
