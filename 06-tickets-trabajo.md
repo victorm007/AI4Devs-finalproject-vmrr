@@ -4435,6 +4435,132 @@ Si sigue los 4 pasos, gracias
 
 ---
 
+## Prompt 191 — Usuario
+
+Gracias, para el punto, prepare una sesion limpia, es la Ubuntu-24.04:
+wsl --list --verbose
+  NAME              STATE           VERSION
+* Ubuntu            Running         2
+  Ubuntu-24.04      Running         2
+  docker-desktop    Running         2
+
+---
+
+## Respuesta 191 — Claude
+
+Revisé esa Ubuntu antes de instalar nada. Las 2 instalaciones comparten Docker Desktop y el nombre `hogar`: un `make up` habría usado la base actual. Propuse darle otro nombre a la prueba. También encontré que al clonar se obtiene `main`, que no tiene `Makefile`.
+
+---
+
+## Prompt 192 — Usuario
+
+1. Hecho, 2. Si, sin problema, no uso  la DB `hogar` salvo por este desarrollo.
+
+---
+
+## Respuesta 192 — Claude
+
+Instalé el proyecto con los pasos del readme. Funcionaron, con 1426 tests en verde, 1 omitido y 66 e2e. `mkcert -install` se quedó esperando la contraseña, y lo ejecutó el usuario. Quedaron 5 arreglos para el readme.
+
+---
+
+## Prompt 193 — Usuario
+
+gituhb:el ci esta en verde, puedes confirmar?
+
+---
+
+## Respuesta 193 — Claude
+
+Sí, al segundo intento. En el primero falló `test_tras_un_error_la_pantalla_coincide_con_la_base`, que ya había fallado ese día con otro commit que tampoco cambia código.
+
+---
+
+## Prompt 194 — Usuario
+
+1. Si , 2 .No la borres como recomiendas. En la guia no seria coherente mencionar o dar los pasos para instalar docker?
+
+---
+
+## Respuesta 194 — Claude
+
+Sí. La sección 1.4 tiene ahora los 5 arreglos y 3 caminos para instalar Docker, tomados de la documentación oficial. El segundo fallo de la prueba intermitente quedó en `pendientes.md`.
+
+---
+
+## Prompt 195 — Usuario
+
+1. Revisadose ve bien al seccion 1.4 pero debemos probar, si deshabilito docker desktop para esta particular instalacion de ubuntu, deberiamos de poder probar los pasos de instalacion, estas de acuerdo con que eso es posible? 2. Antes de contestar con lo ultimo de la taba a que te refieres exactamente?
+
+---
+
+## Respuesta 195 — Claude
+
+1. Es posible, pero Docker Desktop deja restos en esa Ubuntu. Recomendé una nueva, con Docker Desktop cerrado.
+2. Es el comando para que Windows confíe en el certificado que crea Ubuntu. Expliqué su riesgo y cómo deshacerlo.
+
+---
+
+## Prompt 196 — Usuario
+
+1, ejecutando paso 1, te voy  actualizo , 2. Si , cuando llegue le momento.  Pregunta: podria borrar la instalacion Ubuntu-24.04  ?
+
+---
+
+## Respuesta 196 — Claude
+
+Sí, con `wsl --unregister Ubuntu-24.04`, que no se puede deshacer. Los contenedores `hogar-limpio` están en Docker Desktop y se borran aparte.
+
+---
+
+## Prompt 197 — Usuario
+
+No tengo nada en Ubuntu-24.04 solo fue creada para esta prueba.  SI borra `hogar-limpio` para liberar espacio
+
+---
+
+## Respuesta 197 — Claude
+
+Borré los contenedores, los volúmenes, las redes y la imagen de `hogar-limpio`. La instalación `hogar` no cambió.
+
+---
+
+## Prompt 198 — Usuario
+
+Para el paso 4. todo el bloque o linea por linea?
+
+---
+
+## Respuesta 198 — Claude
+
+Todo el bloque junto, después de `sudo -v`. Comprobé que el Docker instalado es el de los paquetes oficiales. Con él seguí el readme en la Ubuntu nueva: 1426 tests en verde, 1 omitido y 66 e2e.
+
+---
+
+## Prompt 199 — Usuario
+
+1,2.3  funcionan , voy por el 4. en powershell
+
+---
+
+## Respuesta 199 — Claude
+
+El comando de Windows funciona: Chrome avisaba antes y entró sin aviso después. El usuario quitó el certificado de prueba, y comprobé que el de la instalación normal sigue ahí. La sección 1.4 dice qué está probado y qué falta.
+
+---
+
+## Prompt 200 — Usuario
+
+1. Docker ha arrancado, 2. Si haz commit y push, 3. Fecha propuesta 7 de diciembre
+
+---
+
+## Respuesta 200 — Claude
+
+La instalación normal está encendida, con sus datos completos. La unión del PR #3, propuesta para el 7 de diciembre, quedó en `pendientes.md`, con lo que falta probar de la sección 1.4. Hice el commit y el push.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

@@ -91,23 +91,71 @@ Registro de administración por turno (MAR), alertas de stock mínimo o caducida
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
 
-> **Estado:** el código está en desarrollo. Estos pasos reúnen lo definido en las secciones 2.4, 3.4 y 6, y se comprobaron con TK-01 (`make reset`, `make migrate`, `make mock` y `make test`) y con TK-03, que agrega la consulta de existencias después del login y los e2e con Playwright.
+> **Estado:** pasos comprobados el 3 de diciembre de 2026 en 2 Ubuntu 24.04 limpias sobre WSL: instalación, datos de ejemplo, inicio de sesión, `make test` y `make e2e`. Una usó Docker Desktop, ya instalado (camino B). La otra instaló Docker Engine desde cero, con los comandos del camino C. Falta probar el camino A desde cero y el C en una máquina sin Windows.
 
-**Requisitos:** Git, Docker con Docker Compose v2, `make` y [`mkcert`](https://github.com/FiloSottile/mkcert) para el HTTPS local.
-- **En Windows:** usa Git Bash, que no trae `make`. Instálalo, por ejemplo con `winget install ezwinports.make` o `choco install make`, o trabaja desde WSL. Los `.sh` deben tener fin de línea LF (HB-01 agrega un `.gitattributes` que lo fuerza).
+**Requisitos:** Git, Docker con Docker Compose v2, `make` y [`mkcert`](https://github.com/FiloSottile/mkcert) (para el HTTPS local). Elige **un** camino:
+
+| Camino | Docker | Dónde se escriben los comandos |
+|---|---|---|
+| A. Windows | Docker Desktop | Git Bash |
+| B. Windows con WSL | Docker Desktop | La terminal de Ubuntu |
+| C. Ubuntu sin Windows | Docker Engine | La terminal de Ubuntu |
+
+**A. Windows.** En PowerShell; después abre Docker Desktop, espera a que arranque y usa Git Bash:
+
+```powershell
+winget install Git.Git Docker.DockerDesktop ezwinports.make FiloSottile.mkcert
+```
+
+**B. Windows con WSL.** Instala [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) en Windows. Ábrelo, entra a *Settings > Resources > WSL Integration*, activa tu Ubuntu y elige *Apply*. No instales otro Docker dentro de Ubuntu. Después, en Ubuntu:
+
+```bash
+sudo apt update && sudo apt install -y git make mkcert libnss3-tools
+```
+
+**C. Ubuntu sin Windows.** Son los [pasos oficiales de Docker](https://docs.docker.com/engine/install/ubuntu/). El grupo `docker` da permisos equivalentes a los de administrador:
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl git make mkcert libnss3-tools
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker "$USER"      # cierra la sesión y vuelve a entrar para que aplique
+```
+
+**Comprueba Docker** antes de seguir. Los 2 comandos deben responder sin error:
+
+```bash
+docker run --rm hello-world
+docker compose version               # v2 o posterior
+```
+
 - **El `Makefile`** de la raíz (TK-01) tiene atajos legibles para todo lo de abajo; `make help` los lista. Cada paso muestra también el comando que ejecuta, por si no tienes `make`.
 
 ```bash
 # 1. Código y configuración
-git clone <url-del-repositorio> && cd AI4Devs-finalproject-vmrr
+git clone https://github.com/victorm007/AI4Devs-finalproject-vmrr.git && cd AI4Devs-finalproject-vmrr
+git checkout final-project-vmrr      # main aún no tiene el Makefile; sobra cuando el PR #3 se una a main
 cp .env.example .env
 #    Edita .env: POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD y la clave secreta de Django.
 #    Sin $, # ni comillas en los valores: make lee .env y los interpreta distinto que el shell.
 #    Los espacios sí valen sin comillas (HOGAR_NOMBRE=Hogar Gerontológico Demo).
 #    DB_OWNER_CREATEDB=true solo en desarrollo (permite que pytest cree la base de tests).
+#    ¿Ya tienes otra copia del proyecto en este equipo? Lee antes "Dos copias en el mismo equipo".
 
 # 2. Certificado HTTPS local (los nombres deben coincidir con nginx/default.conf)
-mkcert -install
+mkcert -install      # en Linux pide tu contraseña; en Windows, una confirmación
 mkcert -cert-file nginx/certs/local.pem -key-file nginx/certs/local-key.pem localhost 127.0.0.1
 
 # 3. Contenedores: al crear el volumen, db crea los usuarios app_owner y app_user
@@ -125,6 +173,21 @@ make mock            # docker compose cp app/fixtures/mock/. db:/tmp/mock/  y  p
 ```
 
 Abre <https://localhost>: después del login aparece la consulta de existencias. Con el mock cargado, entra como `consulta.demo` / `DemoLectura2026!` (solo lectura) u `operador.demo` / `DemoEscritura2026!` (lectura y escritura). El panel de administración está en <https://localhost/admin/>.
+
+**Si usas WSL y el navegador de Windows no confía en el sitio:** `mkcert -install` solo avisa a Ubuntu. Ejecuta esto en Ubuntu, acepta la confirmación de Windows y reinicia el navegador. Copia solo `rootCA.pem`; nunca compartas `rootCA-key.pem`.
+
+```bash
+certutil.exe -addstore -user Root "$(wslpath -w "$(mkcert -CAROOT)/rootCA.pem")"
+```
+
+**Dos copias en el mismo equipo:** si comparten Docker, usan la misma base de datos, aunque una esté en Windows y otra en WSL, y `make reset` en una borra la de las dos. Antes de `make up`, dale otro nombre a la segunda:
+
+```bash
+echo "COMPOSE_PROJECT_NAME=hogar-copia" >> .env
+docker compose config | grep '^name:'      # debe decir: name: hogar-copia
+```
+
+Las 2 copias no pueden correr a la vez, porque usan los puertos 80 y 443. Antes de encender una, ejecuta `docker compose stop` en la otra.
 
 **Pruebas:**
 
