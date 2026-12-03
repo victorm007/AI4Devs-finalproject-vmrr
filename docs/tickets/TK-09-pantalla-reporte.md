@@ -7,7 +7,7 @@
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **provee** el punto 14 (impresión, para TK-11) y **consume** los puntos 4, 7, 8, 11, 13, 16 y 19.
 
 > **El código ya se probó.** Se ejecutó el 3 de diciembre de 2026 en una copia del repositorio, con su propia base de datos, siguiendo los pasos en orden:
-> - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas).
+> - **Sin navegador:** toda la suite, 1423 tests en verde y 1 omitido, con cobertura del 100 % de `apps/reportes` (con ramas). El test de la sección 3.8 llegó después, y no cuenta en los 1423.
 > - **Con navegador:** 64 e2e en verde, 20 de ellos nuevos. Solo se probó Chromium.
 > - **Corregida el mismo día,** con la revisión de `4d6fd97` (PR #3). Lo más importante: el formulario de filtros no llevaba `novalidate`, y un año inválido no daba aviso en el navegador.
 > - **Lo que nunca se probó:** Firefox, Safari, un celular real y una hoja en papel. Firefox, el celular y el papel se revisan a mano (paso 5 y sección 5).
@@ -229,6 +229,7 @@ GET /reportes/mensual/?mes=9&anio=2026&entidad=101
 | `app/templates/base.html` | La entrada "Reporte" |
 | `app/config/urls.py` | 1 línea |
 | `app/requirements-dev.txt` | `pypdf==7.2.0` |
+| `app/apps/entidades/tests/test_selectors.py` | **Nuevo.** El test de `hogar()` |
 | `app/apps/reportes/tests/` | **Nuevos:** `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` |
 | `app/e2e/test_reporte.py` | **Nuevo** |
 | `app/apps/inventario/tests/test_views_sin_cache.py` | 1 pantalla más |
@@ -252,6 +253,7 @@ GET /reportes/mensual/?mes=9&anio=2026&entidad=101
 | `templates/base.html` | HB-08, TK-03, TK-04 y TK-07 | Agrega una entrada, después de "Conteos" |
 | `static/css/app.css` | TK-03, TK-04 y TK-07 | Agrega un bloque y reemplaza la regla de `.nombre-usuario` |
 | `config/urls.py` | Todos | Agrega 1 línea |
+| `apps/entidades/selectors.py` | Después, TK-11, que solo lo usa | Lo crea |
 | `test_views_sin_cache.py` | TK-04 y TK-07; después TK-11 | Agrega 1 pantalla a sus 4 listas |
 | `test_integracion.py` | TK-03 a TK-08 y TK-10 | Agrega el escenario 13 |
 | `templates/impresion/`, `impresion.css`, `impresion.js` | Después, TK-11 | Los crea |
@@ -279,13 +281,14 @@ docker compose up -d --build                 # después, instala otra vez la fue
 docker compose exec web pip show pypdf       # Version: 7.2.0
 ```
 
-3. **Escribe los tests de la sección 3,** en sus 6 archivos. Desde aquí quedan congelados: ningún paso posterior los toca.
+3. **Escribe los tests de la sección 3,** en sus 7 archivos. Desde aquí quedan congelados: ningún paso posterior los toca.
 4. **Míralos fallar,** cada archivo por separado:
 
 ```bash
 dtest apps/reportes/tests/test_formularios.py -q        # 1 error: No module named 'apps.reportes.forms'
 dtest apps/reportes/tests/test_templatetags.py -q       # 1 error: No module named 'apps.reportes.templatetags'
 dtest apps/reportes/tests/test_views_mensual.py -q      # 1 error: cannot import name 'views'
+dtest apps/entidades/tests/test_selectors.py -q         # 1 error: No module named 'apps.entidades.selectors'
 dtest apps/inventario/tests/test_views_sin_cache.py -q  # 3 failed, 29 passed
 dtest apps/inventario/tests/test_integracion.py -q      # 1 failed, 12 passed
 e2e e2e/test_reporte.py                                 # 18 failed, 2 passed
@@ -298,6 +301,7 @@ Así avanza con cada paso (comprobado en una copia limpia):
 | `test_formularios.py` | Error | **23 pasan** | 23 | 23 | 23 |
 | `test_templatetags.py` | Error | **5 pasan** | 5 | 5 | 5 |
 | `test_views_mensual.py` | Error | Error | 54 pasan, 3 fallan | Igual | **57 pasan** |
+| `test_selectors.py` de `entidades` | Error | Error | **1 pasa** | 1 | 1 |
 | `test_views_sin_cache.py` | 29 pasan, 3 fallan | Igual | **32 pasan** | 32 | 32 |
 | `test_integracion.py` | 12 pasan, 1 falla | Igual | **13 pasan** | 13 | 13 |
 | `e2e/test_reporte.py` | 2 pasan, 18 fallan | Igual | 5 pasan, 15 fallan | 12 pasan, 8 fallan | **20 pasan** |
@@ -2288,9 +2292,33 @@ El 3 de diciembre se puso un error a propósito en el código, uno a la vez, y s
 - **Renglones partidos:** ningún test lo cuidaba. Se agregó `test_ningun_renglon_se_parte_entre_2_hojas`.
 - **`flex-shrink: 0` en el menú:** quitarlo no cambiaba nada. Se borró esa regla.
 
-Los 2 últimos de la tabla se agregaron después, con la revisión de `4d6fd97`, y no cuentan en los 64.
+Los 2 últimos de la tabla se agregaron después, con la revisión de `4d6fd97`, y no cuentan en esos 64 errores.
 
 Al implementar, repite 3 de estos errores y deja el código como estaba.
+
+### 3.8 `apps/entidades/tests/test_selectors.py` (nuevo)
+
+Se agregó con la revisión de `e32d198` y se probó aparte: falla sin `hogar()`, pasa con ella y descubre que devuelva un Residente.
+
+```python
+"""Lecturas de las Entidades (TK-09), con el mock y como app_user.
+
+Rojo esperado: ModuleNotFoundError (No module named 'apps.entidades.selectors') al recolectar.
+"""
+
+import pytest
+
+from apps.entidades.selectors import hogar
+
+pytestmark = pytest.mark.django_db
+
+
+def test_hogar(como_app_user, django_assert_num_queries):
+    with django_assert_num_queries(1):
+        entidad = hogar()
+    assert entidad == como_app_user.hogar
+    assert entidad.tipo == "HOGAR"
+```
 
 ---
 

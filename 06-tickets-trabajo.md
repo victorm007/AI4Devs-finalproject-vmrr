@@ -4213,6 +4213,18 @@ Hice el commit de las correcciones de la guía de TK-09 y lo subí al PR #3.
 
 ---
 
+## Prompt 175 — Usuario
+
+Si, haz el paso 1. agrega el test que falta ala guia,luego commit y push. Me avisas
+
+---
+
+## Respuesta 175 — Claude
+
+Agregué a la guía de TK-09 el test de `hogar()`, probado en una copia, y corregí los otros 2 detalles de la revisión de `e32d198`. Hice el commit y lo subí al PR #3. TK-09 sigue sin implementar.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -5550,6 +5562,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Pruebas**
 - `apps/reportes/tests/`: `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` (nuevos).
+- `apps/entidades/tests/test_selectors.py` (nuevo): `hogar()`.
 - `e2e/test_reporte.py` (nuevo): filtros, celular, botón, PDF y menú.
 - `test_views_sin_cache.py`: 1 pantalla más. `test_integracion.py`: escenario 13.
 

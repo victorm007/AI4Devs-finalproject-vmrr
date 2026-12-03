@@ -2,7 +2,7 @@
 
 - **Estado:** Aceptado
 - **Fecha:** 2026-12-03
-- **Actualización:** 2026-12-03, revisión de `4d6fd97`: "el conteo cerrado" pasa a "el detalle del conteo", que es la pantalla que carga el archivo. No cambia la decisión. Se hizo antes del *merge*, en el mismo PR #3 que creó este ADR.
+- **Actualización:** 2026-12-03, revisión de `4d6fd97`: "el conteo cerrado" pasa a "el detalle del conteo", que es la pantalla que carga el archivo. No cambia la decisión. Se hizo antes del *merge*, en el mismo PR #3 que creó este ADR; desde el *merge*, el texto ya no se reescribe.
 - **Supersede a:** en parte [ADR-0002](0002-renderizado-en-servidor-con-htmx.md), solo en el botón "Imprimir" y en una de sus **Consecuencias negativas**: "Toda interactividad nueva tiene que resolverse con HTMX y sin JavaScript en línea". El botón usa JavaScript propio, servido desde `static/`. La segunda mitad, "sin JavaScript en línea", sigue vigente.
 - **Capabilities afectadas:** `reportes`, `conteos`
 - **Fuentes:** `readme.md` §5 (HU-04 y HU-05, "Impresión") y §6 (TK-09, TK-11 y punto de integración 14); ADR-0028, que hizo una excepción parecida para el conteo

@@ -3973,6 +3973,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Pruebas**
 - `apps/reportes/tests/`: `test_formularios.py`, `test_templatetags.py` y `test_views_mensual.py` (nuevos).
+- `apps/entidades/tests/test_selectors.py` (nuevo): `hogar()`.
 - `e2e/test_reporte.py` (nuevo): filtros, celular, botón, PDF y menú.
 - `test_views_sin_cache.py`: 1 pantalla más. `test_integracion.py`: escenario 13.
 
