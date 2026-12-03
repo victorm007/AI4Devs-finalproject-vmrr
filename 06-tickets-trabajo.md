@@ -4392,6 +4392,22 @@ Anoté las 2 decisiones en `pendientes.md` y en HU-05: "No se realizó el conteo
 
 ---
 
+## Prompt 188 — Usuario
+
+Toma nota para el riesgo y a confirmar el cambio. Se supone que al cierre de mes cierras con lo que tienes en mano, luegoprepara los archivos y haz commit. Anota tambien que la fecha entrega es 7 Diciembre.
+
+---
+
+## Respuesta 188 — Claude
+
+- **La revisión acotada de `6637978`** lo dio por aprobable. Corregí sus menores de documentos: HU-05, la spec y la guía de TK-09.
+- **El riesgo** quedó en `pendientes.md` (TK-11), por confirmar antes de programarlo, con el criterio: al cierre de mes se cierra con lo que se tiene en mano.
+- **La fecha de entrega,** 7 de diciembre de 2026, quedó en el plan del readme.
+
+Hice el commit. No archivé el cambio de OpenSpec ni hice push.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -5662,7 +5678,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-09-pantalla-reporte.md`](docs/tickets/TK-09-pantalla-reporte.md). Su código se ejecutó antes en una copia del repositorio, con su propia base de pruebas (3 de diciembre de 2026).
 
-**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. **Falta para cerrarlo:** la revisión acotada de estos arreglos.
+**Avance:** implementado el 3 de diciembre de 2026 (cambio de OpenSpec `tk-09-pantalla-reporte`), con un cambio sobre la guía inicial: un mes vacío dice "No hay saldo ni movimientos registrados en el mes.", porque en un mes anterior al uso del sistema pudo haber medicamentos que nadie registró. La suite sin los e2e: 1426 en verde y 1 omitido; los e2e, 66 en verde, medidos con DejaVu Sans. Cobertura con ramas: 100 % de `apps/reportes`. 6 roturas a propósito hicieron fallar los tests, y el código quedó como estaba. El mismo día se hizo la revisión a mano, con buen resultado: la pantalla y la impresión desde un celular real, Firefox, Chrome y una hoja en papel, en blanco y negro. Después, a petición del usuario, el texto de la hoja subió de 9 a 12 pt (guía, decisión 17). La revisión adversarial de `4e4fb29` (PR #3) no encontró bloqueantes y pidió 2 arreglos: la leyenda del renglón se imprimía a 9 pt (ahora, 10.5), y ningún test unía cada título con su cifra. Los 2 están hechos, y lo que no era de este ticket quedó en `docs/tickets/pendientes.md`. La revisión acotada de `6637978` lo dio por aprobable. **Falta para cerrarlo:** archivar su cambio de OpenSpec.
 
 **Contexto.** TK-08 ya calcula el reporte del mes. Falta que la dirección lo vea, lo imprima y lo firme. Con este ticket, HU-04 queda completa.
 

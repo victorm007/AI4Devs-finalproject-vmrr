@@ -10,6 +10,7 @@ La pantalla `/reportes/mensual/` DEBE (MUST) mostrar las cifras de `reporte_mens
 - **WHEN** abro el reporte de septiembre de 2026 de María Guadalupe Hernández López
 - **THEN** veo Atorvastatina 0 + 30 − 29 = 1 y Metformina 0 + 60 − 58 = 2
 - **AND** sus bajas dicen "Consumo / administración"
+- **AND** cada título corresponde a su cifra, en la tabla y en las tarjetas
 
 #### Scenario: Todas las Entidades, con las pérdidas del mes (HU-04; TK-09, criterio 5)
 
@@ -156,7 +157,7 @@ La hoja DEBE (MUST) ser tamaño carta vertical y usar la tabla, también desde e
 - **WHEN** imprimo el reporte de septiembre de 2026, desde el escritorio o desde un celular de 390 px
 - **THEN** la hoja es carta vertical, usa la tabla y no corta columnas
 - **AND** el texto de los renglones mide 12 pt, y ningún texto, menos de 10.5 pt
-- **AND** cada título de columna corresponde a su cifra
+- **AND** sale en carta aunque el navegador pida otro tamaño
 - **AND** no muestra el menú, los filtros ni los botones
 - **AND** el encabezado lleva el Hogar, septiembre de 2026, "Todas las entidades", la fecha de generación y mi nombre
 

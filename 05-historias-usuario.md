@@ -682,7 +682,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Limitaciones aceptadas para el MVP:** la interfaz es genérica (no tiene el estilo de la aplicación) y es menos cómoda en el celular. Como estas operaciones se hacen pocas veces y desde la computadora, no afecta el uso diario.
 
-**Plan de 6 semanas** (1 desarrollador, sprints de 1 semana):
+**Plan de 6 semanas** (1 desarrollador, sprints de 1 semana; fecha de entrega: 7 de diciembre de 2026):
 
 | Semana | Entrega | Puntos |
 |---|---|---|
@@ -700,8 +700,8 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Avance al 3 de diciembre de 2026:**
 - **Terminado:** 18 tickets (HB-01 a HB-09, TK-01 a TK-08 y TK-10), con 57 puntos. HU-02 está completa.
-- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, al que le falta la revisión acotada; y TK-11.
-- **Ritmo:** del 1 de diciembre a la madrugada del 3 se terminaron 4 tickets, TK-07, TK-05, TK-10 y TK-08, con 11 puntos: unos 5 por día. A ese ritmo caben unos 15 puntos en los 3 días que quedan (del 3 al 5 de diciembre), contra 10 pendientes. El plan tiene algo de margen.
+- **Pendiente:** 3 tickets con 10 puntos (8 sin HU-05): HB-10, con su parte A ya hecha; TK-09, ya implementado, con sus 2 revisiones hechas y por cerrar; y TK-11.
+- **Ritmo:** del 1 de diciembre a la madrugada del 3 se terminaron 4 tickets, TK-07, TK-05, TK-10 y TK-08, con 11 puntos: unos 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 25 puntos en los 5 días que quedan (del 3 al 7 de diciembre), contra 10 pendientes. El plan tiene margen, aunque TK-11 se vuelva a estimar (`docs/tickets/pendientes.md`).
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
@@ -1165,11 +1165,11 @@ Escenario: La API devuelve lo mismo que la pantalla
 
 **Reglas de negocio**
 - **Sin pantalla nueva.** Usa la hoja de estilos de impresión y el botón "Imprimir" de HU-04 sobre la pantalla del detalle del conteo de HU-03.
-- **Solo se imprime un conteo cerrado.** El botón aparece solo en un conteo `CERRADO`. Si se imprime un conteo `EN_PROCESO` desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir.", sin renglones ni cantidades. (Decisión del 3 de diciembre de 2026; antes se imprimía con la marca "Borrador".)
+- **Solo se imprime un conteo cerrado.** El botón aparece solo en un conteo `CERRADO`. Si se imprime un conteo `EN_PROCESO` desde el navegador, la hoja lleva solo el aviso "Este conteo no está cerrado: no se puede imprimir.", sin encabezado, renglones, cantidades ni firmas. (Decisión del 3 de diciembre de 2026; antes se imprimía con la marca "Borrador".)
 - **Lo que nadie contó se dice.** Un Medicamento de la Entidad que quedó sin contar al cerrar sale en la hoja y en la pantalla con "No se realizó el conteo" y con lo registrado al cerrar, nunca como si no existiera. (Misma decisión.)
 - **Ninguna cantidad de un conteo cerrado se oculta:** la hoja puede usarse como evidencia legal.
 - **Encabezado:** el nombre del Hogar, el número del conteo, la entidad, el período, la fecha y hora de cierre y el usuario que hizo el conteo, con la nota del conteo.
-- **Renglones:** medicamento, registrado (la foto), contado y diferencia. La diferencia también se escribe con palabras ("Faltante", "Sobrante" o "Cuadra"), porque en una impresión en blanco y negro el color no se ve.
+- **Renglones:** medicamento, registrado (la foto; en lo que nadie contó, lo calculado al cerrar), contado y diferencia. La diferencia también se escribe con palabras ("Faltante", "Sobrante" o "Cuadra"), porque en una impresión en blanco y negro el color no se ve.
 - **Igual que en HU-04,** la leyenda de documento confidencial en cada hoja y, al final, los espacios para las firmas de quien contó y de la dirección.
 
 **Criterios de aceptación** (sobre el dataset mock de la sección 3.4)
@@ -1187,18 +1187,19 @@ Escenario: Imprimir un conteo cerrado
 Escenario: Lo que nadie contó se dice
   Dado que el conteo 2 del Hogar se cerró sin contar Losartán ni Tempra
   Cuando lo imprimo
-  Entonces Losartán y Tempra salen con "No se realizó el conteo" y con lo registrado al cerrar
+  Entonces Losartán sale con 20 registradas y Tempra con 0, los 2 con "No se realizó el conteo"
   Y la pantalla del conteo cerrado dice lo mismo
+  Y si después entra al Hogar un Medicamento nuevo, no sale en ese conteo
 
 Escenario: Un conteo en proceso no se imprime
   Cuando abro el conteo 2 del Hogar, que está EN_PROCESO
   Entonces no veo el botón "Imprimir"
   Y si lo imprimo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir."
-  Y no lleva renglones ni cantidades
+  Y no lleva encabezado, renglones, cantidades ni firmas
 ```
 
 **Requisitos no funcionales:** la hoja impresa cabe en carta vertical sin cortar columnas, aunque se imprima desde el celular.
 
-**Definición de terminado:** tests de vista (el botón solo en los conteos cerrados, el aviso de los que siguen en proceso y "No se realizó el conteo"), un e2e con Playwright en modo impresión sobre el conteo 1 del mock, y la revisión de una hoja impresa en blanco y negro.
+**Definición de terminado:** tests de vista (el botón solo en los conteos cerrados, el aviso de los que siguen en proceso y "No se realizó el conteo"), e2e con Playwright en modo impresión sobre el conteo 1 del mock y sobre el 2, en proceso (el aviso) y cerrado (lo que nadie contó), y la revisión de una hoja impresa en blanco y negro.
 
 **Documentación proceso para esta seccion:** [05-historias-usuario.md](05-historias-usuario.md)
