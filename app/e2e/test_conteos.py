@@ -502,6 +502,8 @@ def test_tras_un_error_la_pantalla_coincide_con_la_base(pagina_operador, live_se
     expect(pagina.locator(f"#error-renglon-{losartan}-cantidad_fisica")).to_have_text(
         MENSAJE_NEGATIVA
     )
+    # El texto llega antes de que HTMX prepare el <form> nuevo; el foco vuelve después
+    expect(campo_de(pagina, losartan)).to_be_focused()
     retenidas = []
     pagina.route(CAPTURA_2, retener_la_primera(retenidas))
     capturar(pagina, losartan, "20")
@@ -600,6 +602,7 @@ def test_aviso_si_la_captura_falla(pagina_operador, live_server, demo_e2e):
     error = pagina.locator(f"#error-renglon-{paracetamol}-cantidad_fisica")
     capturar(pagina, paracetamol, "-1")
     expect(error).to_have_text(MENSAJE_NEGATIVA)
+    expect(campo_de(pagina, paracetamol)).to_be_focused()
     pagina.route(CAPTURA_2, lambda route: route.abort())
     capturar(pagina, paracetamol, "20")
     expect(aviso).to_contain_text(nombre_de(paracetamol))

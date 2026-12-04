@@ -4561,6 +4561,78 @@ La instalación normal está encendida, con sus datos completos. La unión del P
 
 ---
 
+## Prompt 201 — Usuario
+
+Pregunta para 1. Que necesitamos, solo VirtualBox con una instalacion limpia de ubuntu 24.04 ? Virtual Box pregunta por Python Core Package con win32api bindings,lo necesitamos?
+
+---
+
+## Respuesta 201 — Claude
+
+No hace falta ese componente ni VirtualBox: el equipo ya tiene Hyper-V. Di la lista de lo que pide la parte B de HB-10 y lo que una máquina virtual no puede comprobar.
+
+---
+
+## Prompt 202 — Usuario
+
+Si, prepara los pasos ya inicie la descarga
+
+---
+
+## Respuesta 202 — Claude
+
+Di los pasos para comprobar la descarga, crear la máquina, instalar Ubuntu Server con el disco cifrado y guardar la copia `inicial`.
+
+---
+
+## Prompt 203 — Usuario
+
+oh pero una pregunta esta version server es la 26.04.1 LTS no creo que haya friccion, estas de acuerdo?
+
+---
+
+## Respuesta 203 — Claude
+
+No del todo. La guía y el readme piden la 24.04, y con otra versión no se sabría si un fallo es de los pasos. Recomendé la 24.04.5.
+
+---
+
+## Prompt 204 — Usuario
+
+vamos por la 24.04.5, es la que pedimos, si tenemos tiempo podriamos actualziar la guia a 26.04.1 , de esta manera si mientras probamos la guia algo falla sabremos que son nuestros pasos.
+
+---
+
+## Respuesta 204 — Claude
+
+Lo anoté en los pendientes de HB-10. El CI de `da9f786` pasó completo al primer intento.
+
+---
+
+## Prompt 205 — Usuario
+
+Termine el paso 5, y todo salio como indicaste, esta es mi salida del ultimo comando: […]
+
+---
+
+## Respuesta 205 — Claude
+
+La copia `inicial` quedó guardada. El usuario instaló Docker con el camino C y yo seguí el readme: todo funcionó, con 1426 tests en verde y 1 omitido. De los e2e pasaron 65 y falló 1, el intermitente. Al repetirlo falló 7 de 30 veces, y al esperar el foco pasó 15 de 15. También vi que el instalador deja sin usar la mitad del disco.
+
+---
+
+## Prompt 206 — Usuario
+
+si por favor
+
+---
+
+## Respuesta 206 — Claude
+
+Arreglé el test sin cambiar la aplicación: pasó 30 de 30, y los 66 e2e, en verde. Medí el instante en que falla: unos 21 ms. Una persona no pierde la captura, porque el cursor vuelve al campo cuando ya está listo. El camino C y el espacio del disco quedaron anotados.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

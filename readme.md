@@ -91,7 +91,7 @@ Registro de administración por turno (MAR), alertas de stock mínimo o caducida
 ### **1.4. Instrucciones de instalación:**
 > Documenta de manera precisa las instrucciones para instalar y poner en marcha el proyecto en local (librerías, backend, frontend, servidor, base de datos, migraciones y semillas de datos, etc.)
 
-> **Estado:** pasos comprobados el 3 de diciembre de 2026 en 2 Ubuntu 24.04 limpias sobre WSL: instalación, datos de ejemplo, inicio de sesión, `make test` y `make e2e`. Una usó Docker Desktop, ya instalado (camino B). La otra instaló Docker Engine desde cero, con los comandos del camino C. Falta probar el camino A desde cero y el C en una máquina sin Windows.
+> **Estado:** pasos comprobados el 3 de diciembre de 2026 en 3 Ubuntu 24.04 limpias: instalación, datos de ejemplo, inicio de sesión, `make test` y `make e2e`. Una, sobre WSL, usó Docker Desktop, ya instalado (camino B). Las otras 2 instalaron Docker Engine desde cero (camino C): una sobre WSL y otra en una máquina virtual con Ubuntu Server. Falta probar el camino A desde cero.
 
 **Requisitos:** Git, Docker con Docker Compose v2, `make` y [`mkcert`](https://github.com/FiloSottile/mkcert) (para el HTTPS local). Elige **un** camino:
 
