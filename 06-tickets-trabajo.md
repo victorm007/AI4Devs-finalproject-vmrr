@@ -4887,6 +4887,53 @@ Apliqué en la guía las 3 recomendaciones y las correcciones de la revisión. T
 
 ---
 
+## Prompt 225 — Usuario
+
+prepara los archivos, haz  commit y push, lanza revision acotada a estos arreglos antes de cerrar la guia.
+
+---
+
+## Respuesta 225 — Claude
+
+Hice el commit `1c1e742` con los arreglos y lo subí al PR #3. La revisión acotada fue aprobable, sin bloqueantes ni mayores, con 4 menores y 5 detalles de redacción, y la publiqué en el PR. Las cifras de la suite sí cuadran: 1419 es la corrida sin los tests lentos y 1446 la que los incluye, más 4 tests nuevos. Propuse corregir los menores sin otra revisión y cerrar la guía.
+
+---
+
+## Prompt 226 — Usuario
+
+si, hazlo asi
+
+---
+
+## Respuesta 226 — Claude
+
+Corregí los 4 menores y los detalles, los probé en la copia y cerré la guía.
+
+- **La aclaración de lo no contado** pasó al pie de la hoja, que se repite en cada hoja, con su propio *Scenario*. Los tests de vista lo buscan en el pie, y el e2e la cuenta una vez por hoja.
+- **El delta de OpenSpec:**
+  - El requisito del detalle recupera "si está cerrado" y el "DEBEN" de los campos.
+  - El de la hoja dice "quien inició el conteo".
+  - Es válido y archivable, con 167 *Scenarios* en `conteos`.
+- **Las cifras de la guía** llevan el comando que las produjo.
+- **La limitación de "Contó:"** está en los pendientes ("Sin ticket").
+- **Detalles de redacción:** se corrigieron.
+
+En la copia pasan `conteos`, la integración y los e2e de impresión del conteo y del reporte. El código de la guía coincide línea por línea con la copia. La guía queda cerrada: lo que sigue es implementarla con `implementar-ticket`.
+
+---
+
+## Prompt 227 — Usuario
+
+Gracias, haz commit y push y no implementes. Espera a que te lo indique
+
+---
+
+## Respuesta 227 — Claude
+
+Hice el commit del cierre de la guía de TK-11 y lo subí al PR #3. No empiezo la implementación hasta que lo indiques.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -6380,7 +6427,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-11-conteo-impreso.md`](docs/tickets/TK-11-conteo-impreso.md).
 
-**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las 10 roturas a propósito, todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. Falta cerrar la guía; después, su implementación con `implementar-ticket`.
+**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026**; lo que sigue es su implementación con `implementar-ticket`.
 
 **Contexto.** Al cierre de mes, quien contó y la dirección firman lo que se encontró en el anaquel. HU-05 lo pide en papel, sin una pantalla nueva: la hoja sale del detalle del conteo, con la impresión de HU-04. Desde el 3 de diciembre de 2026 pide además 2 cosas que el sistema aún no hace: un conteo en proceso no se imprime, y lo que nadie contó dice "No se realizó el conteo" con lo registrado al cerrar, también en la pantalla, porque ninguna cantidad se oculta. Con este ticket, HU-05 y EP-04 quedan completas.
 
@@ -6399,7 +6446,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 1. **Lo que nadie contó** (`apps/conteos/selectors.py`, punto 12). `Renglon` suma el campo `no_contado`. En un conteo `CERRADO`, `renglones_del_conteo` agrega los Medicamentos sin renglón con algún Movimiento de la Entidad hasta `cerrado_en`, incluido, con lo registrado al cerrar en `cantidad_sistema`: la suma de lo que llegó menos lo que salió (consulta 2d de la sección 3.3). El estado, el cierre y lo capturado los lee de la base en la misma consulta, no de la instancia ni de una lista leída antes. En proceso, todo sigue como en TK-06: los pendientes, a ciegas.
 2. **La pantalla** (`conteos:detalle`, sin URL nueva). Lo no contado dice "No se realizó el conteo" con "Registradas al cerrar", que se lee en todos los anchos, sin campo (también si otro usuario cierra a media petición), sin lo contado y sin "Registrar baja/entrada". Lo ve también quien no puede ver los Movimientos. La confirmación del cierre cuenta como capturado solo lo que tiene cifra.
-3. **La hoja impresa** (`conteos/_hoja.html`, punto 14). Una tabla solo para imprimir, porque la pantalla es una cuadrícula (ADR-0028), y solo en un conteo cerrado. En `thead`, el encabezado de `_encabezado.html` con el número, la Entidad, el período, el cierre y "Contó:"; la nota, una vez, en el primer renglón; cada renglón con Medicamento, registradas, contadas y la diferencia con signo y palabra, sin color, o "No se realizó el conteo"; si algo no se contó, un renglón que aclara que esas registradas son las del cierre; las firmas "Contó (nombre y firma)" y "Dirección (nombre y firma)" en el último renglón, y el aviso de confidencialidad en `tfoot`.
+3. **La hoja impresa** (`conteos/_hoja.html`, punto 14). Una tabla solo para imprimir, porque la pantalla es una cuadrícula (ADR-0028), y solo en un conteo cerrado. En `thead`, el encabezado de `_encabezado.html` con el número, la Entidad, el período, el cierre y "Contó:"; la nota, una vez, en el primer renglón; cada renglón con Medicamento, registradas, contadas y la diferencia con signo y palabra, sin color, o "No se realizó el conteo"; si algo no se contó, un renglón al pie de cada hoja que aclara que esas registradas son las del cierre; las firmas "Contó (nombre y firma)" y "Dirección (nombre y firma)" en el último renglón, y el aviso de confidencialidad en `tfoot`.
 4. **El botón "Imprimir"** (`data-imprimir`), solo en un conteo cerrado, para los 2 grupos. Todo el detalle va en `d-print-none`.
 5. **Un conteo en proceso no se imprime:** sin botón y sin hoja en el HTML; al imprimirlo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir." (`d-none d-print-block`).
 6. **Las piezas de TK-09:** `_firmas.html` recibe `primera_firma` ("Elaboró (nombre y firma)" por omisión, así el reporte no cambia), y `.fila-entidad` pasa de `impresion.css` a `static/css/reporte.css`, que solo carga el reporte.
@@ -6416,9 +6463,9 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **3.** El instante del cierre cuenta (`fecha_hora <= cerrado_en`), con la misma línea del tiempo del reporte y del historial.
 - **4.** `no_contado` es un concepto nuevo: un pendiente sigue sin lo registrado.
 - **5 y 6.** La hoja solo se dibuja en un conteo cerrado; uno en proceso imprime solo el aviso.
-- **7 a 9.** La nota, una vez; la diferencia en texto, sin color; lo que se registró para resolverla no va en la hoja: está en el historial y en el reporte.
+- **7 a 9.** La nota, una vez; la diferencia en texto, sin color, y lo no contado con su aclaración al pie de cada hoja (8); lo que se registró para resolver una diferencia no va en la hoja: está en el historial y en el reporte.
 - **10 y 11.** `primera_firma` y `reporte.css`.
-- **8, 12 y 13** (decisiones del usuario, 4 de diciembre de 2026): "Registradas al cerrar" se lee también en el escritorio y la hoja aclara esa cifra; "Contó:" es quien inició el conteo, porque no se guarda quién capturó cada renglón; lo registrado al cerrar se ve sin el permiso de ver Movimientos, porque es una cifra que se firma.
+- **12 y 13** (decisiones del usuario, 4 de diciembre de 2026, con la 8): "Contó:" es quien inició el conteo, porque no se guarda quién capturó cada renglón; lo registrado al cerrar se ve sin el permiso de ver Movimientos, porque es una cifra que se firma, y "Registradas al cerrar" se lee también en el escritorio.
 
 **Fuera de alcance:**
 - Guardar lo no contado o cambiar el servicio, los *triggers* o las migraciones de `conteos`.

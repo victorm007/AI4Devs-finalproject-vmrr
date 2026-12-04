@@ -6,9 +6,11 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **cambia** los puntos 12 (los renglones de un conteo cerrado) y 14 (el texto de la primera firma y la hoja de estilos del reporte), y **consume** los puntos 4, 7, 8, 11, 16 y 19.
 
-> ✅ **El código de esta guía ya se ejecutó** el 4 de diciembre de 2026, paso por paso, en una copia limpia de `a23ebd9` con su propia base de pruebas (proyecto de Docker aparte), fuera del repositorio. El rojo del paso 0 y el verde de cada paso salieron como dice la guía: la suite sin los e2e, 1419 en verde y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 %; `conteos/views.py` 99 %, con la línea sin cubrir que ya tenía TK-07); los lentos de `conteos` e `inventario`, 11 en verde 3 veces seguidas; los e2e, 75 en verde con DejaVu Sans; lint, `check` y migraciones sin cambios; y el cambio de OpenSpec de la sección 0.2, válido con `--strict` y archivable, con las 9 specs en verde. Las 10 roturas de la sección 3.5 de entonces hicieron fallar su test. La ejecución corrigió la guía en 6 puntos: los títulos de 3 *Scenarios* de TK-06 se conservan (OpenSpec rechaza renombrarlos), la spec viva tiene 8 *Scenarios* y no 7, el test del N+1 de la hoja compara 2 conteos con diferencia, el ancho de impresión es siempre el de la hoja carta, el `EXPLAIN` de la consulta 2d apaga el *Index Scan* (sin eso falló 1 vez) y el código pasa `ruff format`.
+> ✅ **El código de esta guía ya se ejecutó** el 4 de diciembre de 2026, paso por paso, en una copia limpia de `a23ebd9` con su propia base de pruebas (proyecto de Docker aparte), fuera del repositorio. El rojo del paso 0 y el verde de cada paso salieron como dice la guía: la suite sin los e2e ni los lentos (`make test-ci`), 1419 en verde y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 %; `conteos/views.py` 99 %, con la línea sin cubrir que ya tenía TK-07); los lentos de `conteos` e `inventario`, 11 en verde 3 veces seguidas; los e2e, 75 en verde con DejaVu Sans; lint, `check` y migraciones sin cambios; y el cambio de OpenSpec de la sección 0.2, válido con `--strict` y archivable, con las 9 specs en verde. Las 10 roturas de la sección 3.5 de entonces hicieron fallar su test. La ejecución corrigió la guía en 6 puntos: los títulos de 3 *Scenarios* de TK-06 se conservan (OpenSpec rechaza renombrarlos), la spec viva tiene 8 *Scenarios* y no 7, el test del N+1 de la hoja compara 2 conteos con diferencia, el ancho de impresión es siempre el de la hoja carta, el `EXPLAIN` de la consulta 2d apaga el *Index Scan* (sin eso falló 1 vez) y el código pasa `ruff format`.
 >
-> **Revisión adversarial de `a7523cc` (4 de diciembre de 2026), atendida:** aprobable, sin bloqueantes, con 2 mayores. El delta suma los *Scenarios* de los criterios 10, 12 y 13 de la ficha, y un requisito de integración (mayor 1). Lo capturado se excluye dentro de la consulta de lo no contado, como la consulta 2d del readme, para que un renglón guardado a media petición no salga como no contado (mayor 2). Por decisión del usuario, lo registrado al cerrar se ve sin el permiso de ver Movimientos, "Registradas al cerrar" se lee también en el escritorio, la hoja aclara esa cifra y "Contó:" queda documentado como quien inició el conteo (decisiones 8, 12 y 13). Se suman 4 tests (el cierre a media petición, en la pantalla y en la confirmación; los permisos parciales y lo capturado) y el e2e de lo no contado a 390 px. Todo se volvió a ejecutar en la copia: el rojo del paso 0; el verde, con la suite sin los e2e en 1446 en verde y 1 omitido y 99 % de cobertura (`conteos/selectors.py` 100 %, `conteos/views.py` 99 %); los lentos, 3 veces; los 76 e2e; lint, `check` y migraciones sin cambios; las 3 roturas nuevas, y el cambio de OpenSpec, válido y archivable, con 166 *Scenarios* en `conteos`.
+> **Revisión adversarial de `a7523cc` (4 de diciembre de 2026), atendida:** aprobable, sin bloqueantes, con 2 mayores. El delta suma los *Scenarios* de los criterios 10, 12 y 13 de la ficha, y un requisito de integración (mayor 1). Lo capturado se excluye dentro de la consulta de lo no contado, como la consulta 2d del readme, para que un renglón guardado a media petición no salga como no contado (mayor 2). Por decisión del usuario, lo registrado al cerrar se ve sin el permiso de ver Movimientos, "Registradas al cerrar" se lee también en el escritorio, la hoja aclara esa cifra y "Contó:" queda documentado como quien inició el conteo (decisiones 8, 12 y 13). Se suman 4 tests (el cierre a media petición, en la pantalla y en la confirmación; los permisos parciales y lo capturado) y el e2e de lo no contado a 390 px. Todo se volvió a ejecutar en la copia: el rojo del paso 0; el verde, con la suite sin los e2e, esta vez con los 23 lentos (`dtest -m "not e2e"`), en 1446 en verde y 1 omitido (1419 + 4 tests nuevos + 23 lentos) y 99 % de cobertura (`conteos/selectors.py` 100 %, `conteos/views.py` 99 %); los lentos, 3 veces; los 76 e2e (75 + el caso nuevo a 390 px); lint, `check` y migraciones sin cambios; las 3 roturas nuevas, y el cambio de OpenSpec, válido y archivable, con 166 *Scenarios* en `conteos`.
+>
+> **Revisión acotada de `1c1e742` (4 de diciembre de 2026), atendida:** aprobable, sin bloqueantes ni mayores. La aclaración de lo no contado pasó al pie de la hoja, que se repite en cada hoja; el delta le da su propio *Scenario* (167 en `conteos`), restaura "si está cerrado" y el "DEBEN" de los campos, y el requisito de la hoja dice "quien inició el conteo"; las cifras llevan su comando, y la limitación de "Contó:" está en los pendientes ("Sin ticket"). Se volvió a ejecutar en la copia: `conteos` y la integración, los e2e de impresión del conteo y del reporte, y el cambio de OpenSpec. **Guía cerrada el 4 de diciembre de 2026**: lo que sigue es su implementación con `implementar-ticket`.
 
 **Resultado al terminar:**
 - **"Imprimir" en el detalle de un conteo cerrado,** para los 2 grupos. Abre el diálogo del navegador (`impresion.js`, ADR-0029).
@@ -80,7 +82,7 @@ docker compose exec web fc-match system-ui       # DejaVuSans.ttf
 
 ### Requirement: Hoja impresa del conteo cerrado
 
-Un conteo `CERRADO` DEBE (MUST) ofrecer "Imprimir" a los 2 grupos (ADR-0029). Su hoja DEBE (MUST) ser carta vertical, también desde el celular, sin menú ni botones: en cada hoja, el encabezado (Hogar, número, Entidad, período, cierre y quien contó) y el aviso de confidencialidad; la nota; cada renglón con registradas, contadas y la diferencia con palabra, o "No se realizó el conteo"; y al final las firmas de quien contó y de la dirección. Ninguna cantidad se oculta.
+Un conteo `CERRADO` DEBE (MUST) ofrecer "Imprimir" a los 2 grupos (ADR-0029). Su hoja DEBE (MUST) ser carta vertical, también desde el celular, sin menú ni botones: en cada hoja, el encabezado (Hogar, número, Entidad, período, cierre y quien inició el conteo) y el aviso de confidencialidad; la nota; cada renglón con registradas, contadas y la diferencia con palabra, o "No se realizó el conteo"; y al final las firmas de quien contó y de la dirección. Ninguna cantidad se oculta.
 
 #### Scenario: Imprimir un conteo cerrado (HU-05)
 
@@ -109,6 +111,13 @@ Un conteo `CERRADO` DEBE (MUST) ofrecer "Imprimir" a los 2 grupos (ADR-0029). Su
 
 - **WHEN** imprimo el conteo 1
 - **THEN** el texto de los renglones mide 12 pt y ningún texto de la hoja mide menos de 10.5 pt
+
+#### Scenario: La hoja aclara lo registrado al cerrar (TK-11, decisión 8)
+
+- **GIVEN** el conteo 2 cerrado sin contar Losartán ni Tempra
+- **WHEN** lo imprimo
+- **THEN** cada hoja lleva al pie "En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo."
+- **AND** el conteo 1, en el que todo se contó, no lo lleva
 
 #### Scenario: Lo registrado al cerrar sin permiso de ver Movimientos (TK-11, decisión 13)
 
@@ -219,7 +228,7 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados y, según el estado e
 
 ### Requirement: Pantalla del detalle del conteo
 
-El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, quién contó, la nota y su cierre. En pantalla, cada renglón DEBE (MUST) tener una sola representación, una cuadrícula (ADR-0028); la hoja impresa es aparte. Un pendiente NO DEBE (MUST NOT) mostrar lo registrado; un no contado DEBE (MUST) decir "No se realizó el conteo" con lo registrado al cerrar; un inactivo, "Dado de baja". Los campos, "Agregar" y "Cerrar conteo", solo en `EN_PROCESO` y con su permiso. Sin N+1.
+El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, quién contó, la nota y, si está cerrado, su cierre. Cada renglón DEBE (MUST) tener una sola representación en pantalla, una cuadrícula (ADR-0028). Un pendiente NO DEBE (MUST NOT) mostrar lo registrado; un no contado DEBE (MUST) decir "No se realizó el conteo" con lo registrado al cerrar; un inactivo, "Dado de baja". Los campos, "Agregar" y "Cerrar conteo" DEBEN (MUST) verse solo en `EN_PROCESO` con su permiso. Sin N+1.
 
 <!-- Aquí van los 6 Scenarios que ya tiene, sin cambios. Se agregan: -->
 
@@ -229,7 +238,6 @@ El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, q
 - **WHEN** lo abro
 - **THEN** Losartán dice "No se realizó el conteo" con "Registradas al cerrar: 20", y Tempra con 0, en el escritorio y en el celular, sin desplazamiento horizontal
 - **AND** no tienen campo, ni "Pendiente de contar", ni lo contado, ni "Registrar baja/entrada"
-- **AND** la hoja aclara que, en lo que no se contó, "Registradas" es lo registrado al cerrar
 
 #### Scenario: Un cierre a media petición (TK-11)
 
@@ -304,7 +312,7 @@ Vienen de la sección TK-11 de [`pendientes.md`](pendientes.md). Los atiende tod
 5. **La hoja es una tabla solo para imprimir** (`d-none d-print-table`), porque la pantalla es una cuadrícula (ADR-0028), y solo se dibuja con el conteo cerrado. Todo lo demás del detalle va en un `<div class="d-print-none">`.
 6. **Un conteo en proceso imprime solo el aviso,** con `d-none d-print-block`. No hace falta una regla nueva en `impresion.css`: las clases de impresión de Bootstrap ya son reglas de `@media print`. El detalle carga `impresion.css` en los 2 estados, porque es la hoja que oculta el menú.
 7. **La nota va una vez, en el primer renglón del cuerpo,** no en el encabezado que se repite: puede tener hasta 1000 caracteres y llenaría cada hoja. Sigue en la primera hoja, justo después del encabezado.
-8. **Las columnas:** Medicamento, Registradas, Contadas y Diferencia. La diferencia en texto, con signo y palabra ("−1 · Faltante"), sin color. Lo no contado: "No se realizó el conteo" en las 2 últimas columnas (`colspan="2"`), con lo registrado al cerrar en "Registradas", y antes de las firmas un renglón aclara que, en lo que no se contó, "Registradas" es lo registrado al cerrar: lo contado lleva la foto de cuando se contó. En la pantalla, esa cifra dice "Registradas al cerrar" en todos los anchos (decisión del usuario, 4 de diciembre de 2026).
+8. **Las columnas:** Medicamento, Registradas, Contadas y Diferencia. La diferencia en texto, con signo y palabra ("−1 · Faltante"), sin color. Lo no contado: "No se realizó el conteo" en las 2 últimas columnas (`colspan="2"`), con lo registrado al cerrar en "Registradas", y un renglón del pie, que se repite en cada hoja, aclara que, en lo que no se contó, "Registradas" es lo registrado al cerrar: lo contado lleva la foto de cuando se contó. En la pantalla, esa cifra dice "Registradas al cerrar" en todos los anchos (decisión del usuario, 4 de diciembre de 2026).
 9. **Lo que se registró para resolver las diferencias no va en la hoja.** La hoja es la evidencia de lo que se encontró; los Movimientos, de cómo se resolvió (ADR-0015, consecuencias). Están en el historial y en el reporte mensual.
 10. **`_firmas.html` recibe `primera_firma`.** Por omisión, "Elaboró (nombre y firma)", así el reporte no cambia; el conteo pasa "Contó (nombre y firma)".
 11. **`.fila-entidad` pasa a `static/css/reporte.css`,** que solo carga `reportes/mensual.html`. `impresion.css` queda con lo común a las 2 hojas.
@@ -429,7 +437,7 @@ from apps.expresiones import normalizar
 from apps.inventario.models import Movimiento
 ```
 
-2. **El *docstring* del módulo:** agrega al final un párrafo nuevo (en su propia línea, que no pase de 99 caracteres): "Desde TK-11, un conteo CERRADO lista también lo que nadie contó, con lo registrado al cerrar (consulta 2d)."
+2. **El *docstring* del módulo:** agrega al final un párrafo nuevo, partido en 2 líneas para no pasar de 99 caracteres: "Desde TK-11, un conteo CERRADO lista también lo que nadie contó, con lo registrado al cerrar (consulta 2d)."
 
 3. **`Renglon`, con el concepto nuevo:**
 
@@ -683,7 +691,7 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
   <link rel="stylesheet" href="{% static 'css/reporte.css' %}">
 ```
 
-4. **`conteos/_hoja.html`** (nuevo). Es la tabla del reporte con las columnas del conteo: el encabezado en `thead`, el aviso en `tfoot` y las firmas en el último renglón (punto 14). Si algo no se contó, un renglón antes de las firmas aclara que esas registradas son las del cierre (revisión de `a7523cc`, m5):
+4. **`conteos/_hoja.html`** (nuevo). Es la tabla del reporte con las columnas del conteo: el encabezado en `thead`, el aviso en `tfoot` y las firmas en el último renglón (punto 14). Si algo no se contó, un renglón del pie (`tfoot`, que se repite en cada hoja) aclara que esas registradas son las del cierre (revisiones de `a7523cc`, m5, y de `1c1e742`, menor 2):
 
 ```django
 {% load conteos_extras inventario_extras %}
@@ -732,7 +740,13 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
         </tr>
       {% endwith %}
     {% endfor %}
-    {# Lo contado trae la foto de cuando se contó; lo no contado, lo registrado al cerrar #}
+    <tr>
+      <td colspan="4">{% include "impresion/_firmas.html" with primera_firma="Contó (nombre y firma)" %}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    {# Lo contado trae la foto de cuando se contó; lo no contado, lo registrado al cerrar. En el #}
+    {# pie, para que la aclaración salga en cada hoja, junto a lo que aclara #}
     {% if con_no_contados %}
       <tr>
         <td colspan="4" data-test="aclaracion-no-contado">
@@ -740,11 +754,6 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
         </td>
       </tr>
     {% endif %}
-    <tr>
-      <td colspan="4">{% include "impresion/_firmas.html" with primera_firma="Contó (nombre y firma)" %}</td>
-    </tr>
-  </tbody>
-  <tfoot>
     <tr>
       <td colspan="4">{% include "impresion/_confidencial.html" %}</td>
     </tr>
@@ -802,7 +811,7 @@ e2e e2e/test_conteo_impreso.py e2e/test_reporte.py     # todo en verde
 3. **La revisión a mano** (definición de terminado de HU-05), en Chromium por HTTPS (`make actualizar` antes, por los 2 archivos estáticos):
    1. Como `consulta.demo`, el conteo 1: "Imprimir" abre el diálogo; la vista previa es carta vertical, con la hoja del Scenario y sin el menú.
    2. Como `operador.demo`, el conteo 2 en proceso: sin botón; `Ctrl+P` muestra solo el aviso.
-   3. Cierra el conteo 2 sin contar Losartán ni Tempra: la pantalla dice "No se realizó el conteo" con 20 y 0, y la hoja también.
+   3. Cierra el conteo 2 sin contar Losartán ni Tempra: la pantalla dice "No se realizó el conteo" con "Registradas al cerrar" 20 y 0, en el escritorio y a 390 px, y la hoja también, con la aclaración al pie.
    4. Imprime el conteo 1 desde el celular (o su emulación a 390 px) y desde Firefox.
    5. **Una hoja en papel, en blanco y negro:** las diferencias se leen sin color. Anota el resultado en el PR.
 4. **Documentos, en el commit del ticket:** el avance de la ficha (readme, Ticket 11), el estado de `CLAUDE.md`, `integracion.md` (escenario 14), `pendientes.md` (quita la sección TK-11 y anota lo que quede) y el transcript.
@@ -1004,7 +1013,8 @@ def test_lo_capturado_nunca_sale_como_no_contado(demo):
     # Scenario: Lo capturado nunca sale como no contado (TK-11; revisión de a7523cc, M2). La
     # consulta de lo no contado excluye lo capturado en la base, no con la lista que se leyó
     # antes: un renglón guardado entre la consulta de los capturados y la de lo no contado
-    # (mientras otro usuario cierra) no sale como no contado. Se prueba sin esa lista (sin=[])
+    # (mientras otro usuario cierra) no sale como no contado. Se prueba sin esa lista (sin=[]),
+    # llamando a la función privada a propósito: la carrera no se puede provocar desde fuera
     conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
     registrado = selectors._registrado_al_cerrar(conteo=conteo, sin=[])
     nombres = {demo.med[n].pk: n for n in ("Losartán", "Tempra")}
@@ -1069,9 +1079,10 @@ conteo en proceso no la trae: solo <p data-test="no-se-imprime" class="d-none d-
 
 Cubre los Scenarios del delta openspec/changes/tk-11-conteo-impreso/specs/conteos: "Imprimir un
 conteo cerrado" (lo que se ve sin navegador), "Un conteo en proceso no se imprime", "Lo que nadie
-contó se dice", "Lo que llega después del cierre no sale" (en la pantalla) y "La hoja de un conteo
-cerrado sin N+1", "Un cierre a media petición", "Lo registrado al cerrar sin permiso de ver
-Movimientos", "Las firmas del reporte siguen igual" y "La hoja sin JavaScript ni estilos en línea".
+contó se dice", "La hoja aclara lo registrado al cerrar", "Lo que llega después del cierre no
+sale" (en la pantalla), "La hoja de un conteo cerrado sin N+1", "Un cierre a media petición",
+"Lo registrado al cerrar sin permiso de ver Movimientos", "Las firmas del reporte siguen igual"
+y "La hoja sin JavaScript ni estilos en línea".
 
 Rojo esperado (comprobado en una copia: 11 fallan y 1 pasa): no hay botón ni hoja (uno_solo de
 0 elementos), el aviso no existe, y lo no contado no sale en la pantalla.
@@ -1216,7 +1227,8 @@ def test_la_hoja_del_conteo_1(consulta, demo):
     firmas = dato(tabla, "firmas")
     assert FIRMA in firmas and "Dirección (nombre y firma)" in firmas
     assert "Elaboró" not in firmas
-    assert not buscar(tabla, data_test="aclaracion-no-contado")  # nada sin contar: sin aclaración
+    # Scenario: La hoja aclara lo registrado al cerrar: nada sin contar, sin aclaración
+    assert not buscar(tabla, data_test="aclaracion-no-contado")
     pie = uno_solo(buscar(tabla, "tfoot"))
     assert "Documento confidencial" in texto_de(pie)
     # La pantalla no se imprime, y la hoja no está dentro de ella
@@ -1274,8 +1286,11 @@ def test_lo_que_nadie_conto_se_dice(operador, demo):
         assert dato(tr, "registradas") == registradas
         assert dato(tr, "no-contado") == NO_CONTADO
         assert not buscar(tr, data_test="contadas")
-    # La hoja aclara que esa cifra es la del cierre, no una foto (revisión de a7523cc, m5)
-    assert dato(hoja(raiz), "aclaracion-no-contado") == ACLARACION
+    # Scenario: La hoja aclara lo registrado al cerrar (TK-11, decisión 8)
+    # La hoja aclara que esa cifra es la del cierre, no una foto (revisión de a7523cc, m5), en el
+    # pie, que se repite en cada hoja (revisión de 1c1e742, menor 2)
+    pie = uno_solo(buscar(hoja(raiz), "tfoot"))
+    assert dato(pie, "aclaracion-no-contado") == ACLARACION
     filas = {f.renglon.medicamento.nombre_comercial: f for f in respuesta.context["filas"]}
     for nombre in ("Losartán", "Tempra"):
         assert filas[nombre].renglon.no_contado
@@ -1325,7 +1340,8 @@ def test_la_hoja_sin_n_mas_1(operador, demo):
 def cierre_a_media_peticion(monkeypatch):
     """Otro usuario cierra el conteo 2 después de que la vista lo leyó EN_PROCESO y antes de que
     lea sus renglones: la vista tiene una instancia vieja, que aún deja capturar, y los renglones
-    ya traen lo no contado (la base manda)."""
+    ya traen lo no contado (la base manda). Depende a propósito de que la vista lea el conteo
+    antes que sus renglones: si un día lo releyera, este fixture se ajusta con ella."""
     original = views.renglones_del_conteo
 
     def cerrar_y_leer(*, conteo):
@@ -1594,7 +1610,11 @@ def test_lo_que_nadie_conto_se_dice(pagina_consulta, live_server, demo_e2e, anch
         expect(fila.locator('[data-test="registradas"]')).to_have_text(registradas)
     expect(hoja(pagina).locator(f'[data-medicamento="{ventolin}"]')).to_have_count(0)
     expect(hoja(pagina).locator('[data-test="aclaracion-no-contado"]')).to_be_visible()
-    texto = " ".join(hojas(pagina))
+    # Scenario: La hoja aclara lo registrado al cerrar (TK-11, decisión 8): va en el pie, una vez
+    # en cada hoja, como el aviso de confidencialidad
+    textos = hojas(pagina)
+    assert [t.count("registrado al cerrar el conteo") for t in textos] == [1] * len(textos)
+    texto = " ".join(textos)
     assert texto.count(NO_CONTADO) == 2, texto
     assert "Ventolin" not in texto
     assert "15 de octubre de 2026 a las 19:00" in texto
@@ -1813,7 +1833,7 @@ Anota en el PR cuáles hiciste y qué falló. En la copia de verificación falla
 
 ## 4. Criterios de calidad
 
-- **Solo lee:** ninguna escritura nueva. `git diff` no toca `services.py` ni las migraciones.
+- **Solo lee:** ninguna escritura nueva. `git status --short` no muestra `services.py` ni las migraciones.
 - **La captura a ciegas intacta:** con el conteo `EN_PROCESO`, lo registrado nunca llega a la plantilla (test de la sección 3.1 y los de TK-07 sin cambios).
 - **Sin N+1:** 3 consultas en proceso y 4 cerrado con algo no contado, sin importar cuántos renglones haya.
 - **Sin JavaScript ni estilos en línea** (CSP). `impresion.js` no cambia.

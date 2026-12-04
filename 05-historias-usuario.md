@@ -709,7 +709,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
   4. HB-10, parte B, en el servidor del hogar. Ensayada en una máquina virtual el 3 de diciembre, con el cron de la noche comprobado el 4: falta hacerla en el servidor real.
   5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09: cerrado el mismo día (completa HU-04).
-  6. TK-11 (HU-05), si alcanza: su guía está escrita, probada y revisada; falta cerrarla.
+  6. TK-11 (HU-05), si alcanza: su guía está cerrada; falta implementarla.
   7. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
