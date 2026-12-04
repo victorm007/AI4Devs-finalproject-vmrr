@@ -4633,6 +4633,112 @@ Arreglé el test sin cambiar la aplicación: pasó 30 de 30, y los 66 e2e, en ve
 
 ---
 
+## Prompt 207 — Usuario
+
+1. si, 2. ok
+
+---
+
+## Respuesta 207 — Claude
+
+Hice el commit `7b69a67` y el push, y el CI pasó. Para la parte B de HB-10, di los comandos para volver a la copia `inicial` y agregar 2 discos virtuales de respaldo.
+
+---
+
+## Prompt 208 — Usuario
+
+si, me salio este error:
+hogar@hogar:~$ cd /opt/hogar && make superuser
+docker compose exec web python manage.py createsuperuser
+permission denied while trying to connect to the docker API at unix:///var/run/docker.sock
+make: *** [Makefile:81: superuser] Error 1
+
+---
+
+## Respuesta 208 — Claude
+
+El permiso del grupo `docker` solo aplica en una sesión nueva. La guía lo dice, pero lo omití en los pasos que di. Hay que salir y volver a entrar.
+
+---
+
+## Prompt 209 — Usuario
+
+ahora tengo:
+$ ssh hogar@172.17.56.204
+hogar@172.17.56.204: Permission denied (publickey).
+
+---
+
+## Respuesta 209 — Claude
+
+Es correcto: el servidor ya solo acepta la llave, y al comando le faltaba `-i`. Anoté que la guía diga qué hacer con ese mensaje.
+
+---
+
+## Prompt 210 — Usuario
+
+En A. me pidio nuevamente un passphrase , el que genere
+
+---
+
+## Respuesta 210 — Claude
+
+Es normal: gpg pide la frase para exportar la llave privada y para crear el certificado de revocación.
+
+---
+
+## Prompt 211 — Usuario
+
+Ya puse la frase del disco, pero me pide login
+
+---
+
+## Respuesta 211 — Claude
+
+Es normal: el servidor ya arrancó. Después del reinicio volvieron solos la aplicación, el disco de respaldo, el firewall y las tareas programadas. La IP cambió y el sitio dejó de responder, como advierte la guía. Agregué a la guía lo que encontró el ensayo.
+
+---
+
+## Prompt 212 — Usuario
+
+1. Entendido, dejo prendida el hyper-v con hogar corriendo. 2. Ya corri el comando y elimine el certificado:
+PS F:\> export CAROOT="$HOME/ca-hogar"
+>> mkcert -uninstall
+[…]
+The local CA is now uninstalled from the system trust store(s)! 👋
+
+---
+
+## Respuesta 212 — Claude
+
+El comando corrió en PowerShell, donde `export` no existe. Por eso `mkcert` quitó el certificado de desarrollo, no el del ensayo. Di 2 comandos de PowerShell para reinstalar el de desarrollo y quitar el del ensayo por su huella.
+
+---
+
+## Prompt 213 — Usuario
+
+corri el comando de powershell, ahora corro el de la terminal
+
+---
+
+## Respuesta 213 — Claude
+
+Comprobé que ya estaba bien: el certificado de desarrollo instalado y el del ensayo quitado. Pedí no correr nada más.
+
+---
+
+## Prompt 214 — Usuario
+
+si, haz commit y push
+
+---
+
+## Respuesta 214 — Claude
+
+Hice el commit y el push de la guía de HB-10, los pendientes y este registro.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

@@ -24,6 +24,8 @@
 > **Verificado el 2026-11-26.** Se copió el código de esta guía a archivos temporales en Windows (Git Bash), con PostgreSQL 17 en Docker. El resultado está en la sección 3.4, y lo que no se pudo probar, en la sección 0.5.
 >
 > **Parte A ejecutada el 2026-11-30** (cambio de OpenSpec `hb-10-parte-a-respaldos`). El código de los pasos 2 a 4 de esta guía es ya el del repositorio. Lo que cambió respecto de la referencia, y por qué, está en la sección 3.5; lo que queda para las partes B y C, en la sección 0.5.
+>
+> **Parte B ensayada el 2026-12-03** en una máquina virtual de Hyper-V con Ubuntu Server 24.04.5, 2 discos virtuales y la red de prueba de Hyper-V: pasos 7 a 13, la restauración desde los 2 discos y un reinicio. Todo funcionó. El ensayo agregó 4 cosas a esta guía: usar todo el disco (paso 7.1), qué hacer si SSH rechaza la llave (paso 7.4), la rama mientras `main` no tenga el `Makefile` (paso 8) y la partición de un disco nuevo (pasos 12.2 y 12.7). Sin probar: el celular, el desbloqueo por SSH, un `POST` directo de un usuario de *Solo lectura* y el cron de la noche. Tras el reinicio, la red de prueba cambió la IP y el sitio dejó de responder, como advierte el paso 9: la reserva del paso 7.2 es obligatoria.
 
 ---
 
@@ -719,6 +721,13 @@ Haz esta parte con quien administrará el servidor. En los ejemplos, el usuario 
    sudo chown hogar:hogar ~/luks-cabecera-hogar.img    # la crea root, y sin esto el scp no la puede leer
    ```
 
+   **Usa todo el disco.** El instalador deja `/` en la mitad del espacio cifrado. En el ensayo, de 60.9 GB, `/` tenía 30.5. Dale el resto:
+
+   ```bash
+   sudo lvextend -l +100%FREE -r /dev/ubuntu-vg/ubuntu-lv
+   df -h /                              # casi todo el disco
+   ```
+
    Después del paso 7.4, cópiala a las 2 memorias USB de resguardo desde la PC del Administrador (`scp hogar@192.168.1.50:luks-cabecera-hogar.img /e/ && cp /e/luks-cabecera-hogar.img /f/`; `/e/` y `/f/` son las 2 memorias en Git Bash) y bórrala del servidor (`rm ~/luks-cabecera-hogar.img`). Sola no abre el disco: hace falta la frase. Si algún día cambias la frase (`sudo cryptsetup luksChangeKey /dev/sda3`), rehaz la copia: la de las memorias conserva la frase vieja.
 
    **Opcional: desbloqueo por SSH.** Sin él, tras cada corte de luz alguien escribe la frase en el teclado del servidor. Con `dropbear-initramfs`, el Administrador la escribe desde su PC. Hazlo después del paso 7.4, porque usa su llave, y compruébalo al ejecutar el ticket:
@@ -763,6 +772,8 @@ Haz esta parte con quien administrará el servidor. En los ejemplos, el usuario 
    ```
 
    Antes de cerrar esta sesión, abre otra terminal y comprueba que `ssh hogar@192.168.1.50` sigue entrando.
+
+   Desde ahora, el servidor solo acepta llaves. Si responde `Permission denied (publickey)`, `ssh` no encontró la llave: si no es la de siempre (`~/.ssh/id_ed25519`), indícala con `ssh -i <ruta-de-la-llave> hogar@192.168.1.50`.
 
 5. **Firewall:**
 
@@ -809,6 +820,8 @@ Si el repositorio es público, clónalo por HTTPS:
 ```bash
 git clone https://github.com/victorm007/AI4Devs-finalproject-vmrr.git /opt/hogar
 ```
+
+Mientras el PR #3 no se una a `main`, `main` no tiene el `Makefile`. Hasta entonces, después de clonar: `cd /opt/hogar && git checkout final-project-vmrr`.
 
 Si es privado, en vez de ese `git clone`, usa una *deploy key* de solo lectura:
 
@@ -977,6 +990,8 @@ gpg --import ~/respaldos-hogar.pub.asc && rm ~/respaldos-hogar.pub.asc
 # En .env: RESPALDO_DESTINATARIO=<la huella del paso 1, sin espacios>
 
 lsblk -f                                          # identifica el disco externo y su UUID (por ejemplo, sdb1)
+# Si el disco no tiene partición (lsblk muestra sdb, pero no sdb1), créala. Borra todo lo que tenga:
+#   sudo parted -s /dev/sdb mklabel gpt mkpart respaldos ext4 0% 100% && sudo udevadm settle
 sudo mkfs.ext4 -L respaldos /dev/sdb1             # SOLO si es nuevo: borra todo lo que tenga
 sudo mkdir -p /mnt/respaldos
 echo "UUID=<uuid-del-disco> /mnt/respaldos ext4 defaults,nofail,x-systemd.device-timeout=10s 0 2" | sudo tee -a /etc/fstab
@@ -1041,6 +1056,7 @@ El respaldo viaja descifrado por el túnel SSH, que va cifrado, y no se escribe 
 **7. El disco que se guarda fuera del hogar.** Prepáralo como el otro, pero **sin** agregarlo a `/etc/fstab`: se conecta solo una vez al mes. Debe ser del usuario `hogar`, porque la restauración tras una falla (sección 8.4) lo lee sin `sudo`:
 
 ```bash
+# Sin partición (sdc, pero no sdc1): sudo parted -s /dev/sdc mklabel gpt mkpart respaldos-fuera ext4 0% 100% && sudo udevadm settle
 sudo mkfs.ext4 -L respaldos-fuera /dev/sdc1          # SOLO si es nuevo: borra todo lo que tenga
 sudo mkdir -p /mnt/respaldos-fuera && sudo mount /dev/sdc1 /mnt/respaldos-fuera
 sudo chown hogar:hogar /mnt/respaldos-fuera          # queda guardado en el disco: basta una vez
@@ -1944,7 +1960,7 @@ Instálale `rootCA.pem` de la CA del hogar (paso 9) y crea su usuario en `/admin
 
 ### 8.7 Actualizaciones de seguridad
 
-- **Ubuntu:** `unattended-upgrades` instala los parches solo. Una vez al mes, `sudo apt full-upgrade`, y `sudo reboot` si lo pide (`/var/run/reboot-required`). Tras el reinicio, el servidor espera la frase de LUKS (sección 8.9), y después los contenedores arrancan solos (`restart: unless-stopped`).
+- **Ubuntu:** `unattended-upgrades` instala los parches solo. Una vez al mes, `sudo apt full-upgrade`, y `sudo reboot` si lo pide (`/var/run/reboot-required`). Tras el reinicio, el servidor espera la frase de LUKS (sección 8.9), y después los contenedores arrancan solos (`restart: unless-stopped`). Al entrar por SSH, Ubuntu ofrece pasar a la versión siguiente (`do-release-upgrade`): **no lo hagas en el servidor.** Primero hay que probar la guía en esa versión (`docs/tickets/pendientes.md`).
 - **nginx:** su versión es fija (ADR-0026). Cada 3 meses, revisa la estable vigente y súbela con un PR que cambie la etiqueta en `docker-compose.yml` y en el readme (sección 2.4.1).
 - **Dependencias de Python:** cada 3 meses, `docker run --rm -v "$PWD/app:/app" python:3.12-slim sh -c "pip install -q pip-audit && pip-audit -r /app/requirements.txt"` (readme, sección 2.5). Lo que reporte se corrige con un PR, no en el servidor.
 
