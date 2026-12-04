@@ -584,7 +584,7 @@ Corregí la fila de TK-09 en `docs/tickets/pendientes.md`. Ahora pide decidir en
 | # | Historia | Valor inmediato | Prioridad | Puntos |
 |---|---|---|---|---|
 | HU-04 | Reporte mensual para la dirección, en pantalla e imprimible | El corte del mes, firmado, explica en qué se fue cada dosis: consumo, merma, caducidad o rotura | *Should* | 6 |
-| HU-05 | Imprimir un conteo cerrado | Lo que se encontró en el anaquel queda archivado en papel, firmado por quien contó | *Could* | 2 |
+| HU-05 | Imprimir un conteo cerrado | Lo que se encontró en el anaquel queda archivado en papel, firmado por quien contó | *Could* | 3 |
 
 **Habilitadores** (necesarios, pero sin valor por sí solos, así que no se cuentan como historias principales): inicio de sesión con los 2 niveles de acceso, catálogo de medicamentos y alta de residentes. En el MVP se operan desde el panel `/admin/` de Django (ver más abajo).
 
@@ -599,9 +599,9 @@ Las épicas agrupan el trabajo por objetivo de negocio. Cada una reúne funciona
 | **EP-01** · Configuración base: catálogo, entidades y usuarios | 1, 2 y 7 | Habilitadores en `/admin/` | HB-01 a HB-06 y HB-08 a HB-10 | 26 | Must (habilitadora) | 1–2 (HB-10: 6) |
 | **EP-02** · Registro de movimientos de inventario | 3 y 8 | HU-01 | TK-01, TK-02 y TK-04 | 15 | Must | 3–4 |
 | **EP-03** · Consulta y filtrado de existencias | 5 (y 1 y 3) | HU-02 | TK-03, TK-05 y TK-10 | 6 | Must | 4–5 |
-| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 18 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
+| **EP-04** · Conteos físicos y reportes para la dirección | 6 | HU-03, HU-04 y HU-05 | TK-06, TK-07, TK-08, TK-09 y TK-11 | 19 | Must (HU-03), *Should* (HU-04), *Could* (HU-05) | 5–6 |
 | **EP-05** · Pautas de los residentes | 4 | Pantallas de pautas (historia por definir) | HB-07 (solo el esquema) | 2, más las pantallas sin estimar | *Could* (el esquema es Must: lo usa el mock) | 2 |
-| **Total** | | | | **67** | | |
+| **Total** | | | | **68** | | |
 
 **EP-01 · Configuración base: catálogo, entidades y usuarios**
 - **Objetivo:** dejar listos y mantenibles los elementos estructurales del sistema: medicamentos, residentes, el Hogar y el control de acceso. No entrega valor por sí sola, pero todas las demás épicas dependen de ella.
@@ -694,22 +694,22 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 | 5–6 | **HU-03** (servicio del conteo, captura, diferencias y cierre) | 10 |
 | 6 | **HB-10**: despliegue en el servidor del hogar, respaldos y demo local; pruebas de extremo a extremo. La parte A va antes del backlog, la B después de lo *Must* y la C al final | 5 |
 | 6 | **HU-04** (*Should*): reporte mensual en pantalla e imprimible, mientras corre la primera noche del cron en el servidor | 6 |
-| 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 2 |
+| 6 | **HU-05** (*Could*): conteo cerrado impreso, si alcanza | 3 |
 
-**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 67 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 2 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
+**Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 68 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 3 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
 **Avance al 3 de diciembre de 2026:**
 - **Terminado:** 19 tickets (HB-01 a HB-09 y TK-01 a TK-10), con 60 puntos. HU-02 y HU-04 están completas.
-- **Pendiente:** 2 tickets con 7 puntos (5 sin HU-05): HB-10, con su parte A ya hecha, y TK-11.
-- **Ritmo:** del 1 al 3 de diciembre se terminaron 5 tickets, TK-07, TK-05, TK-10, TK-08 y TK-09, con 14 puntos: casi 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 18 puntos en los 4 días que quedan (del 4 al 7 de diciembre), contra 7 pendientes. El plan tiene margen, aunque TK-11 se vuelva a estimar (`docs/tickets/pendientes.md`).
+- **Pendiente:** 2 tickets con 8 puntos (5 sin HU-05): HB-10, con sus partes A hecha y B ensayada, y TK-11, con su guía escrita el 4 de diciembre.
+- **Ritmo:** del 1 al 3 de diciembre se terminaron 5 tickets, TK-07, TK-05, TK-10, TK-08 y TK-09, con 14 puntos: casi 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 18 puntos en los 4 días que quedan (del 4 al 7 de diciembre), contra 8 pendientes. El plan tiene margen, también con TK-11 estimado de nuevo en 3 puntos (eran 2) al escribir su guía.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
   1. HB-10, parte A: hecha el 30 de noviembre, con el *job* `respaldos` en verde. El ticket se cierra con las partes B y C.
   2. TK-07: cerrado el 1 de diciembre (cierra HU-03).
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
-  4. HB-10, parte B, en el servidor del hogar.
+  4. HB-10, parte B, en el servidor del hogar. Ensayada en una máquina virtual el 3 de diciembre, con el cron de la noche comprobado el 4: falta hacerla en el servidor real.
   5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09: cerrado el mismo día (completa HU-04).
-  6. TK-11 (HU-05), si alcanza.
+  6. TK-11 (HU-05), si alcanza: su guía está escrita.
   7. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
@@ -1158,7 +1158,7 @@ Escenario: La API devuelve lo mismo que la pantalla
 |---|---|
 | Épica | EP-04 · Conteos físicos y reportes para la dirección |
 | Prioridad | *Could* |
-| Estimación | 2 puntos (TK-11) |
+| Estimación | 3 puntos (TK-11) |
 | Funcionalidades | 6 (inventario físico) de la sección 1.2 |
 | Depende de | HU-03 (pantalla del conteo, TK-07) y HU-04 (hoja de estilos de impresión, TK-09) |
 | Módulo | `conteos` (plantilla del detalle del conteo) |

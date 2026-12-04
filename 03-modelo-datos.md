@@ -807,6 +807,17 @@ FROM movimiento
 WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
   AND medicamento_id = :medicamento_id
   AND fecha_hora >= :periodo_inicio AND fecha_hora < :periodo_fin + 1;
+
+-- d) Lo registrado al cerrar lo que nadie contó (conteo cerrado, HU-05; TK-11): por Medicamento
+--    sin renglón, lo que llegó menos lo que salió hasta el cierre, incluido. Lo que llega
+--    después del cierre no sale
+SELECT medicamento_id,
+       SUM(CASE WHEN entidad_destino_id = :entidad_id THEN cantidad ELSE -cantidad END) AS registrado
+FROM movimiento
+WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
+  AND fecha_hora <= (SELECT cerrado_en FROM conteo_fisico WHERE id = :conteo_id AND estado = 'CERRADO')
+  AND medicamento_id NOT IN (SELECT medicamento_id FROM detalle_conteo WHERE conteo_id = :conteo_id)
+GROUP BY medicamento_id;
 ```
 
 | Índice | Tabla | Definición | Para qué |
@@ -816,8 +827,8 @@ WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
 | `ix_detalle_con_diferencia` | `detalle_conteo` | `(medicamento_id) WHERE diferencia <> 0` | Consulta b: solo los renglones con diferencias; índice muy pequeño |
 | `ix_conteo_entidad_periodo` | `conteo_fisico` | `(entidad_id, periodo_fin DESC)` | Conteos de un residente o del Hogar, del más reciente al más antiguo |
 | `uq_conteo_en_proceso` | `conteo_fisico` | `UNIQUE (entidad_id) WHERE estado = 'EN_PROCESO'` | Integridad: un solo conteo en proceso por entidad (HU-03). Lo crea TK-06; el servicio lo valida antes con `CONTEO_EN_PROCESO`, y con el mismo índice busca el conteo abierto de la entidad. No duplica `ix_conteo_entidad_periodo`: es parcial |
-| `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consulta c (salidas). Parcial: excluye las entradas, que no tienen origen |
-| `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consulta c (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
+| `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consultas c y d (salidas). Parcial: excluye las entradas, que no tienen origen |
+| `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consultas c y d (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
 | `ix_movimiento_med_fecha` | `movimiento` | `(medicamento_id, fecha_hora)` | Historial (kárdex) de un medicamento en todas las entidades |
 | `brin_movimiento_fecha` | `movimiento` | `BRIN (fecha_hora)` | Reporte mensual por rango de fechas. `movimiento` solo recibe inserciones en orden cronológico, el caso ideal para BRIN: el índice ocupa unos KB |
 
