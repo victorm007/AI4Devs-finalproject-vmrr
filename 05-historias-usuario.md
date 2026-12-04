@@ -698,9 +698,9 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Riesgo del plan:** con la habilitación detallada en tickets, el MVP suma 68 puntos (sección 6), unos 11 por semana, y las semanas 1 y 2 quedan por encima de ese ritmo. El margen está en la semana 6, que también lleva HB-10 (5 puntos). Si algo se retrasa, primero pasa a la siguiente iteración HU-05 (*Could*, 3 puntos) y después HU-04 (*Should*, 6). Las 3 historias *Must* y el despliegue no se recortan. HB-10 queda en la ruta crítica de esa última semana: su parte A (scripts y ensayo) estaba prevista en cuanto TK-01 estuviera en `main`; no se adelantó, y se hizo el 30 de noviembre, antes de TK-07 (sección 6, "Orden de ejecución", paso 5). La parte B necesita una noche de cron para su último criterio.
 
-**Avance al 3 de diciembre de 2026:**
+**Avance al 4 de diciembre de 2026:**
 - **Terminado:** 19 tickets (HB-01 a HB-09 y TK-01 a TK-10), con 60 puntos. HU-02 y HU-04 están completas.
-- **Pendiente:** 2 tickets con 8 puntos (5 sin HU-05): HB-10, con sus partes A hecha y B ensayada, y TK-11, con su guía escrita el 4 de diciembre.
+- **Pendiente:** 2 tickets con 8 puntos (5 sin HU-05): HB-10, con sus partes A hecha y B ensayada, y TK-11, con su guía escrita, probada en una copia y revisada el 4 de diciembre.
 - **Ritmo:** del 1 al 3 de diciembre se terminaron 5 tickets, TK-07, TK-05, TK-10, TK-08 y TK-09, con 14 puntos: casi 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 18 puntos en los 4 días que quedan (del 4 al 7 de diciembre), contra 8 pendientes. El plan tiene margen, también con TK-11 estimado de nuevo en 3 puntos (eran 2) al escribir su guía.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
@@ -709,7 +709,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
   4. HB-10, parte B, en el servidor del hogar. Ensayada en una máquina virtual el 3 de diciembre, con el cron de la noche comprobado el 4: falta hacerla en el servidor real.
   5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09: cerrado el mismo día (completa HU-04).
-  6. TK-11 (HU-05), si alcanza: su guía está escrita.
+  6. TK-11 (HU-05), si alcanza: su guía está escrita, probada y revisada; falta cerrarla.
   7. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.

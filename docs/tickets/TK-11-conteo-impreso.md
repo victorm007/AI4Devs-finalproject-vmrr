@@ -6,7 +6,9 @@
 >
 > **Integración** (readme, sección 6, "Puntos de integración"): este ticket **cambia** los puntos 12 (los renglones de un conteo cerrado) y 14 (el texto de la primera firma y la hoja de estilos del reporte), y **consume** los puntos 4, 7, 8, 11, 16 y 19.
 
-> ✅ **El código de esta guía ya se ejecutó** el 4 de diciembre de 2026, paso por paso, en una copia limpia de `a23ebd9` con su propia base de pruebas (proyecto de Docker aparte), fuera del repositorio. El rojo del paso 0 y el verde de cada paso salieron como dice la guía: la suite sin los e2e, 1419 en verde y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 %; `conteos/views.py` 99 %, con la línea sin cubrir que ya tenía TK-07); los lentos de `conteos` e `inventario`, 11 en verde 3 veces seguidas; los e2e, 75 en verde con DejaVu Sans; lint, `check` y migraciones sin cambios; y el cambio de OpenSpec de la sección 0.2, válido con `--strict` y archivable, con las 9 specs en verde. Las 10 roturas de la sección 3.5 hicieron fallar su test. La ejecución corrigió la guía en 6 puntos: los títulos de 3 *Scenarios* de TK-06 se conservan (OpenSpec rechaza renombrarlos), la spec viva tiene 8 *Scenarios* y no 7, el test del N+1 de la hoja compara 2 conteos con diferencia, el ancho de impresión es siempre el de la hoja carta, el `EXPLAIN` de la consulta 2d apaga el *Index Scan* (sin eso falló 1 vez) y el código pasa `ruff format`.
+> ✅ **El código de esta guía ya se ejecutó** el 4 de diciembre de 2026, paso por paso, en una copia limpia de `a23ebd9` con su propia base de pruebas (proyecto de Docker aparte), fuera del repositorio. El rojo del paso 0 y el verde de cada paso salieron como dice la guía: la suite sin los e2e, 1419 en verde y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 %; `conteos/views.py` 99 %, con la línea sin cubrir que ya tenía TK-07); los lentos de `conteos` e `inventario`, 11 en verde 3 veces seguidas; los e2e, 75 en verde con DejaVu Sans; lint, `check` y migraciones sin cambios; y el cambio de OpenSpec de la sección 0.2, válido con `--strict` y archivable, con las 9 specs en verde. Las 10 roturas de la sección 3.5 de entonces hicieron fallar su test. La ejecución corrigió la guía en 6 puntos: los títulos de 3 *Scenarios* de TK-06 se conservan (OpenSpec rechaza renombrarlos), la spec viva tiene 8 *Scenarios* y no 7, el test del N+1 de la hoja compara 2 conteos con diferencia, el ancho de impresión es siempre el de la hoja carta, el `EXPLAIN` de la consulta 2d apaga el *Index Scan* (sin eso falló 1 vez) y el código pasa `ruff format`.
+>
+> **Revisión adversarial de `a7523cc` (4 de diciembre de 2026), atendida:** aprobable, sin bloqueantes, con 2 mayores. El delta suma los *Scenarios* de los criterios 10, 12 y 13 de la ficha, y un requisito de integración (mayor 1). Lo capturado se excluye dentro de la consulta de lo no contado, como la consulta 2d del readme, para que un renglón guardado a media petición no salga como no contado (mayor 2). Por decisión del usuario, lo registrado al cerrar se ve sin el permiso de ver Movimientos, "Registradas al cerrar" se lee también en el escritorio, la hoja aclara esa cifra y "Contó:" queda documentado como quien inició el conteo (decisiones 8, 12 y 13). Se suman 4 tests (el cierre a media petición, en la pantalla y en la confirmación; los permisos parciales y lo capturado) y el e2e de lo no contado a 390 px. Todo se volvió a ejecutar en la copia: el rojo del paso 0; el verde, con la suite sin los e2e en 1446 en verde y 1 omitido y 99 % de cobertura (`conteos/selectors.py` 100 %, `conteos/views.py` 99 %); los lentos, 3 veces; los 76 e2e; lint, `check` y migraciones sin cambios; las 3 roturas nuevas, y el cambio de OpenSpec, válido y archivable, con 166 *Scenarios* en `conteos`.
 
 **Resultado al terminar:**
 - **"Imprimir" en el detalle de un conteo cerrado,** para los 2 grupos. Abre el diálogo del navegador (`impresion.js`, ADR-0029).
@@ -64,7 +66,7 @@ docker compose exec web fc-match system-ui       # DejaVuSans.ttf
 ```
 
 **Cambio de OpenSpec** (`implementar-ticket`): `tk-11-conteo-impreso`, con la línea `**Historia:** HU-05 · **Ticket:** TK-11 · **Épica:** EP-04`. Una sola *capability*, `conteos`:
-- **ADDED:** "Hoja impresa del conteo cerrado" y "Un conteo en proceso no se imprime".
+- **ADDED:** "Hoja impresa del conteo cerrado", "Un conteo en proceso no se imprime" e "Integración de la hoja impresa con el inventario" (el escenario 14).
 - **MODIFIED:** "Renglones del conteo a ciegas" (TK-06) y "Pantalla del detalle del conteo" (TK-07). **Copia los *Scenarios* que ya tienen** (8 y 6): un bloque `MODIFIED` reemplaza el requisito completo. Abajo están los que cambian y los nuevos; los demás van igual que en `openspec/specs/conteos/spec.md`. **Un *Scenario* que cambia conserva su título** aunque cambie su contenido: OpenSpec 2.1.0 rechaza un `MODIFIED` que omite un *Scenario* de la spec viva, y un título nuevo cuenta como omitir el viejo (comprobado en la copia: "omits scenario(s) the current spec still has").
 
 `reportes` no cambia de comportamiento: la firma del reporte sigue diciendo "Elaboró", y la regla de `.fila-entidad` solo cambia de archivo (decisiones 10 y 11). Sus tests lo vigilan.
@@ -108,6 +110,26 @@ Un conteo `CERRADO` DEBE (MUST) ofrecer "Imprimir" a los 2 grupos (ADR-0029). Su
 - **WHEN** imprimo el conteo 1
 - **THEN** el texto de los renglones mide 12 pt y ningún texto de la hoja mide menos de 10.5 pt
 
+#### Scenario: Lo registrado al cerrar sin permiso de ver Movimientos (TK-11, decisión 13)
+
+- **GIVEN** un usuario con solo el permiso de ver conteos, sin `inventario.view_movimiento`
+- **AND** el conteo 2 cerrado sin contar Losartán
+- **WHEN** lo abro
+- **THEN** veo "Imprimir", y Losartán con 20 registradas al cerrar en la pantalla y en la hoja
+- **AND** no veo "Movimientos del período"
+
+#### Scenario: Las firmas del reporte siguen igual (TK-11, decisión 10)
+
+- **WHEN** abro el reporte mensual de septiembre de 2026
+- **THEN** su firma sigue diciendo "Elaboró (nombre y firma)", no "Contó (nombre y firma)"
+- **AND** la página carga `impresion.css` y `reporte.css`
+
+#### Scenario: La hoja sin JavaScript ni estilos en línea (TK-11)
+
+- **WHEN** abro el conteo 1 cerrado, con su hoja y su botón
+- **THEN** la página no tiene *scripts* en línea, `<style>`, atributos `style` ni `on*`
+- **AND** ningún `id` se repite
+
 ### Requirement: Un conteo en proceso no se imprime
 
 Un conteo `EN_PROCESO` NO DEBE (MUST NOT) ofrecer "Imprimir", y si se imprime desde el navegador, la hoja DEBE (MUST) llevar solo "Este conteo no está cerrado: no se puede imprimir.", sin encabezado, renglones, cantidades ni firmas. El HTML de un conteo en proceso NO DEBE (MUST NOT) traer la hoja.
@@ -118,6 +140,19 @@ Un conteo `EN_PROCESO` NO DEBE (MUST NOT) ofrecer "Imprimir", y si se imprime de
 - **THEN** no veo el botón "Imprimir"
 - **AND** si lo imprimo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir."
 - **AND** no lleva encabezado, renglones, cantidades ni firmas
+
+### Requirement: Integración de la hoja impresa con el inventario
+
+El cierre desde la pantalla del conteo y una entrada posterior desde el formulario de TK-04 DEBEN (MUST) dejar en la pantalla y en la hoja lo que nadie contó, sin lo que llegó después del cierre, y `v_conciliacion_existencia` vacía: el conteo no ajusta (ADR-0015) (escenario 14 de la prueba de integración).
+
+#### Scenario: Del cierre a la hoja impresa (integración, escenario 14)
+
+- **GIVEN** que "operador.demo" cerró el conteo 2 desde su pantalla sin contar Losartán ni Tempra
+- **AND** que después registró en el formulario una entrada de 2 Ventolin al Hogar
+- **WHEN** "consulta.demo" abre el conteo 2
+- **THEN** Losartán (20) y Tempra (0) dicen "No se realizó el conteo" en la pantalla y en la hoja
+- **AND** Ventolin no sale, aunque la pantalla de Existencias ya lo muestra
+- **AND** `v_conciliacion_existencia` queda vacía
 
 ## MODIFIED Requirements
 
@@ -130,7 +165,7 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados y, según el estado e
      "Los pendientes de un residente egresado", "Consultar un conteo cerrado" y "Los renglones
      capturados usan uq_detalle_conteo". Los otros 3 cambian de contenido, no de título (abajo):
      OpenSpec 2.1.0 no deja quitar un Scenario en un MODIFIED, y renombrarlo cuenta como quitarlo.
-     Después, los 4 nuevos. -->
+     Después, los 5 nuevos. -->
 
 #### Scenario: Un conteo cerrado no muestra pendientes (TK-06, criterio 13)
 
@@ -170,6 +205,12 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados y, según el estado e
 - **WHEN** lo cierro y consulto sus renglones
 - **THEN** Exelon no contado tiene 3 registradas (30 − 27) y Paracetamol 14 (20 recibidas − 6)
 
+#### Scenario: Lo capturado nunca sale como no contado (TK-11)
+
+- **GIVEN** el conteo 2 cerrado, con Aspirina Protect, Omeprazol y Paracetamol capturados
+- **WHEN** se consulta lo no contado sin la lista de los capturados que se leyó antes
+- **THEN** solo salen Losartán (20) y Tempra (0): lo capturado se excluye en la base, en la misma consulta
+
 #### Scenario: Lo no contado usa los índices de la Entidad (consulta 2d; TK-11)
 
 - **GIVEN** los recorridos secuenciales desalentados
@@ -178,7 +219,7 @@ Los renglones de un conteo DEBEN (MUST) ser los capturados y, según el estado e
 
 ### Requirement: Pantalla del detalle del conteo
 
-El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, quién contó, la nota y, si está cerrado, su cierre. Cada renglón DEBE (MUST) ser una cuadrícula (ADR-0028); un pendiente NO DEBE (MUST NOT) mostrar lo registrado, un no contado DEBE (MUST) decir "No se realizó el conteo" con lo registrado al cerrar, y un Medicamento inactivo lleva "Dado de baja". Los campos, "Agregar" y "Cerrar conteo", solo con el conteo `EN_PROCESO` y su permiso. Sin N+1.
+El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, quién contó, la nota y su cierre. En pantalla, cada renglón DEBE (MUST) tener una sola representación, una cuadrícula (ADR-0028); la hoja impresa es aparte. Un pendiente NO DEBE (MUST NOT) mostrar lo registrado; un no contado DEBE (MUST) decir "No se realizó el conteo" con lo registrado al cerrar; un inactivo, "Dado de baja". Los campos, "Agregar" y "Cerrar conteo", solo en `EN_PROCESO` y con su permiso. Sin N+1.
 
 <!-- Aquí van los 6 Scenarios que ya tiene, sin cambios. Se agregan: -->
 
@@ -186,8 +227,16 @@ El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, q
 
 - **GIVEN** que el conteo 2 del Hogar se cerró sin contar Losartán ni Tempra
 - **WHEN** lo abro
-- **THEN** Losartán dice "No se realizó el conteo" con "Registradas al cerrar: 20", y Tempra con 0
+- **THEN** Losartán dice "No se realizó el conteo" con "Registradas al cerrar: 20", y Tempra con 0, en el escritorio y en el celular, sin desplazamiento horizontal
 - **AND** no tienen campo, ni "Pendiente de contar", ni lo contado, ni "Registrar baja/entrada"
+- **AND** la hoja aclara que, en lo que no se contó, "Registradas" es lo registrado al cerrar
+
+#### Scenario: Un cierre a media petición (TK-11)
+
+- **GIVEN** una pantalla que leyó el conteo 2 `EN_PROCESO`, y otro usuario que lo cierra antes de que lea sus renglones, sin contar Losartán ni Tempra
+- **WHEN** se dibuja el detalle o la confirmación del cierre
+- **THEN** Losartán y Tempra salen como no contados, sin campo
+- **AND** la confirmación cuenta como contados solo los 3 que tienen cifra
 
 #### Scenario: La hoja de un conteo cerrado sin N+1 (TK-11)
 
@@ -204,8 +253,8 @@ Vienen de la sección TK-11 de [`pendientes.md`](pendientes.md). Los atiende tod
 | 1. `_firmas.html` dice "Elaboró", y HU-05 pide la firma de quien contó | **Se atiende:** la pieza recibe `primera_firma`, con "Elaboró (nombre y firma)" por omisión, y el conteo pasa "Contó (nombre y firma)" (decisión 10). Un test comprueba que el reporte sigue diciendo "Elaboró" |
 | 2. Un conteo `EN_PROCESO` no se imprime; el navegador no se puede bloquear | **Se atiende** con las clases de impresión de Bootstrap (`d-print-none` y `d-print-block`), que son reglas de `@media print`, y un e2e que lee el PDF: su único texto es el aviso (decisión 6) |
 | 3. "No se realizó el conteo" en lo que nadie contó, también en la pantalla, con lo registrado al cerrar, calculado con los Movimientos | **Se atiende:** `renglones_del_conteo` suma los no contados de un conteo `CERRADO` (decisiones 1 a 4), con sus tests y su `EXPLAIN` |
-| 4. El riesgo de que un Medicamento que llega después del cierre salga como no contado | **Se atiende:** la lista sale de los Movimientos hasta `cerrado_en`, no de las Existencias de hoy (decisión 2). El criterio del usuario ("al cierre de mes se cierra con lo que se tiene en mano") está en el Gherkin de HU-05; confírmalo en el PR (sección 0.2) |
-| 5. Lo que HU-05 contradice: la spec de `conteos`, el punto 12, la ficha de TK-06, el *docstring* de `renglones_del_conteo` y sus tests | **Se atiende:** los 2 requisitos `MODIFIED` de la sección 0.2, el punto 12 y la ficha de TK-06 (en el readme, ya cambiados al escribir esta guía), el *docstring* (paso 1) y 3 tests de TK-06 que cambian (sección 3.1). `Renglon.pendiente` no se reutiliza: hay un concepto nuevo, `no_contado` (decisión 4) |
+| 4. El riesgo de que un Medicamento que llega después del cierre salga como no contado | **Se atiende:** la lista sale de los Movimientos hasta `cerrado_en`, no de las Existencias de hoy (decisión 2). El criterio del usuario ("al cierre de mes se cierra con lo que se tiene en mano") está en el Gherkin de HU-05, y el usuario lo confirmó el 4 de diciembre de 2026 (sección 0.2) |
+| 5. Lo que HU-05 contradice: la spec de `conteos`, el punto 12, la ficha de TK-06, el *docstring* de `renglones_del_conteo` y sus tests | **Se atiende:** los 2 requisitos `MODIFIED` de la sección 0.2, el punto 12 y la ficha de TK-06 (en el readme, ya cambiados al escribir esta guía), el *docstring* (paso 1) y 3 tests de TK-06 que cambian (sección 3.1). `Renglon.pendiente` no se reutiliza: hay un concepto nuevo, `no_contado` (decisión 4). Las guías de TK-06 y TK-07 son registro histórico: siguen diciendo "solo lo capturado" y "2 consultas", y no se cambian |
 | 6. La estimación de 2 puntos es anterior a las decisiones del 3 de diciembre | **Se atiende:** 3 puntos (decisión 14) |
 | 7. `.badge` se imprime a `0.875em`: 10.5 pt solo si su padre mide 12 pt | **Se atiende:** la hoja del conteo no usa `.badge` (la diferencia va en texto), y el test de tamaños se repite sobre ella (sección 3.3) |
 | 8. Por qué lo registrado de un renglón sin contar se calcula y no se guarda (ADR-0015) | **Se atiende:** las 2 opciones y sus costos, en la decisión 1. No contradice ADR-0015: no hace falta un ADR nuevo |
@@ -216,7 +265,7 @@ Vienen de la sección TK-11 de [`pendientes.md`](pendientes.md). Los atiende tod
 
 | Pregunta | Respuesta | Cómo se comprueba |
 |---|---|---|
-| ¿Hace falta guardar lo que nadie contó? | **No.** Se calcula con los Movimientos de la Entidad hasta `cerrado_en`, que son inmutables (ADR-0012): el resultado no cambia nunca (decisión 1) | `test_lo_que_llega_despues_del_cierre_no_cuenta` |
+| ¿Hace falta guardar lo que nadie contó? | **No.** Se calcula con los Movimientos de la Entidad hasta `cerrado_en`, que son inmutables (ADR-0012): el resultado no cambia, salvo en los milisegundos de la decisión 3 (decisión 1) | `test_lo_que_llega_despues_del_cierre_no_cuenta` |
 | ¿De dónde sale la lista de lo no contado? | De los **Movimientos**, no de las filas de `existencia` de hoy: si no, un Medicamento que llegó después del cierre saldría | El mismo test, con Ventolin |
 | ¿La hoja necesita una pantalla nueva? | **No** (HU-05): es una tabla solo para imprimir dentro del detalle, porque la pantalla es una cuadrícula (ADR-0028) | `test_la_hoja_del_conteo_1` |
 | ¿Cómo se prueba que un conteo en proceso no se imprime? | Se genera el **PDF de verdad**: su único texto es el aviso | `test_un_conteo_en_proceso_no_se_imprime` |
@@ -245,7 +294,7 @@ Vienen de la sección TK-11 de [`pendientes.md`](pendientes.md). Los atiende tod
 ### 0.6 Decisiones de diseño
 
 1. **Lo no contado se calcula, no se guarda.** Hay 2 opciones, y la guía elige la A:
-   - **A. Calcularlo al leer** con los Movimientos de la Entidad hasta `cerrado_en` (elegida). Sin migración y sin tocar el servicio de TK-06 ni los *triggers*. El resultado no cambia nunca: los Movimientos son inmutables (ADR-0012), su `fecha_hora` la pone la base, y una corrección posterior es otro Movimiento, con su propia fecha. Sirve también para el conteo 1 del mock y cualquier conteo ya cerrado. Costo: 2 consultas más al abrir un conteo cerrado, y que nadie inserte Movimientos con fecha en el pasado (solo `app_owner` podría, como el mock; la aplicación no: ADR-0011).
+   - **A. Calcularlo al leer** con los Movimientos de la Entidad hasta `cerrado_en` (elegida). Sin migración y sin tocar el servicio de TK-06 ni los *triggers*. El resultado no cambia: los Movimientos son inmutables (ADR-0012), su `fecha_hora` la pone la base, y una corrección posterior es otro Movimiento, con su propia fecha. La única excepción es la ventana de la decisión 3: un Movimiento con `fecha_hora` anterior al cierre que confirma después cambia lo calculado entre una lectura y la siguiente, durante milisegundos. Sirve también para el conteo 1 del mock y cualquier conteo ya cerrado. Costo: 2 consultas más al abrir un conteo cerrado, y que nadie inserte Movimientos con fecha en el pasado (solo `app_owner` podría, como el mock; la aplicación no: ADR-0011).
    - **B. Guardarlo al cerrar,** como renglones con `cantidad_fisica` nula o en una tabla nueva. Costo: una migración (`cantidad_fisica` deja de ser obligatoria, `diferencia` generada con nulos, `ck_detalle_fisica`), cambiar `cerrar_conteo`, `tg_detalle_conteo_cerrado`, `listar_conteos` (que cuenta los renglones capturados), la API V2 y la conciliación del mock, y una migración de datos para los conteos ya cerrados. Descartada: más riesgo, sin ganar exactitud.
 
    No contradice ADR-0015: la foto sigue siendo la de cada renglón capturado, tomada al contar. Lo no contado no tiene foto porque nadie lo contó; lo que se muestra es lo registrado al cerrar, un dato que el ADR no trata.
@@ -255,12 +304,12 @@ Vienen de la sección TK-11 de [`pendientes.md`](pendientes.md). Los atiende tod
 5. **La hoja es una tabla solo para imprimir** (`d-none d-print-table`), porque la pantalla es una cuadrícula (ADR-0028), y solo se dibuja con el conteo cerrado. Todo lo demás del detalle va en un `<div class="d-print-none">`.
 6. **Un conteo en proceso imprime solo el aviso,** con `d-none d-print-block`. No hace falta una regla nueva en `impresion.css`: las clases de impresión de Bootstrap ya son reglas de `@media print`. El detalle carga `impresion.css` en los 2 estados, porque es la hoja que oculta el menú.
 7. **La nota va una vez, en el primer renglón del cuerpo,** no en el encabezado que se repite: puede tener hasta 1000 caracteres y llenaría cada hoja. Sigue en la primera hoja, justo después del encabezado.
-8. **Las columnas:** Medicamento, Registradas, Contadas y Diferencia. La diferencia en texto, con signo y palabra ("−1 · Faltante"), sin color. Lo no contado: "No se realizó el conteo" en las 2 últimas columnas (`colspan="2"`), con lo registrado al cerrar en "Registradas". En la pantalla, esa cifra dice "Registradas al cerrar".
+8. **Las columnas:** Medicamento, Registradas, Contadas y Diferencia. La diferencia en texto, con signo y palabra ("−1 · Faltante"), sin color. Lo no contado: "No se realizó el conteo" en las 2 últimas columnas (`colspan="2"`), con lo registrado al cerrar en "Registradas", y antes de las firmas un renglón aclara que, en lo que no se contó, "Registradas" es lo registrado al cerrar: lo contado lleva la foto de cuando se contó. En la pantalla, esa cifra dice "Registradas al cerrar" en todos los anchos (decisión del usuario, 4 de diciembre de 2026).
 9. **Lo que se registró para resolver las diferencias no va en la hoja.** La hoja es la evidencia de lo que se encontró; los Movimientos, de cómo se resolvió (ADR-0015, consecuencias). Están en el historial y en el reporte mensual.
 10. **`_firmas.html` recibe `primera_firma`.** Por omisión, "Elaboró (nombre y firma)", así el reporte no cambia; el conteo pasa "Contó (nombre y firma)".
 11. **`.fila-entidad` pasa a `static/css/reporte.css`,** que solo carga `reportes/mensual.html`. `impresion.css` queda con lo común a las 2 hojas.
-12. **El encabezado:** el de `impresion/_encabezado.html` (Hogar, "Conteo físico #1", la Entidad y "Generado el … por" quien imprime), más el período, el cierre y "Contó:" con el nombre de quien hizo el conteo. Se repite en cada hoja.
-13. **Lo cargan todos los que ven el detalle** (`view_conteofisico`): imprimir es leer.
+12. **El encabezado:** el de `impresion/_encabezado.html` (Hogar, "Conteo físico #1", la Entidad y "Generado el … por" quien imprime), más el período, el cierre y "Contó:" con el nombre de quien hizo el conteo. Se repite en cada hoja. **Limitación aceptada** (decisión del usuario, 4 de diciembre de 2026): "Contó:" es `conteo.usuario`, quien inició el conteo, porque `detalle_conteo` no guarda quién capturó cada renglón; con 1 a 3 usuarios, otro pudo capturar. Quien contó de verdad firma en "Contó (nombre y firma)". Para el Hogar, el subtítulo repite su nombre, como en el reporte mensual, y la nota pierde sus saltos de línea, como en la pantalla.
+13. **Lo cargan todos los que ven el detalle** (`view_conteofisico`): imprimir es leer. **Lo registrado al cerrar se ve también sin `inventario.view_movimiento`** (decisión del usuario, 4 de diciembre de 2026), aunque salga de la suma de los Movimientos y el detalle oculte a ese usuario "Ya registrado" y los Movimientos del período: es una cifra del conteo que se firma, no un Movimiento, y HU-05 pide no ocultar ninguna cantidad. Lo prueba `test_lo_registrado_al_cerrar_sin_permiso_de_ver_movimientos`.
 14. **3 puntos, no 2.** El backlog estimaba solo la plantilla. Después de las decisiones del 3 de diciembre, el ticket cambia también un selector de TK-06 con su spec y 3 de sus tests, la pantalla del conteo cerrado y 2 piezas de TK-09, y suma un `EXPLAIN` y un escenario de integración. Es comparable a TK-09 (3 puntos).
 15. **Sin URL nueva,** así que `test_views_sin_cache.py` no cambia: el detalle ya está en sus listas.
 16. **La Entidad se muestra como en la pantalla** (`{{ conteo.entidad }}`), sin el estado del Residente.
@@ -291,7 +340,7 @@ GET /conteos/1/
 | Archivo | Qué |
 |---|---|
 | `app/apps/conteos/selectors.py` | `Renglon.no_contado`, `_registrado_al_cerrar` y `renglones_del_conteo` |
-| `app/apps/conteos/views.py` | `ConteoMixin.fila` (sin campo en lo no contado), `contexto_del_detalle` (`hogar` y `generado_en`) y `CierreConteoView` (capturado = con lo contado) |
+| `app/apps/conteos/views.py` | `ConteoMixin.fila` (sin campo en lo no contado), `contexto_del_detalle` (`hogar`, `generado_en` y `con_no_contados`) y `CierreConteoView` (capturado = con lo contado) |
 | `app/apps/conteos/templates/conteos/detalle.html` | La pantalla en `d-print-none`, el botón, la hoja o el aviso, y los 2 archivos de impresión |
 | `app/apps/conteos/templates/conteos/_hoja.html` | **Nuevo.** La tabla impresa |
 | `app/apps/conteos/templates/conteos/_renglon.html`, `_resultado.html` | Lo no contado |
@@ -299,7 +348,7 @@ GET /conteos/1/
 | `app/static/css/impresion.css` | Sin `.fila-entidad` |
 | `app/static/css/reporte.css` | **Nuevo.** `.fila-entidad` |
 | `app/apps/reportes/templates/reportes/mensual.html` | Carga `reporte.css` |
-| `app/apps/conteos/tests/test_selectors.py` | 3 tests cambian y se suman 5 (sección 3.1) |
+| `app/apps/conteos/tests/test_selectors.py` | 3 tests cambian y se suman 6 (sección 3.1) |
 | `app/apps/conteos/tests/test_views_impresion.py` | **Nuevo** (sección 3.2) |
 | `app/e2e/test_conteo_impreso.py` | **Nuevo** (sección 3.3) |
 | `app/apps/inventario/tests/test_integracion.py` | Escenario 14 (sección 3.4) |
@@ -323,7 +372,7 @@ GET /conteos/1/
 | `conteos/views.py` y las plantillas del detalle | TK-07 | Cambia 3 métodos y 3 plantillas, y agrega `_hoja.html` |
 | `templates/impresion/_firmas.html`, `impresion.css` | TK-09 | `primera_firma`; saca `.fila-entidad` |
 | `reportes/mensual.html` | TK-09 | 1 línea |
-| `conteos/tests/test_selectors.py` | TK-06 y TK-07 | Cambia 3 tests de TK-06 y agrega 5 |
+| `conteos/tests/test_selectors.py` | TK-06 y TK-07 | Cambia 3 tests de TK-06 y agrega 6 |
 | `test_integracion.py`, `integracion.md` | TK-03 a TK-10 | Agrega el escenario 14 |
 | `readme.md`, `CLAUDE.md`, `pendientes.md` y los transcripts | Todos | Al cerrar, en el commit de este ticket |
 
@@ -332,6 +381,8 @@ GET /conteos/1/
 ## 2. Tareas paso a paso
 
 El orden es el de `implementar-ticket`: primero los tests, en rojo, y después el código.
+
+Los 6 casos nuevos del selector sin los lentos son 5 tests, uno de ellos con 2 casos (`test_el_instante_del_cierre`); el sexto test nuevo es el `EXPLAIN` (`lento`).
 
 > Tabla de avance: paso 0 ☐ · paso 1 ☐ · paso 2 ☐ · paso 3 ☐ · paso 4 ☐.
 
@@ -342,10 +393,11 @@ El orden es el de `implementar-ticket`: primero los tests, en rojo, y después e
 3. **Míralos fallar,** cada archivo por separado, y anota el número de cada uno en el PR:
 
 ```bash
-dtest apps/conteos/tests/test_selectors.py -q -m "not lento"   # 8 fallan: los 3 que cambian y los 5 nuevos
-dtest apps/conteos/tests/test_views_impresion.py -q    # 8 fallan y 1 pasa (la CSP, regresión)
+dtest apps/conteos/tests/test_selectors.py -q -m "not lento"   # 9 fallan: los 3 que cambian y 6 casos nuevos
+dtest apps/conteos/tests/test_selectors.py -q -m lento         # 1 falla: el EXPLAIN de la consulta 2d
+dtest apps/conteos/tests/test_views_impresion.py -q    # 11 fallan y 1 pasa (la CSP, regresión)
 dtest apps/inventario/tests/test_integracion.py -q     # 1 falla (el escenario 14), los 13 anteriores pasan
-e2e e2e/test_conteo_impreso.py                         # los 9 fallan: no hay botón, hoja ni aviso
+e2e e2e/test_conteo_impreso.py                         # los 10 fallan: no hay botón, hoja ni aviso
 ```
 
 El rojo de cada test está en el *docstring* de su archivo (sección 3). Si alguno pasa antes de tiempo y no dice "regresión", el test no prueba lo que dice.
@@ -363,6 +415,7 @@ from django.db.models import (
     DecimalField,
     Exists,
     F,
+    OuterRef,
     Q,
     QuerySet,
     Subquery,
@@ -376,7 +429,7 @@ from apps.expresiones import normalizar
 from apps.inventario.models import Movimiento
 ```
 
-2. **El *docstring* del módulo:** agrega al final de su primer párrafo "Desde TK-11, un conteo CERRADO lista también lo que nadie contó, con lo registrado al cerrar (consulta 2d)."
+2. **El *docstring* del módulo:** agrega al final un párrafo nuevo (en su propia línea, que no pase de 99 caracteres): "Desde TK-11, un conteo CERRADO lista también lo que nadie contó, con lo registrado al cerrar (consulta 2d)."
 
 3. **`Renglon`, con el concepto nuevo:**
 
@@ -412,23 +465,30 @@ def _registrado_al_cerrar(*, conteo: ConteoFisico, sin: list[int]) -> dict[int, 
     Es la suma de los Movimientos de la Entidad con fecha_hora hasta cerrado_en, incluido: lo que
     llega (Entradas y Transferencias recibidas) suma, y lo que sale (Bajas y Transferencias
     enviadas) resta. Solo salen los Medicamentos con algún Movimiento hasta entonces, también si
-    suman 0, y no los de sin. Un Medicamento que llegó después del cierre no sale (HU-05).
+    suman 0, sin los que tienen renglón en el conteo y sin los de sin (los pendientes ya
+    listados). Un Medicamento que llegó después del cierre no sale (HU-05).
 
-    El cierre se lee en la misma consulta y con el estado de la base: si el conteo no está
-    CERRADO, la subconsulta no da fila, fecha_hora <= NULL no es verdadero y el resultado es {}.
-    Así, la captura a ciegas no puede recibir lo registrado. Una consulta, por los índices de
-    Entidad de la consulta 2c (sección 3.3 del readme).
+    El cierre y lo capturado se leen en la misma consulta y con el estado de la base: si el
+    conteo no está CERRADO, la subconsulta no da fila, fecha_hora <= NULL no es verdadero y el
+    resultado es {}. Así, la captura a ciegas no puede recibir lo registrado, y un renglón
+    capturado nunca sale como no contado, aunque se haya guardado después de leer los capturados
+    (revisión de a7523cc, M2). Una consulta, por los índices de Entidad de la consulta 2c
+    (sección 3.3 del readme).
 
     Ejemplo, con el mock y el conteo 2 cerrado sin contar Losartán ni Tempra:
-        _registrado_al_cerrar(conteo=conteo_2, sin=[10, 5, 6])
+        _registrado_al_cerrar(conteo=conteo_2, sin=[])
         # {2: Decimal("20.00"), 7: Decimal("0.00")}
     """
     entidad = conteo.entidad_id
     cierre = ConteoFisico.objects.filter(pk=conteo.pk, estado=ConteoFisico.Estado.CERRADO).values(
         "cerrado_en"
     )
+    contado = DetalleConteo.objects.filter(
+        conteo_id=conteo.pk, medicamento_id=OuterRef("medicamento_id")
+    )
     filas = (
         Movimiento.objects.filter(
+            ~Exists(contado),
             Q(entidad_origen_id=entidad) | Q(entidad_destino_id=entidad),
             fecha_hora__lte=Subquery(cierre),
         )
@@ -449,6 +509,8 @@ def _registrado_al_cerrar(*, conteo: ConteoFisico, sin: list[int]) -> dict[int, 
     return dict(filas)
 ```
 
+> **Por qué lo capturado se excluye en la consulta (`~Exists(contado)`) y no con la lista que se leyó antes:** si otro usuario guarda un renglón después de la consulta de los capturados y cierra el conteo antes de la de lo no contado, la lista no lo trae y saldría como "No se realizó el conteo" aunque se contó. Excluido en la base, en esa respuesta solo falta, y la siguiente lo muestra (revisión de `a7523cc`, M2). Es la consulta 2d del readme (`NOT IN` de `detalle_conteo`). `sin` lleva solo los pendientes: si el cierre cae entre la consulta de los pendientes y esta, uno ya listado no se repite.
+>
 > **Por qué `When(entidad_destino_id=entidad)` basta:** un Movimiento de la consulta tiene la Entidad como origen o como destino, nunca las 2 (una Transferencia no va de una Entidad a sí misma). Si es el destino, llega; si no, sale.
 
 5. **`renglones_del_conteo`.** Reemplaza su *docstring* y su final:
@@ -472,9 +534,11 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
     releer el conteo. Ordenados por nombre sin acentos, concentración e id. 3 consultas, y 4 si
     hay algo no contado: sin N+1.
 
-    Si otro usuario cierra el conteo entre la consulta de los pendientes y la de lo no contado,
-    un Medicamento ya salió como pendiente y no se repite como no contado: la siguiente petición
-    lo corrige (como la decisión 4 de TK-07).
+    Si otro usuario captura o cierra entre una consulta y otra, la respuesta puede quedarse corta,
+    pero nunca miente: un Medicamento ya listado como pendiente no se repite como no contado, y
+    uno capturado después de leer los capturados no sale como no contado (la consulta de lo no
+    contado excluye lo capturado en la base), aunque falte en esta respuesta. La siguiente
+    petición lo corrige (como la decisión 4 de TK-07).
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
@@ -503,9 +567,7 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
         .exclude(pk__in=[r.medicamento.pk for r in capturados])
         .select_related("presentacion")
     ]
-    registrado = _registrado_al_cerrar(
-        conteo=conteo, sin=[r.medicamento.pk for r in capturados + pendientes]
-    )
+    registrado = _registrado_al_cerrar(conteo=conteo, sin=[r.medicamento.pk for r in pendientes])
     no_contados = []
     if registrado:  # solo con el conteo CERRADO y algo sin contar: no hay consulta de más
         no_contados = [
@@ -520,7 +582,8 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
 ```bash
 dtest apps/conteos/tests/test_selectors.py -q -m "not lento"   # todo en verde
 dtest apps/conteos/tests/test_selectors.py -q -m lento         # todo en verde, también el de la consulta 2d
-dtest apps/conteos -q -m "not lento"                           # lo de TK-06 y TK-07 sigue en verde
+dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impresion.py
+#   lo de TK-06 y TK-07 sigue en verde; test_views_impresion.py, en rojo hasta el paso 3
 ```
 
 ### Paso 2. Lo no contado en la pantalla (≈ 30 min)
@@ -533,7 +596,7 @@ dtest apps/conteos -q -m "not lento"                           # lo de TK-06 y T
         if form is None and con_campo and not renglon.no_contado and self.puede_capturar():
 ```
 
-   - `contexto_del_detalle` termina así (el encabezado de la hoja, solo con el conteo cerrado):
+   - `contexto_del_detalle` termina así (el encabezado de la hoja y, si hay algo no contado, su aclaración; solo con el conteo cerrado):
 
 ```python
         puede_capturar = self.puede_capturar()
@@ -545,9 +608,10 @@ dtest apps/conteos -q -m "not lento"                           # lo de TK-06 y T
             "puede_capturar": puede_capturar,
             "form_agregar": AgregarMedicamentoForm(conteo=self.conteo) if puede_capturar else None,
         }
-        if contexto["cerrado"]:  # la hoja impresa (TK-11, HU-05): su encabezado
+        if contexto["cerrado"]:  # la hoja impresa (TK-11, HU-05): su encabezado y su aclaración
             contexto["hogar"] = hogar()
             contexto["generado_en"] = timezone.now()
+            contexto["con_no_contados"] = any(r.no_contado for r in renglones)
         return contexto
 ```
 
@@ -569,13 +633,14 @@ dtest apps/conteos -q -m "not lento"                           # lo de TK-06 y T
 
 ```django
     {% if r.no_contado %}
-      {# Conteo CERRADO: nadie lo contó (TK-11, HU-05). Lo registrado es el del cierre, no una foto #}
-      <span><span class="etiqueta">Registradas al cerrar: </span><span data-test="registradas">{{ r.cantidad_sistema|dosis }}</span></span>
+      {# Conteo CERRADO: nadie lo contó (TK-11, HU-05). Lo registrado es el del cierre, no una foto: #}
+      {# su texto se ve en todos los anchos, porque el encabezado de la columna no lo dice #}
+      <span>Registradas al cerrar: <span data-test="registradas">{{ r.cantidad_sistema|dosis }}</span></span>
       <span class="badge text-bg-secondary text-wrap" data-test="no-contado">No se realizó el conteo</span>
     {% elif r.pendiente %}
 ```
 
-   > `.etiqueta` se oculta desde 768 px (los encabezados de la cuadrícula ya dicen "Registradas"); en el celular, la cifra lleva su texto.
+   > "Registradas al cerrar" no lleva `.etiqueta`, que se oculta desde 768 px: el encabezado de la columna dice "Registradas y diferencia", y en el escritorio no se sabría que la cifra es la del cierre (revisión de `a7523cc`, m4). El e2e lo mira a 1280 y a 390 px.
 
 4. **Comprueba:**
 
@@ -618,7 +683,7 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
   <link rel="stylesheet" href="{% static 'css/reporte.css' %}">
 ```
 
-4. **`conteos/_hoja.html`** (nuevo). Es la tabla del reporte con las columnas del conteo: el encabezado en `thead`, el aviso en `tfoot` y las firmas en el último renglón (punto 14):
+4. **`conteos/_hoja.html`** (nuevo). Es la tabla del reporte con las columnas del conteo: el encabezado en `thead`, el aviso en `tfoot` y las firmas en el último renglón (punto 14). Si algo no se contó, un renglón antes de las firmas aclara que esas registradas son las del cierre (revisión de `a7523cc`, m5):
 
 ```django
 {% load conteos_extras inventario_extras %}
@@ -667,6 +732,14 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
         </tr>
       {% endwith %}
     {% endfor %}
+    {# Lo contado trae la foto de cuando se contó; lo no contado, lo registrado al cerrar #}
+    {% if con_no_contados %}
+      <tr>
+        <td colspan="4" data-test="aclaracion-no-contado">
+          En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo.
+        </td>
+      </tr>
+    {% endif %}
     <tr>
       <td colspan="4">{% include "impresion/_firmas.html" with primera_firma="Contó (nombre y firma)" %}</td>
     </tr>
@@ -699,7 +772,7 @@ dtest apps/conteos -q -m "not lento" --ignore=apps/conteos/tests/test_views_impr
       {% endif %}
 ```
 
-   - Después de ese `<div>`, todavía dentro del bloque, la hoja o el aviso; y después del bloque, el botón:
+   - Después de ese `<div>`, todavía dentro del bloque, la hoja o el aviso; y después del bloque, el *script*:
 
 ```django
   {# Lo único que se imprime: la hoja de un conteo cerrado, o el aviso de uno en proceso (HU-05). #}
@@ -742,28 +815,31 @@ Todos corren contra PostgreSQL real y como `app_user`. Cada *docstring* dice qu�
 
 | Archivo | Capa | Tests | Rojo esperado |
 |---|---|---|---|
-| `apps/conteos/tests/test_selectors.py` | Servicio y base de datos | 3 cambian y se suman 5 (más 2 casos de un parametrizado) | `AttributeError` o `TypeError` por `no_contado`, o la lista sin lo no contado |
-| `apps/conteos/tests/test_views_impresion.py` (nuevo) | HTTP | 8 | Sin botón, hoja ni aviso; lo no contado no sale |
-| `e2e/test_conteo_impreso.py` (nuevo) | Extremo a extremo | 7 (más los casos parametrizados) | Sin botón ni hoja: el PDF trae la pantalla |
+| `apps/conteos/tests/test_selectors.py` | Servicio y base de datos | 3 cambian y se suman 6 (uno con 2 casos) | `AttributeError` o `TypeError` por `no_contado`, o la lista sin lo no contado |
+| `apps/conteos/tests/test_views_impresion.py` (nuevo) | HTTP | 11 (12 casos: uno es para los 2 grupos) | Sin botón, hoja ni aviso; lo no contado no sale |
+| `e2e/test_conteo_impreso.py` (nuevo) | Extremo a extremo | 7 (10 casos con los anchos) | Sin botón ni hoja: el PDF trae la pantalla |
 | `apps/inventario/tests/test_integracion.py` | Integración | 1 (escenario 14) | Lo no contado no sale |
 
-### 3.1 `apps/conteos/tests/test_selectors.py` (3 cambian, 5 nuevos)
+### 3.1 `apps/conteos/tests/test_selectors.py` (3 cambian, 6 nuevos)
 
 Agrega al final del *docstring* del módulo:
 
 ```text
 TK-11 (delta openspec/changes/tk-11-conteo-impreso/specs/conteos; HU-05): un conteo CERRADO
 lista también lo que nadie contó (Renglon.no_contado), con lo registrado al cerrar: la suma de
-los Movimientos de la Entidad hasta cerrado_en, incluido. Cambian 3 tests de TK-06, con su
-nombre y su Scenario, que siguen siendo ciertos: test_un_conteo_cerrado_no_muestra_pendientes y
+los Movimientos de la Entidad hasta cerrado_en, incluido, sin lo capturado (que se excluye en la
+misma consulta). Cambian 3 tests de TK-06, con su nombre y su Scenario, que siguen siendo
+ciertos: test_un_conteo_cerrado_no_muestra_pendientes y
 test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes esperan ahora también Losartán y
 Tempra como no contados, y test_los_renglones_sin_n_mas_1 cuenta 3 consultas (y 4 cerrado). Los
 "después del cierre" cierran el conteo 2 con ejecutar_sql el 15 de octubre de 2026 a las 19:00
-(como cargar_mock.sql): no dependen del reloj. Rojo esperado (comprobado en una copia, 8 sin los
-lentos): AttributeError ('Renglon' object has no attribute 'no_contado') en los que lo leen, y
-AssertionError en los demás: la lista sin Losartán ni Tempra, o 2 consultas en vez de 3. El
-EXPLAIN de la consulta 2d (lento) también falla. test_los_renglones_de_un_conteo_cerrado (el
-conteo 1) no cambia y sigue en verde: María no tenía otros Medicamentos al cerrar.
+(como cargar_mock.sql): no comparan con la hora del servicio, y solo suponen que hoy es
+posterior a ese cierre. Rojo esperado (comprobado en una copia: 9 sin los lentos, y 1 lento):
+AttributeError ('Renglon' object has no attribute 'no_contado', o el módulo sin
+_registrado_al_cerrar) en los que lo leen, y AssertionError en los demás: la lista sin Losartán
+ni Tempra, o 2 consultas en vez de 3. El EXPLAIN de la consulta 2d (lento) también falla.
+test_los_renglones_de_un_conteo_cerrado (el conteo 1) no cambia y sigue en verde: María no
+tenía otros Medicamentos al cerrar.
 ```
 
 Debajo de `resumen`, la ayuda de los cierres:
@@ -861,7 +937,7 @@ def test_los_renglones_sin_n_mas_1(demo, django_assert_num_queries):
         assert all(presentaciones)
 ```
 
-Los 5 nuevos, al final del archivo:
+Los 6 nuevos, al final del archivo:
 
 ```python
 # ---------------------------------------------------------------------------------------------
@@ -924,15 +1000,30 @@ def test_lo_que_llega_y_sale_por_transferencia(demo):
     ]
 
 
+def test_lo_capturado_nunca_sale_como_no_contado(demo):
+    # Scenario: Lo capturado nunca sale como no contado (TK-11; revisión de a7523cc, M2). La
+    # consulta de lo no contado excluye lo capturado en la base, no con la lista que se leyó
+    # antes: un renglón guardado entre la consulta de los capturados y la de lo no contado
+    # (mientras otro usuario cierra) no sale como no contado. Se prueba sin esa lista (sin=[])
+    conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    registrado = selectors._registrado_al_cerrar(conteo=conteo, sin=[])
+    nombres = {demo.med[n].pk: n for n in ("Losartán", "Tempra")}
+    assert {nombres.get(pk, pk): cifra for pk, cifra in registrado.items()} == {
+        "Losartán": Decimal("20"),
+        "Tempra": Decimal("0"),
+    }
+
+
 @pytest.mark.lento
 def test_lo_no_contado_usa_los_indices_de_la_entidad(demo):
     # Scenario: Lo no contado usa los índices de la Entidad (consulta 2d; TK-11). Como
     # test_historial_usa_los_indices_de_movimiento (TK-04): estadísticas al día (ANALYZE, como
     # app_owner, el dueño de la tabla), sin lectura secuencial y sin Index Scan. Sin esto último,
     # con 28 filas el planificador puede preferir ix_movimiento_med_fecha, que ya da el orden del
-    # GROUP BY, y filtrar la Entidad (pasó en la copia de verificación). Sin Index Scan, el OR de
-    # origen y destino solo se resuelve con los 2 índices (BitmapOr): el test prueba que sirven,
-    # no que el planificador los elija con el mock (pendientes.md, "Sin ticket")
+    # GROUP BY, y filtrar la Entidad (pasó en la copia de verificación). Sin Index Scan, con el
+    # mock, el OR de origen y destino se resuelve con los 2 índices (BitmapOr), y lo contado se
+    # excluye con un Anti Join sobre uq_detalle_conteo. Prueba que los índices sirven a la
+    # consulta, no que el planificador los elija con un año de datos (pendientes.md, "Sin ticket")
     conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
     with CaptureQueriesContext(connection) as consultas:
         selectors.renglones_del_conteo(conteo=conteo)
@@ -979,10 +1070,13 @@ conteo en proceso no la trae: solo <p data-test="no-se-imprime" class="d-none d-
 Cubre los Scenarios del delta openspec/changes/tk-11-conteo-impreso/specs/conteos: "Imprimir un
 conteo cerrado" (lo que se ve sin navegador), "Un conteo en proceso no se imprime", "Lo que nadie
 contó se dice", "Lo que llega después del cierre no sale" (en la pantalla) y "La hoja de un conteo
-cerrado sin N+1".
+cerrado sin N+1", "Un cierre a media petición", "Lo registrado al cerrar sin permiso de ver
+Movimientos", "Las firmas del reporte siguen igual" y "La hoja sin JavaScript ni estilos en línea".
 
-Rojo esperado (comprobado en una copia: 8 fallan y 1 pasa): no hay botón ni hoja (uno_solo de
+Rojo esperado (comprobado en una copia: 11 fallan y 1 pasa): no hay botón ni hoja (uno_solo de
 0 elementos), el aviso no existe, y lo no contado no sale en la pantalla.
+Los 2 del cierre a media petición fallan porque lo no contado no sale (AttributeError de
+no_contado o la lista sin Losartán).
 test_las_firmas_del_reporte_siguen_igual falla solo porque falta reporte.css: su parte de
 "Elaboró" es una regresión de la decisión 10, que ya pasa.
 test_la_hoja_sin_javascript_ni_estilos_en_linea nace en verde: es la regresión de la CSP sobre
@@ -990,11 +1084,13 @@ el conteo cerrado (sin hoja aún, mira la pantalla), y vigila que la hoja y el b
 """
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from apps.conteos import services
+from apps.conteos import selectors, services, views
 from apps.conteos.models import ConteoFisico
 from apps.entidades.models import Entidad
 from apps.inventario import services as inventario
@@ -1016,6 +1112,7 @@ from .test_views_conteo import (  # noqa: F401  (todo_cuadra_al_terminar es un f
     todo_cuadra_al_terminar,
     uno_solo,
     url_detalle,
+    usuario_nuevo,
 )
 
 pytestmark = [pytest.mark.django_db, pytest.mark.http]
@@ -1023,6 +1120,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.http]
 AVISO = "Este conteo no está cerrado: no se puede imprimir."
 NO_CONTADO = "No se realizó el conteo"
 FIRMA = "Contó (nombre y firma)"
+ACLARACION = 'En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo.'
 CIERRE_2 = "2026-10-15T19:00:00-06:00"
 
 
@@ -1118,6 +1216,7 @@ def test_la_hoja_del_conteo_1(consulta, demo):
     firmas = dato(tabla, "firmas")
     assert FIRMA in firmas and "Dirección (nombre y firma)" in firmas
     assert "Elaboró" not in firmas
+    assert not buscar(tabla, data_test="aclaracion-no-contado")  # nada sin contar: sin aclaración
     pie = uno_solo(buscar(tabla, "tfoot"))
     assert "Documento confidencial" in texto_de(pie)
     # La pantalla no se imprime, y la hoja no está dentro de ella
@@ -1175,6 +1274,8 @@ def test_lo_que_nadie_conto_se_dice(operador, demo):
         assert dato(tr, "registradas") == registradas
         assert dato(tr, "no-contado") == NO_CONTADO
         assert not buscar(tr, data_test="contadas")
+    # La hoja aclara que esa cifra es la del cierre, no una foto (revisión de a7523cc, m5)
+    assert dato(hoja(raiz), "aclaracion-no-contado") == ACLARACION
     filas = {f.renglon.medicamento.nombre_comercial: f for f in respuesta.context["filas"]}
     for nombre in ("Losartán", "Tempra"):
         assert filas[nombre].renglon.no_contado
@@ -1220,7 +1321,79 @@ def test_la_hoja_sin_n_mas_1(operador, demo):
     assert cuentas[0] == cuentas[1], cuentas
 
 
+@pytest.fixture
+def cierre_a_media_peticion(monkeypatch):
+    """Otro usuario cierra el conteo 2 después de que la vista lo leyó EN_PROCESO y antes de que
+    lea sus renglones: la vista tiene una instancia vieja, que aún deja capturar, y los renglones
+    ya traen lo no contado (la base manda)."""
+    original = views.renglones_del_conteo
+
+    def cerrar_y_leer(*, conteo):
+        assert conteo.estado == ConteoFisico.Estado.EN_PROCESO  # control: la instancia vieja
+        cerrar_el_conteo_2()
+        return original(conteo=conteo)
+
+    monkeypatch.setattr(views, "renglones_del_conteo", cerrar_y_leer)
+
+
+def test_lo_no_contado_no_lleva_campo_aunque_la_vista_llegue_tarde(
+    operador, demo, cierre_a_media_peticion
+):
+    # Scenario: Un cierre a media petición (TK-11; revisión de a7523cc, m2): ConteoMixin.fila
+    raiz = arbol(operador.get(url_detalle(2)))
+    for nombre in ("Losartán", "Tempra"):
+        li = renglon(raiz, demo.med[nombre].pk)
+        assert dato(li, "no-contado") == NO_CONTADO  # control: el cierre sí ocurrió a la mitad
+        assert not buscar(li, "input"), nombre
+    # Control: la vista aún cree que se puede capturar, y lo contado conserva su campo
+    assert buscar(renglon(raiz, demo.med["Omeprazol"].pk), "input")
+
+
+def test_la_confirmacion_del_cierre_no_cuenta_lo_no_contado(
+    operador, demo, cierre_a_media_peticion
+):
+    # Scenario: Un cierre a media petición (TK-11; revisión de a7523cc, m2): capturado es lo que
+    # tiene lo contado, no lo que no es pendiente
+    respuesta = operador.get(reverse("conteos:cierre", args=[2]))
+    assert respuesta.status_code == 200
+
+    def nombres(clave):
+        return [r.medicamento.nombre_comercial for r in respuesta.context[clave]]
+
+    # Control: la carrera sí dejó lo no contado entre los renglones (sin TK-11 no existe, y el
+    # test pasaría sin probar nada)
+    cerrado = ConteoFisico.objects.get(pk=2)
+    no_contados = [r for r in selectors.renglones_del_conteo(conteo=cerrado) if r.no_contado]
+    assert [r.medicamento.nombre_comercial for r in no_contados] == ["Losartán", "Tempra"]
+
+    assert nombres("capturados") == ["Aspirina Protect", "Omeprazol", "Paracetamol"]
+    assert nombres("pendientes") == []
+    assert nombres("con_diferencia") == ["Omeprazol"]
+
+
+def test_lo_registrado_al_cerrar_sin_permiso_de_ver_movimientos(client, como_app_user):
+    # Scenario: Lo registrado al cerrar sin permiso de ver Movimientos (TK-11, decisión 13): la
+    # cifra se firma, así que se ve con solo view_conteofisico, aunque salga de los Movimientos
+    demo = como_app_user
+    services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    permiso = Permission.objects.get(
+        content_type__app_label="conteos", codename="view_conteofisico"
+    )
+    usuario = usuario_nuevo("prueba.solo.conteos")
+    usuario.user_permissions.add(permiso)
+    usuario = get_user_model().objects.get(pk=usuario.pk)  # sin la caché de permisos
+    assert not usuario.has_perm("inventario.view_movimiento")  # control
+    client.force_login(usuario)
+    raiz = arbol(client.get(url_detalle(2)))
+    losartan = demo.med["Losartán"].pk
+    assert dato(resultado(raiz, losartan), "registradas") == "20"
+    assert dato(impreso(hoja(raiz), losartan), "registradas") == "20"
+    assert uno_solo(botones_imprimir(raiz))
+    assert not buscar(raiz, data_test="ver-movimientos")  # control: lo demás sigue oculto
+
+
 def test_las_firmas_del_reporte_siguen_igual(consulta):
+    # Scenario: Las firmas del reporte siguen igual (TK-11, decisión 10)
     # Regresión de la decisión 10: el reporte no pasa primera_firma, y sigue diciendo "Elaboró";
     # su hoja de estilos propia (decisión 11) se carga junto a la común
     respuesta = consulta.get(reverse("reportes:mensual") + "?anio=2026&mes=9")
@@ -1233,6 +1406,7 @@ def test_las_firmas_del_reporte_siguen_igual(consulta):
 
 
 def test_la_hoja_sin_javascript_ni_estilos_en_linea(consulta):
+    # Scenario: La hoja sin JavaScript ni estilos en línea (TK-11)
     # Como test_sin_javascript_en_linea_y_con_labels de TK-07, que solo mira el conteo 2: aquí,
     # el conteo cerrado con su hoja y su botón (CSP, ADR-0002 y ADR-0029)
     raiz = arbol(consulta.get(url_detalle(1)))
@@ -1262,7 +1436,8 @@ con emulate_media: se genera el PDF. Los renglones se comprueban en el DOM con e
 porque pypdf puede leer las celdas de una fila en otro orden.
 
 Los "después del cierre" cierran el conteo 2 con ejecutar_sql el 15 de octubre de 2026 a las
-19:00, como cargar_mock.sql: no dependen del reloj.
+19:00, como cargar_mock.sql: no comparan con la hora del servicio, y solo suponen que hoy es
+posterior a ese cierre.
 
 Rojo esperado: sin botón "Imprimir" ni hoja; el PDF del conteo 2 trae la pantalla (los
 renglones y los botones) en lugar del aviso, y el del conteo 1 no tiene "Conteo físico #1".
@@ -1392,20 +1567,25 @@ def test_la_hoja_del_conteo_1(pagina_consulta, live_server, demo_e2e, ancho):  #
         assert ausente not in texto, (ausente, texto)
 
 
-def test_lo_que_nadie_conto_se_dice(pagina_consulta, live_server, demo_e2e):  # noqa: F811
-    # Scenario: Lo que nadie contó se dice (HU-05), con lo que llega después del cierre
+@pytest.mark.parametrize("ancho", [1280, 390], ids=["escritorio", "celular"])
+def test_lo_que_nadie_conto_se_dice(pagina_consulta, live_server, demo_e2e, ancho):  # noqa: F811
+    # Scenario: Lo que nadie contó se dice (HU-05), con lo que llega después del cierre, en el
+    # escritorio y en el celular (revisión de a7523cc, m4 y m9)
     cerrar_el_conteo_2()
     entrada(demo_e2e, demo_e2e.hogar, "Ventolin", "2")
     entrada(demo_e2e, demo_e2e.hogar, "Losartán", "5")
     pagina = pagina_consulta
+    pagina.set_viewport_size({"width": ancho, "height": 844})
     abrir(pagina, live_server, "/conteos/2/")
     ventolin = demo_e2e.med["Ventolin"]
-    # En la pantalla
+    # En la pantalla: "Registradas al cerrar" se lee en los 2 anchos, sin desplazamiento
     for nombre, registradas in (("Losartán", "20"), ("Tempra", "0")):
         renglon = pagina.locator(f"#renglon-{demo_e2e.med[nombre]}")
         expect(renglon.locator('[data-test="no-contado"]')).to_have_text(NO_CONTADO)
         expect(renglon.locator('[data-test="registradas"]')).to_have_text(registradas)
+        expect(renglon.get_by_text("Registradas al cerrar")).to_be_visible()
     expect(pagina.locator(f"#renglon-{ventolin}")).to_have_count(0)
+    assert desborda(pagina) <= 0
     # En la hoja
     a_la_hoja(pagina)
     for nombre, registradas in (("Losartán", "20"), ("Tempra", "0")):
@@ -1413,6 +1593,7 @@ def test_lo_que_nadie_conto_se_dice(pagina_consulta, live_server, demo_e2e):  # 
         expect(fila.locator('[data-test="no-contado"]')).to_have_text(NO_CONTADO)
         expect(fila.locator('[data-test="registradas"]')).to_have_text(registradas)
     expect(hoja(pagina).locator(f'[data-medicamento="{ventolin}"]')).to_have_count(0)
+    expect(hoja(pagina).locator('[data-test="aclaracion-no-contado"]')).to_be_visible()
     texto = " ".join(hojas(pagina))
     assert texto.count(NO_CONTADO) == 2, texto
     assert "Ventolin" not in texto
@@ -1622,8 +1803,11 @@ Con todo en verde, rompe cada cosa, mira fallar al menos un test y deshazlo:
 | `primera_firma` sin `default` | `test_las_firmas_del_reporte_siguen_igual` |
 | La firma de las firmas fuera de la tabla | `test_cada_hoja_lleva_el_encabezado_y_el_aviso` |
 | La diferencia con `<span class="badge">` | `test_la_hoja_del_conteo_1` |
+| Lo capturado excluido con la lista leída antes (sin `~Exists(contado)` y `sin` con los capturados) | `test_lo_capturado_nunca_sale_como_no_contado` |
+| `ConteoMixin.fila` sin `not renglon.no_contado` | `test_lo_no_contado_no_lleva_campo_aunque_la_vista_llegue_tarde` |
+| `capturados` como `not r.pendiente` en `CierreConteoView` | `test_la_confirmacion_del_cierre_no_cuenta_lo_no_contado` |
 
-Anota en el PR cuáles hiciste y qué falló. En la copia de verificación fallaron las 10, cada una en su test (la primera, solo en el caso `en-el-instante`).
+Anota en el PR cuáles hiciste y qué falló. En la copia de verificación fallaron las 13, cada una en su test (la primera, solo en el caso `en-el-instante`; las 3 últimas, agregadas tras la revisión de `a7523cc`, solo en el suyo).
 
 ---
 
@@ -1657,7 +1841,7 @@ make test-ci                                                         # ≥ 80 % 
 make e2e                                                             # todo en verde
 
 # 5. Solo lee, y nada en línea
-git diff --stat -- app/apps/conteos/services.py app/apps/conteos/migrations   # (vacío)
+git status --short -- app/apps/conteos/services.py app/apps/conteos/migrations   # (vacío: sin cambios ni migraciones nuevas)
 git grep -n "style=\|onclick\|<script>" -- app/apps/conteos/templates app/templates/impresion
 # (sin resultados)
 
@@ -1688,7 +1872,7 @@ dtest apps/inventario/tests/test_integracion.py -v                   # los 14 es
 | `test_el_instante_del_cierre[en-el-instante]` falla | La base guarda `fecha_hora` y `cerrado_en` con otra precisión, o `refresh_from_db` no leyó la hora | Imprime `entrada.fecha_hora` y el `cerrado_en` guardado; los 2 son `timestamptz` con microsegundos |
 | Losartán sale con 40 o −20 | El signo del `Case` | Lo que llega (`entidad_destino_id = entidad`) suma; lo demás resta |
 | Lo no contado sale también en el conteo en proceso | La subconsulta no filtra `estado = CERRADO`, o se leyó `conteo.cerrado_en` | Sección 2, paso 1, punto 4 |
-| El conteo 1 muestra algo no contado | Se olvidó excluir lo capturado (`sin`) | `sin` lleva los capturados y los pendientes |
+| El conteo 1 muestra algo no contado | Falta excluir lo capturado en la consulta | `~Exists(contado)` en `_registrado_al_cerrar`; `sin` lleva solo los pendientes |
 | `test_consultar_un_conteo_cerrado` de TK-07 falla con `uno_solo` | La hoja usa `data-test="nota"` o `"renglon"` | `nota-impresa` y `renglon-impreso` |
 | La hoja sale en blanco | La tabla quedó dentro del `<div class="d-print-none">`, o le falta `d-print-table` | Sección 2, paso 3, punto 5 |
 | El PDF del conteo en proceso trae el menú | La página no cargó `impresion.css` | `extra_head` en los 2 estados |

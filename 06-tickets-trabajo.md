@@ -4812,6 +4812,81 @@ No salté a implementar: en el repositorio solo cambiaron documentos. El código
 
 ---
 
+## Prompt 220 — Usuario
+
+revisado,  haz commit
+
+---
+
+## Respuesta 220 — Claude
+
+Hice el commit `a7523cc`, solo de documentación: la guía de TK-11 con su ficha, los pendientes, los transcripts y la comprobación del cron de la parte B de HB-10 que documentó la otra sesión. No lo subí.
+
+---
+
+## Prompt 221 — Usuario
+
+necesitas la copia y los contenedores tk11copia?
+
+---
+
+## Respuesta 221 — Claude
+
+No para implementar: la implementación se hace en el repositorio con `implementar-ticket`, y la revisión adversarial solo lee la guía. La copia sirve para volver a ejecutar el código de la guía si la revisión lo cambia. Propuse detener los contenedores y borrar todo al cerrar la guía.
+
+---
+
+## Prompt 222 — Usuario
+
+ya pare los contenedores, los puedes borrar cuando terminemos la guia, si no son necesarios para implementar.
+
+---
+
+## Respuesta 222 — Claude
+
+Lo anoté en la memoria del proyecto: al cerrar la guía borro la copia y los contenedores de `tk11copia`, con su volumen.
+
+---
+
+## Prompt 223 — Usuario
+
+haz push
+
+---
+
+## Respuesta 223 — Claude
+
+Subí `a7523cc` al PR #3 y corrí la revisión adversarial de la guía: aprobable, sin bloqueantes, con 2 mayores (faltaban *Scenarios* de 3 criterios de la ficha, y un renglón contado a media petición podía salir como no contado), 10 menores y varios detalles. La publiqué en el PR. Pedí 3 decisiones: mostrar lo registrado al cerrar sin el permiso de ver Movimientos, leer "Registradas al cerrar" también en el escritorio con una aclaración en la hoja, y documentar que "Contó:" es quien inició el conteo.
+
+---
+
+## Prompt 224 — Usuario
+
+si, sigue las recomendciones y aplicalas
+
+---
+
+## Respuesta 224 — Claude
+
+Apliqué en la guía las 3 recomendaciones y las correcciones de la revisión. Todo el código cambiado lo volví a ejecutar en la copia.
+
+- **Las 3 decisiones:** lo registrado al cerrar se ve sin el permiso de ver Movimientos, con su test. "Registradas al cerrar" se lee también en el escritorio, y la hoja aclara esa cifra cuando algo no se contó. "Contó:" queda documentado como quien inició el conteo, en la decisión 12 y en los riesgos de la ficha.
+- **Mayor 1:** el delta de OpenSpec suma los *Scenarios* de los criterios 10, 12 y 13 de la ficha y un requisito de integración, con el escenario 14.
+- **Mayor 2:** la consulta de lo no contado excluye lo capturado en la base, como la consulta 2d del readme. Un test lo prueba sin la lista leída antes.
+- **Menores:**
+  - 2 tests simulan un cierre a media petición, en la pantalla y en la confirmación del cierre.
+  - El e2e de lo no contado corre a 1280 y a 390 px.
+  - El paso 1 lleva el `--ignore` que le faltaba.
+  - El plan de la consulta 2d con un año de datos pasó a "Sin ticket" en los pendientes.
+  - Se corrigieron los detalles de redacción.
+- **Resultado en la copia:**
+  - El rojo coincide con lo que anota la guía: 9 fallan en el selector (más 1 lento), 11 de 12 en las vistas, 1 en la integración y los 10 e2e.
+  - La suite pasa: 1446 en verde y 1 omitido, con 99 % de cobertura. También pasan 76 e2e y los lentos 3 veces.
+  - Las 3 roturas nuevas hacen fallar su test.
+  - El cambio de OpenSpec es válido y archivable.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -6305,7 +6380,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-11-conteo-impreso.md`](docs/tickets/TK-11-conteo-impreso.md).
 
-**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las 10 roturas a propósito, todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Falta la revisión de la guía; después, su implementación con `implementar-ticket`.
+**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las 10 roturas a propósito, todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. Falta cerrar la guía; después, su implementación con `implementar-ticket`.
 
 **Contexto.** Al cierre de mes, quien contó y la dirección firman lo que se encontró en el anaquel. HU-05 lo pide en papel, sin una pantalla nueva: la hoja sale del detalle del conteo, con la impresión de HU-04. Desde el 3 de diciembre de 2026 pide además 2 cosas que el sistema aún no hace: un conteo en proceso no se imprime, y lo que nadie contó dice "No se realizó el conteo" con lo registrado al cerrar, también en la pantalla, porque ninguna cantidad se oculta. Con este ticket, HU-05 y EP-04 quedan completas.
 
@@ -6322,9 +6397,9 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 | JavaScript | — | `impresion.js` de TK-09, sin cambios (ADR-0029) |
 | pytest-django, Playwright, `pytest-playwright` y pypdf | Las del proyecto (pypdf 7.2.0, solo para pruebas) | Tests de selector y de vista; e2e que leen el PDF de verdad |
 
-1. **Lo que nadie contó** (`apps/conteos/selectors.py`, punto 12). `Renglon` suma el campo `no_contado`. En un conteo `CERRADO`, `renglones_del_conteo` agrega los Medicamentos sin renglón con algún Movimiento de la Entidad hasta `cerrado_en`, incluido, con lo registrado al cerrar en `cantidad_sistema`: la suma de lo que llegó menos lo que salió (consulta 2d de la sección 3.3). El estado y el cierre los lee de la base, no de la instancia. En proceso, todo sigue como en TK-06: los pendientes, a ciegas.
-2. **La pantalla** (`conteos:detalle`, sin URL nueva). Lo no contado dice "No se realizó el conteo" con "Registradas al cerrar", sin campo, sin lo contado y sin "Registrar baja/entrada". La confirmación del cierre cuenta como capturado solo lo que tiene cifra.
-3. **La hoja impresa** (`conteos/_hoja.html`, punto 14). Una tabla solo para imprimir, porque la pantalla es una cuadrícula (ADR-0028), y solo en un conteo cerrado. En `thead`, el encabezado de `_encabezado.html` con el número, la Entidad, el período, el cierre y "Contó:"; la nota, una vez, en el primer renglón; cada renglón con Medicamento, registradas, contadas y la diferencia con signo y palabra, sin color, o "No se realizó el conteo"; las firmas "Contó (nombre y firma)" y "Dirección (nombre y firma)" en el último renglón, y el aviso de confidencialidad en `tfoot`.
+1. **Lo que nadie contó** (`apps/conteos/selectors.py`, punto 12). `Renglon` suma el campo `no_contado`. En un conteo `CERRADO`, `renglones_del_conteo` agrega los Medicamentos sin renglón con algún Movimiento de la Entidad hasta `cerrado_en`, incluido, con lo registrado al cerrar en `cantidad_sistema`: la suma de lo que llegó menos lo que salió (consulta 2d de la sección 3.3). El estado, el cierre y lo capturado los lee de la base en la misma consulta, no de la instancia ni de una lista leída antes. En proceso, todo sigue como en TK-06: los pendientes, a ciegas.
+2. **La pantalla** (`conteos:detalle`, sin URL nueva). Lo no contado dice "No se realizó el conteo" con "Registradas al cerrar", que se lee en todos los anchos, sin campo (también si otro usuario cierra a media petición), sin lo contado y sin "Registrar baja/entrada". Lo ve también quien no puede ver los Movimientos. La confirmación del cierre cuenta como capturado solo lo que tiene cifra.
+3. **La hoja impresa** (`conteos/_hoja.html`, punto 14). Una tabla solo para imprimir, porque la pantalla es una cuadrícula (ADR-0028), y solo en un conteo cerrado. En `thead`, el encabezado de `_encabezado.html` con el número, la Entidad, el período, el cierre y "Contó:"; la nota, una vez, en el primer renglón; cada renglón con Medicamento, registradas, contadas y la diferencia con signo y palabra, sin color, o "No se realizó el conteo"; si algo no se contó, un renglón que aclara que esas registradas son las del cierre; las firmas "Contó (nombre y firma)" y "Dirección (nombre y firma)" en el último renglón, y el aviso de confidencialidad en `tfoot`.
 4. **El botón "Imprimir"** (`data-imprimir`), solo en un conteo cerrado, para los 2 grupos. Todo el detalle va en `d-print-none`.
 5. **Un conteo en proceso no se imprime:** sin botón y sin hoja en el HTML; al imprimirlo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir." (`d-none d-print-block`).
 6. **Las piezas de TK-09:** `_firmas.html` recibe `primera_firma` ("Elaboró (nombre y firma)" por omisión, así el reporte no cambia), y `.fila-entidad` pasa de `impresion.css` a `static/css/reporte.css`, que solo carga el reporte.
@@ -6336,13 +6411,14 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 **Archivos que crea o cambia** (guía, sección 1): `apps/conteos/selectors.py` y `views.py`; `conteos/detalle.html`, `_renglon.html`, `_resultado.html` y `_hoja.html` (nueva); `templates/impresion/_firmas.html`; `static/css/impresion.css` y `reporte.css` (nueva); `reportes/mensual.html`; más los tests de abajo.
 
 **Decisiones** (con su número en la guía, sección 0.6):
-- **1.** Lo no contado se calcula con los Movimientos, no se guarda: sin migración, y el resultado no cambia nunca, porque los Movimientos son inmutables (ADR-0012). Guardarlo al cerrar exigía cambiar el modelo, el servicio, un *trigger* y los conteos ya cerrados. No contradice ADR-0015: la foto sigue siendo la de lo contado; lo no contado no tiene foto, porque nadie lo contó.
+- **1.** Lo no contado se calcula con los Movimientos, no se guarda: sin migración, y el resultado no cambia, porque los Movimientos son inmutables (ADR-0012), salvo los milisegundos de la decisión 3. Guardarlo al cerrar exigía cambiar el modelo, el servicio, un *trigger* y los conteos ya cerrados. No contradice ADR-0015: la foto sigue siendo la de lo contado; lo no contado no tiene foto, porque nadie lo contó.
 - **2.** La lista de lo no contado sale de los Movimientos hasta el cierre, no de las Existencias de hoy: lo que llega después no sale ("al cierre de mes se cierra con lo que se tiene en mano").
 - **3.** El instante del cierre cuenta (`fecha_hora <= cerrado_en`), con la misma línea del tiempo del reporte y del historial.
 - **4.** `no_contado` es un concepto nuevo: un pendiente sigue sin lo registrado.
 - **5 y 6.** La hoja solo se dibuja en un conteo cerrado; uno en proceso imprime solo el aviso.
 - **7 a 9.** La nota, una vez; la diferencia en texto, sin color; lo que se registró para resolverla no va en la hoja: está en el historial y en el reporte.
 - **10 y 11.** `primera_firma` y `reporte.css`.
+- **8, 12 y 13** (decisiones del usuario, 4 de diciembre de 2026): "Registradas al cerrar" se lee también en el escritorio y la hoja aclara esa cifra; "Contó:" es quien inició el conteo, porque no se guarda quién capturó cada renglón; lo registrado al cerrar se ve sin el permiso de ver Movimientos, porque es una cifra que se firma.
 
 **Fuera de alcance:**
 - Guardar lo no contado o cambiar el servicio, los *triggers* o las migraciones de `conteos`.
@@ -6351,7 +6427,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Criterios de aceptación** (con el mock de la sección 3.4)
 - [ ] El conteo 1 de María, como `consulta.demo`: "Imprimir" abre el diálogo una sola vez, y la hoja muestra Metformina 2/2 "0 · Cuadra" y Atorvastatina 1/0 "−1 · Faltante", con el encabezado (Hogar, conteo #1, María, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre a las 21:30, "Contó: Jorge Salinas Pérez"), la nota y las firmas de quien contó y de la dirección.
-- [ ] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla y en la hoja, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
+- [ ] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla (a 1280 y a 390 px) y en la hoja, que aclara esa cifra, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
 - [ ] Un Medicamento que llega después del cierre no sale, y lo registrado al cerrar no cambia aunque cambie la Existencia; uno registrado en el instante del cierre sí sale.
 - [ ] Lo que llega y sale por Transferencia cuenta: en un conteo de Carmen sin contar Exelon ni Paracetamol, 3 y 14 registradas al cerrar.
 - [ ] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
@@ -6363,11 +6439,13 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Sin N+1: 3 consultas de los renglones en proceso y 4 cerrado con algo no contado; la misma cantidad de consultas con 3 y con 6 renglones en la hoja. La consulta de lo no contado usa los 2 índices de Entidad de `movimiento`.
 - [ ] Sin JavaScript ni estilos en línea, y sin `id` repetidos, en el detalle con la hoja.
 - [ ] Prueba de integración, escenario 14: el cierre desde la pantalla y una entrada posterior desde el formulario; la pantalla y la hoja dicen lo que nadie contó, sin lo que llegó después, y la conciliación queda vacía.
+- [ ] Quien solo puede ver conteos, sin `inventario.view_movimiento`, ve lo registrado al cerrar en la pantalla y en la hoja.
+- [ ] Un cierre a media petición no deja campo en lo no contado ni lo cuenta como contado en la confirmación del cierre, y lo capturado nunca sale como no contado.
 
 **Pruebas**
-- `apps/conteos/tests/test_selectors.py`: cambian 3 tests de TK-06 (el conteo cerrado, la instancia vieja y el N+1) y se suman 5, uno de ellos el `EXPLAIN` de la consulta 2d (`lento`).
-- `apps/conteos/tests/test_views_impresion.py` (nuevo): el botón, la hoja, el aviso, lo no contado, lo que llega después, el N+1, la firma del reporte y la CSP.
-- `e2e/test_conteo_impreso.py` (nuevo): el botón, el PDF del conteo 1 y del conteo en proceso, lo no contado, varias hojas, los tamaños y las columnas.
+- `apps/conteos/tests/test_selectors.py`: cambian 3 tests de TK-06 (el conteo cerrado, la instancia vieja y el N+1) y se suman 6, entre ellos lo capturado que nunca sale como no contado y el `EXPLAIN` de la consulta 2d (`lento`).
+- `apps/conteos/tests/test_views_impresion.py` (nuevo): el botón, la hoja, el aviso, lo no contado, lo que llega después, el N+1, el cierre a media petición, los permisos parciales, la firma del reporte y la CSP.
+- `e2e/test_conteo_impreso.py` (nuevo): el botón, el PDF del conteo 1 y del conteo en proceso, lo no contado a 1280 y a 390 px, varias hojas, los tamaños y las columnas.
 - `test_integracion.py`: escenario 14. `test_views_sin_cache.py` no cambia: no hay URL nueva.
 
 **Definición de hecho**
@@ -6375,7 +6453,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [ ] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
 - [ ] Los e2e en verde, con DejaVu Sans instalada.
 - [ ] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
-- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 2 requisitos ADDED y 2 MODIFIED), verificado y archivado.
+- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 2 MODIFIED), verificado y archivado.
 - [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
 - [ ] El aviso de los puntos 12 y 14, en el PR.
 
@@ -6384,6 +6462,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - **Que lo que llegó después del cierre salga en la hoja.** Se cubre con la línea del tiempo de los Movimientos y 3 tests: después, en el instante y un microsegundo antes.
 - **Que un Movimiento se inserte con fecha en el pasado.** Cambiaría lo registrado al cerrar de un conteo viejo. La aplicación no puede (la fecha la pone la base, ADR-0011 y ADR-0012); solo `app_owner`, como el mock.
 - **Que otro navegador imprima distinto.** Los tests solo usan Chromium: por eso se revisa Firefox a mano.
+- **Que un renglón contado salga como no contado** si se guarda mientras otro usuario cierra. Se cubre excluyendo lo capturado en la misma consulta de lo no contado, con su test.
+- **Que "Contó:" no sea quien contó.** Es quien inició el conteo; quien contó de verdad firma en "Contó (nombre y firma)". Limitación aceptada por el usuario.
 
 ---
 

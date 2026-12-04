@@ -70,9 +70,9 @@ Sin pendientes. Los 3 que tenía quedaron atendidos (cambio de OpenSpec `tk-10-a
 - **El requisito de `catalogo` de más de 500 caracteres:** se acortó, y sus 2 últimas frases están en *Scenarios*.
 - **El error de campo sin lista:** responde `400 VALIDACION`, y no `500`.
 
-## TK-11 · Conteo impreso (guía escrita el 4 de diciembre de 2026, sin ejecutar)
+## TK-11 · Conteo impreso ([guía](TK-11-conteo-impreso.md), escrita, ejecutada en una copia y revisada el 4 de diciembre de 2026)
 
-La [guía](TK-11-conteo-impreso.md) atiende los 10 (su sección 0.3). Se quitan al cerrar el ticket. El usuario confirmó el 4 de diciembre de 2026 el criterio de lo que llega después del cierre y la estimación de 3 puntos. La guía también atiende `normalizar` en `conteos/selectors.py` ("Al tocar el archivo", abajo).
+La [guía](TK-11-conteo-impreso.md) atiende los 10 (su sección 0.3). Se quitan al cerrar el ticket. El usuario confirmó el 4 de diciembre de 2026 el criterio de lo que llega después del cierre y la estimación de 3 puntos. La revisión adversarial de `a7523cc` (sin bloqueantes, 2 mayores, 10 menores) quedó atendida en la guía el mismo día; el 2d con un año de datos pasó a "Sin ticket". La guía también atiende `normalizar` en `conteos/selectors.py` ("Al tocar el archivo", abajo).
 
 | Pendiente | Origen | Cómo lo atiende la guía |
 |---|---|---|
@@ -125,12 +125,13 @@ Las operaciones de escritura por API (`x-alcance: V2` en `openapi.yaml`). Los 3 
 
 ## Sin ticket
 
-Vienen de la sección TK-08. El año de datos está en los tests `lento` de TK-08 (`app/apps/reportes/tests/test_selectors.py`).
+Vienen de la sección TK-08, y el último, de la revisión de la guía de TK-11. El año de datos está en los tests `lento` de TK-08 (`app/apps/reportes/tests/test_selectors.py`).
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
 | El `EXPLAIN` del historial de TK-04 (`test_historial_usa_los_indices_de_movimiento`) apaga `enable_seqscan` y `enable_indexscan`: prueba que `ix_movimiento_origen_med_fecha` e `ix_movimiento_dest_med_fecha` sirven para la consulta c, no que el planificador los elija, y no mira el subplan de `Exists(corrige_a)` (`tiene_correccion`), que usa `uq_movimiento_corrige`. Es la misma técnica que el de TK-03 | Revisión adversarial de TK-04 (`73e8b1d`, PR #3), *nit* 2 | Salió de TK-08 por decisión del dueño del producto (2 de diciembre de 2026): no hay requisito de tiempo. Se retoma si una pantalla se siente lenta. Entonces: con el año de movimientos de los tests `lento` de TK-08 (y `ANALYZE`), comprobar sin apagar nada el plan del historial de una Entidad con muchos movimientos (los 2 índices y `uq_movimiento_corrige` en el subplan) |
 | Los `EXPLAIN` de TK-06 también prueban que el índice sirve, no que el planificador lo elija: `test_listar_por_entidad_usa_su_indice` apaga `enable_seqscan` y `enable_indexscan`, `test_la_consulta_2b_usa_ix_detalle_con_diferencia` quita `ix_detalle_medicamento_conteo` y apaga `enable_nestloop`, `test_buscar_el_conteo_abierto_usa_uq_conteo_en_proceso` y `test_los_renglones_usan_uq_detalle_conteo` corren con 2 conteos, y desde el cierre de TK-06 `test_los_movimientos_de_un_periodo_usan_indice` (TK-01) quita `ix_movimiento_med_fecha` y `brin_movimiento_fecha`, porque sin ellos el plan dependía del orden de los tests. Con pocas filas, el planificador prefiere `ix_movimiento_med_fecha` y filtra la Entidad: puede ser un índice redundante para la consulta 2c (ADR-0018) | Cierre de TK-06; revisión de `410c1cb`, menor 5 | Salió de TK-08 por decisión del dueño del producto (2 de diciembre de 2026): no hay requisito de tiempo. Se retoma si una pantalla se siente lenta. Entonces: con el año de datos sintéticos de los tests `lento` de TK-08 (y `ANALYZE`), comprobar sin apagar nada los planes de la lista de conteos por Entidad y de la consulta 2b (elegir entre sus 2 índices; V2, `GET /conteos`), y si la consulta 2c usa `ix_movimiento_origen_med_fecha` e `ix_movimiento_dest_med_fecha` o `ix_movimiento_med_fecha`; si sobra alguno, quitarlo con su ADR-0018 |
+| El `EXPLAIN` de la consulta 2d de TK-11 (`test_lo_no_contado_usa_los_indices_de_la_entidad`) apaga `enable_seqscan` y `enable_indexscan` y corre con el mock: prueba que `ix_movimiento_origen_med_fecha` e `ix_movimiento_dest_med_fecha` sirven a la consulta, no que el planificador los elija (con pocas filas, podría tomar también `brin_movimiento_fecha`). La consulta suma todo el historial de la Entidad hasta el cierre en cada lectura de un conteo cerrado | Revisión adversarial de la guía de TK-11 (`a7523cc`, PR #3), menor 8 | Igual que los anteriores: se retoma si el detalle de un conteo cerrado se siente lento. Entonces, con el año de datos de los tests `lento` de TK-08 (y `ANALYZE`), comprobar sin apagar nada el plan de la consulta 2d de un residente y del Hogar |
 
 ## Entrega (7 de diciembre de 2026)
 
