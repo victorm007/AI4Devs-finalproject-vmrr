@@ -1114,7 +1114,7 @@ El PR lleva solo lo que no es secreto: la salida de `docker compose ps`, la de `
 
 La demo es la misma aplicación que producción, con la misma imagen y la misma configuración, pero con el Hogar de la demo y el mock (ADR-0026).
 
-1. **Instala** Docker (Docker Desktop o Docker Engine), `make` y `mkcert`, como un equipo de desarrollo, por cualquiera de los 3 caminos de la sección 1.4 del readme.
+1. **Instala** Docker (Docker Desktop o Docker Engine), `make` y `mkcert`, como un equipo de desarrollo, por cualquiera de los 3 caminos de la [sección 1.4 del readme](../../readme.md#14-instrucciones-de-instalación). **Sigue la sección 1.4 solo hasta "Comprueba Docker", incluido.** El bloque que viene después ("El `Makefile` de la raíz…", con los pasos 1 a 6) es la instalación de desarrollo, con `config.settings.local`. No lo sigas: la demo continúa aquí, en el punto 2, que trae su propio clon, su certificado y su `.env`.
 2. **El código y el certificado.** Aquí basta la CA de desarrollo de `mkcert`, no la del hogar:
 
    ```bash
@@ -1124,6 +1124,14 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
    mkcert -install
    mkcert -cert-file nginx/certs/local.pem -key-file nginx/certs/local-key.pem localhost 127.0.0.1
    ```
+
+   **Si la demo corre en una WSL** (caminos B y C), `mkcert -install` instala la CA solo dentro de Linux, y cada distribución tiene la suya. Sin este paso, el navegador de Windows responde `NET::ERR_CERT_AUTHORITY_INVALID` ("Your connection is not private"). En la misma terminal de Ubuntu, instala la CA en Windows y acepta la confirmación:
+
+   ```bash
+   certutil.exe -addstore -user Root "$(wslpath -w "$(mkcert -CAROOT)/rootCA.pem")"
+   ```
+
+   Después refresca la pestaña de <https://localhost>. En el ensayo del 2026-12-05 bastó con eso, y una ventana privada lo confirmó antes. Si el aviso sigue, reinicia el navegador por completo (en Chrome, `chrome://restart`). Si ya instalaste la CA de otra distribución, no sirve para esta: repite el comando. Copia solo `rootCA.pem`; nunca compartas `rootCA-key.pem`.
 
 3. **El `.env` de la demo**, como el de producción salvo lo que la hace demo:
 
@@ -1138,6 +1146,36 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
    | `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` | Los de `.env.example` (`localhost`) |
    | `RESPALDO_*` | Sin definir: la demo no tiene respaldos ni cron |
    | `NGINX_IP` | `127.0.0.1`: nginx publica los puertos solo en la propia máquina (sección 0.5). Después de cambiarla, `docker compose up -d nginx` |
+   | `APP_UID` | Solo si `id -u` no da `1000` (el valor por omisión de `docker-compose.yml`): agrega la línea con ese número, como en el paso 8. En una WSL nueva, el primer usuario suele ser `1000` |
+
+   Este bloque hace todos esos cambios desde la carpeta del repositorio. Genera los secretos solo con letras y números (`.env` no admite `$`, `#` ni comillas) y los escribe sin mostrarlos. `HOGAR_NOMBRE`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` y `DEBUG` se quedan como vienen en `.env.example`, y las líneas `RESPALDO_*` se quedan comentadas:
+
+   ```bash
+   chmod 600 .env
+   r() { openssl rand -hex "$1"; }
+   sed -i \
+     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r 24)|" \
+     -e "s|^DB_OWNER_PASSWORD=.*|DB_OWNER_PASSWORD=$(r 24)|" \
+     -e "s|^DB_APP_PASSWORD=.*|DB_APP_PASSWORD=$(r 24)|" \
+     -e "s|^SECRET_KEY=.*|SECRET_KEY=$(r 40)|" \
+     -e "s|^DB_OWNER_CREATEDB=.*|DB_OWNER_CREATEDB=false|" \
+     -e "s|^DJANGO_SETTINGS_MODULE=.*|DJANGO_SETTINGS_MODULE=config.settings.prod|" \
+     -e "s|^INSTALAR_DEV=.*|INSTALAR_DEV=false|" \
+     -e "s|^GUNICORN_CMD_ARGS=.*|GUNICORN_CMD_ARGS=|" \
+     -e "s|^# NGINX_IP=127.0.0.1|NGINX_IP=127.0.0.1|" \
+     .env
+   ```
+
+   Comprueba el resultado sin mostrar los secretos:
+
+   ```bash
+   grep -c cambia-esto .env          # 0
+   grep -c '^RESPALDO_' .env         # 0: con alguna, make reset y make mock se niegan
+   grep -E '^(DJANGO_SETTINGS_MODULE|HOGAR_NOMBRE|INSTALAR_DEV|DB_OWNER_CREATEDB|NGINX_IP)=' .env
+   make candado                      # candado: deja pasar (desarrollo o demo)
+   ```
+
+   En Git Bash (camino A), `sed -i` también funciona. Si `make candado` se niega, revisa la tabla de la sección 7.
 
 4. **Antes de cada demo**, déjala como nueva:
 
@@ -1146,11 +1184,11 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
    make superuser                   # solo si vas a mostrar /admin/ como Administrador: el paso 7 del guion entra como operador.demo
    ```
 
-5. **Ensaya el guion** de la sección 3.4 del readme en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`. Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación.
+5. **Ensaya el guion** de la [sección 3.4 del readme](../../readme.md#34-datos-de-prueba-mock-para-demo-y-desarrollo) ("Guion sugerido para la demo", 10 pasos) en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`. Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación.
 
    **Si la demo corre en una WSL con su propio Docker Engine** (como la del 2026-12-05):
    - Deja abierta una terminal de esa distribución mientras presentas: WSL la apaga cuando nadie la usa, y Docker con ella. Los datos sobreviven, pero el sitio deja de responder hasta que vuelve a arrancar.
-   - El navegador de Windows no confía en la CA de `mkcert` de la WSL: instálala una vez con el `certutil.exe` de la sección 1.4 del readme y reinicia el navegador.
+   - El navegador de Windows no confía en la CA de `mkcert` de la WSL hasta que la instalas con el `certutil.exe` del paso 15.2 y refrescas la pestaña.
    - No levantes a la vez la copia de Docker Desktop: las 2 usan los puertos 80 y 443.
    - Con `NGINX_IP=127.0.0.1`, WSL pasa esos puertos al `localhost` de Windows. Para probarlo con el `curl` de Windows, agrega `--ssl-no-revoke`: su `schannel` intenta comprobar la revocación, y los certificados de `mkcert` no dicen dónde.
 
@@ -1775,6 +1813,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `400 Bad Request` al abrir `https://192.168.1.50` | La IP no está en `ALLOWED_HOSTS` | Paso 8 y `docker compose up -d web` |
 | `403 CSRF verification failed` en el login | `CSRF_TRUSTED_ORIGINS` sin `https://192.168.1.50` exacto | Paso 8 |
 | El navegador dice que la conexión no es privada | Falta la CA en ese dispositivo, o el certificado no incluye esa IP | Paso 9. Revisa la IP con `openssl x509 -noout -text -in nginx/certs/local.pem \| grep -A1 "Alternative Name"` |
+| La demo en una WSL responde `NET::ERR_CERT_AUTHORITY_INVALID` en el navegador de Windows | La CA de `mkcert` de esa distribución no está en Windows: `mkcert -install` solo la instala en Linux, y la CA de otra distribución no sirve | Paso 15.2: el `certutil.exe` desde esa distribución, y refrescar la pestaña (una ventana privada sirve para comprobarlo). Si el aviso sigue, reiniciar el navegador (`chrome://restart`) |
 | La PC del Administrador confía en `localhost` pero no en la IP del hogar | `mkcert` usó la CA de desarrollo: faltó `export CAROOT="$HOME/ca-hogar"` | Paso 9, con la línea de `CAROOT` |
 | Android instaló el certificado, pero Chrome no confía | Se instaló como certificado "de VPN y aplicaciones" o "de usuario" | Paso 9: debe ser "Certificado de CA" |
 | El iPhone sigue sin confiar | Falta activar la confianza total | Paso 9, segundo menú |

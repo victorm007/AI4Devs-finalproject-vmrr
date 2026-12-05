@@ -134,12 +134,29 @@ sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin d
 sudo usermod -aG docker "$USER"      # cierra la sesión y vuelve a entrar para que aplique
 ```
 
+**Si el camino C corre en una WSL** (Ubuntu dentro de Windows, con su propio Docker Engine), comprueba antes del `apt install` que la distribución arranca con systemd: Docker Engine lo necesita para iniciar como servicio.
+
+```bash
+ps -p 1 -o comm=                     # debe responder: systemd
+cat /etc/wsl.conf                    # debe tener [boot] y systemd=true
+```
+
+Si `/etc/wsl.conf` no existe o no trae esas 2 líneas, agrégalas y reinicia la distribución desde PowerShell con `wsl --shutdown`:
+
+```bash
+printf '[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf
+```
+
+En esa distribución no actives la integración de Docker Desktop (*Settings > Resources > WSL Integration*): habría 2 Docker detrás del mismo comando `docker`.
+
 **Comprueba Docker** antes de seguir. Los 2 comandos deben responder sin error:
 
 ```bash
 docker run --rm hello-world
 docker compose version               # v2 o posterior
 ```
+
+> **¿Vas a preparar la demo?** Aquí termina lo que comparte con la instalación de desarrollo. Después de comprobar Docker, sigue el paso 15 de la [guía de HB-10](docs/tickets/HB-10-despliegue-hogar.md) (desde el punto 2), no el bloque de abajo: la demo usa `config.settings.prod` y su propio `.env`.
 
 - **El `Makefile`** de la raíz (TK-01) tiene atajos legibles para todo lo de abajo; `make help` los lista. Cada paso muestra también el comando que ejecuta, por si no tienes `make`.
 

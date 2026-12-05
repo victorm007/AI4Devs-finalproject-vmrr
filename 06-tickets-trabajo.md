@@ -5388,6 +5388,222 @@ El anexo de `03` quedó sincronizado con el guion.
 
 ---
 
+## Prompt 254 — Usuario
+
+Mientras tanto, para desplegar la demo, ¿qué sección detalla los pasos para desplegarla desde cero y probarla?
+
+---
+
+## Respuesta 254 — Claude
+
+El paso 15 de la guía de HB-10 ("Parte C · La demo en una máquina local"), que remite a otras secciones:
+
+1. Instalar Docker, `make` y `mkcert`, por uno de los caminos de la sección 1.4 del readme.
+2. Clonar, cambiar a la rama `final-project-vmrr` y emitir el certificado (paso 15.2).
+3. El `.env` de la demo (paso 15.3).
+4. `make reset && make mock` (paso 15.4).
+5. El guion de 10 pasos de la sección 3.4 del readme (paso 15.5).
+6. Los comandos con resultado esperado de la sección 5, punto 8, de la guía.
+
+Antes conviene leer las notas de WSL (15.5), de las 2 copias en el mismo equipo (15.6) y de la red (15.7).
+
+---
+
+## Prompt 255 — Usuario
+
+En el paso 1 de la guía, ¿cómo instalo Docker en WSL?
+
+---
+
+## Respuesta 255 — Claude
+
+El paso 15.1 remite a los 2 caminos de WSL de la sección 1.4 del readme:
+
+- **El B, Docker Desktop:** activar la integración con WSL. Comparte el Docker de la copia de desarrollo.
+- **El C, Docker Engine dentro de Ubuntu:** el bloque oficial de Docker y una sesión nueva para el grupo `docker`. Es el que usó Ubuntu-prueba, y el que recomendé para ensayar como un revisor.
+
+La sección 1.4 no decía 4 detalles de WSL:
+
+- crear la distribución con su propio nombre (`wsl --install -d Ubuntu-24.04 --name …`);
+- comprobar que arranca con systemd, que Docker Engine necesita;
+- no activar la integración de Docker Desktop en una distribución con el camino C;
+- liberar antes los puertos 80 y 443.
+
+---
+
+## Prompt 256 — Usuario
+
+Agrega el detalle para revisar el `/etc/wsl.conf`. Aunque lo encontré con `systemd=true`, es mejor agregar la verificación.
+
+---
+
+## Respuesta 256 — Claude
+
+Agregué a la sección 1.4 del readme, después del bloque del camino C, la nota "Si el camino C corre en una WSL":
+
+- comprobar `ps -p 1 -o comm=`, que debe responder `systemd`, y que `/etc/wsl.conf` tenga `[boot]` y `systemd=true`;
+- si faltan, agregar esas 2 líneas y reiniciar con `wsl --shutdown`;
+- no activar en esa distribución la integración de Docker Desktop.
+
+---
+
+## Prompt 257 — Usuario
+
+En el paso 3 de `HB-10-despliegue-hogar.md` copiamos el `.env.example` a `.env`. ¿Hay que hacer algo con el archivo?
+
+---
+
+## Respuesta 257 — Claude
+
+Sí. `.env.example` trae valores de desarrollo y contraseñas de ejemplo. El paso 15.3 da la tabla de lo que cambia, pero remite al paso 8 para generar los secretos. Di el bloque que usé en Ubuntu-prueba: genera las 3 contraseñas y `SECRET_KEY` con `openssl rand -hex` y las escribe con `sed -i` sin mostrarlas. También cambia `DB_OWNER_CREATEDB`, `DJANGO_SETTINGS_MODULE`, `INSTALAR_DEV`, `GUNICORN_CMD_ARGS` y `NGINX_IP`, y deja comentadas las `RESPALDO_*`.
+
+Sumé las comprobaciones (`grep -c cambia-esto`, `make candado`) y un detalle que la tabla no decía: `APP_UID`, solo si `id -u` no da `1000`. Pregunté si agregaba el bloque al paso 15.3.
+
+---
+
+## Prompt 258 — Usuario
+
+Aclaración: camino C, paso 3.
+
+---
+
+## Respuesta 258 — Claude
+
+Con Docker instalado por el camino C y en el paso 15.3, el bloque sirve tal cual. Agregué 3 notas del camino C:
+
+- en una WSL nueva, `id -u` suele dar `1000`;
+- `NGINX_IP=127.0.0.1` funciona con Docker Engine en WSL, porque WSL pasa esos puertos al `localhost` de Windows;
+- `mkcert -install` instala la CA solo en Linux, y el navegador de Windows necesita el `certutil.exe` de la sección 1.4.
+
+---
+
+## Prompt 259 — Usuario
+
+A tu pregunta, la respuesta es sí: agrega el bloque y la nota de `APP_UID` al paso 15.3 de la guía.
+
+---
+
+## Respuesta 259 — Claude
+
+El paso 15.3 de la guía de HB-10 tiene ahora:
+
+- la fila de `APP_UID` en la tabla;
+- el bloque que genera los secretos y cambia las variables sin mostrarlos;
+- las comprobaciones con su resultado esperado.
+
+Así, quien monte la demo no tiene que ir a buscar el paso 8.
+
+---
+
+## Prompt 260 — Usuario
+
+Después de correr la guía de HB-10, incluido el bloque de corrección que agregaste, en el paso 5 intentar <https://localhost> me da el error de la falta de certificado (captura: "Your connection is not private", `NET::ERR_CERT_AUTHORITY_INVALID`).
+
+---
+
+## Respuesta 260 — Claude
+
+El certificado sí llega, pero Windows no confía en la CA que lo firmó. Cada distribución WSL crea su propia CA de `mkcert`, y `mkcert -install` solo la instala en Linux. La de Ubuntu-prueba, instalada en el primer ensayo, no sirve para la WSL nueva.
+
+La solución:
+
+1. Ejecutar en la WSL nueva el `certutil.exe` de la sección 1.4.
+2. Reiniciar Chrome por completo (`chrome://restart`).
+
+Si sigue, comprobar que Ubuntu-prueba está detenida y que el emisor del certificado es la CA de la WSL nueva. La guía tiene el hueco: la nota del `certutil.exe` estaba en el paso 15.5, después de "Ensaya el guion", y un revisor llega al error antes de leerla.
+
+---
+
+## Prompt 261 — Usuario
+
+Sí, agrégalo: el revisor se atoraría aquí.
+
+---
+
+## Respuesta 261 — Claude
+
+En la guía de HB-10:
+
+- **El paso 15.2**, justo después del `mkcert`, tiene ahora la nota para WSL (caminos B y C). Incluye el síntoma (`NET::ERR_CERT_AUTHORITY_INVALID`), el `certutil.exe`, el aviso de reiniciar el navegador por completo y que la CA de otra distribución no sirve.
+- **El paso 15.5** remite al 15.2 en vez de repetirlo.
+- **La tabla de la sección 7** suma el síntoma con su causa y su solución.
+
+---
+
+## Prompt 262 — Usuario
+
+Sí abrió, aunque no fue necesario reiniciar Chrome. Primero vi que funcionaba en una sesión privada del navegador, y después, al refrescar la pestaña de la sesión no privada, cargó la página.
+
+---
+
+## Respuesta 262 — Claude
+
+Ajusté la guía de HB-10 a lo observado. En el paso 15.2, en la nota del 15.5 y en la fila de la sección 7, después del `certutil.exe` basta con refrescar la pestaña, y una ventana privada sirve para comprobarlo. Reiniciar el navegador (`chrome://restart`) queda solo para cuando el aviso sigue.
+
+---
+
+## Prompt 263 — Usuario
+
+Otra observación. Del paso 2 del camino C de la guía de HB-10, la guía me había remitido al readme, y ahí, bajo el párrafo "El `Makefile` de la raíz (TK-01) tiene atajos legibles para todo lo de abajo…", están unos pasos que se traslapan con los de la guía. En esa parte me regresé a la guía de HB-10 y continué de ahí, en lugar de seguir todo el bloque del readme. Un revisor podría confundirse y seguir uno, el otro o los dos.
+
+---
+
+## Respuesta 263 — Claude
+
+El paso 15.1 remitía a toda la sección 1.4, que después de instalar Docker sigue con la instalación de desarrollo (`config.settings.local`, `make migrate`, `make superuser`). Lo corregí en los 2 lados:
+
+- **La guía de HB-10, paso 15.1:** dice que la sección 1.4 se sigue solo hasta "Comprueba Docker", incluido. Advierte que el bloque siguiente es la instalación de desarrollo y que la demo continúa en el punto 2 de la guía.
+- **El readme, sección 1.4:** justo antes de ese bloque, un aviso "¿Vas a preparar la demo?" que manda al paso 15 de la guía de HB-10, desde el punto 2.
+
+---
+
+## Prompt 264 — Usuario
+
+Cambios de comodidad en `HB-10-despliegue-hogar.md`. En el paso 5, "Ensaya el guion de la sección 3.4", pon un enlace a esa sección. De forma similar, en el paso 1, agrega el enlace a la sección a la que nos referimos, "sección 1.4 del readme".
+
+---
+
+## Respuesta 264 — Claude
+
+En el paso 15 de la guía de HB-10:
+
+- **El punto 1** enlaza a la [sección 1.4 del readme](../../readme.md#14-instrucciones-de-instalación).
+- **El punto 5** enlaza a la [sección 3.4](../../readme.md#34-datos-de-prueba-mock-para-demo-y-desarrollo) y nombra la tabla, "Guion sugerido para la demo" (10 pasos), porque el guion no tiene encabezado propio.
+
+Los anclajes siguen la regla de GitHub que ya usan los enlaces del repositorio (`#6-tickets-de-trabajo`): sin el punto y con los acentos.
+
+---
+
+## Prompt 265 — Usuario
+
+Tienes razón, tampoco funcionan en este IDE. ¿Deberíamos eliminarlos?
+
+---
+
+## Respuesta 265 — Claude
+
+Recomendé no eliminarlos todavía, por 3 razones:
+
+- El revisor los lee en GitHub, donde ya funcionan 21 enlaces con la misma regla de anclaje, uno de ellos con acento.
+- Muchos IDE, como la vista previa de JetBrains, no siguen anclajes de otro archivo. Para comprobarlo, se puede probar en el IDE un enlace viejo.
+- Aunque el anclaje fallara, el enlace abre el readme y el texto dice la sección.
+
+Propuse comprobarlos en GitHub después del próximo push, y corregirlos o quitarlos si no llegan a su sección.
+
+---
+
+## Prompt 266 — Usuario
+
+Me parece. Agrega el recordatorio.
+
+---
+
+## Respuesta 266 — Claude
+
+Quedó en la memoria del proyecto. Después del próximo push, abro la guía de HB-10 en el PR, doy clic a los 2 enlaces del paso 15 y te digo si llegan a su sección.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
