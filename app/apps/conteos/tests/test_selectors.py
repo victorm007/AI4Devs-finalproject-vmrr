@@ -59,11 +59,12 @@ Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 1; d
 openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos): solo cambia la
 ruta del delta anterior, que ahora es la archivada. Ningún test cambia: todos siguen en verde.
 
-TK-11 (delta openspec/changes/tk-11-conteo-impreso/specs/conteos; HU-05): un conteo CERRADO
-lista también lo que nadie contó (Renglon.no_contado), con lo registrado al cerrar: la suma de
-los Movimientos de la Entidad hasta cerrado_en, incluido, sin lo capturado (que se excluye en la
-misma consulta). Cambian 3 tests de TK-06, con su nombre y su Scenario, que siguen siendo
-ciertos: test_un_conteo_cerrado_no_muestra_pendientes y
+TK-11 (delta
+openspec/changes/archive/2026-12-04-tk-11-conteo-impreso/specs/conteos; HU-05): un
+conteo CERRADO lista también lo que nadie contó (Renglon.no_contado), con lo registrado al
+cerrar: la suma de los Movimientos de la Entidad hasta cerrado_en, incluido, sin lo capturado
+(que se excluye en la misma consulta). Cambian 3 tests de TK-06, con su nombre y su Scenario,
+que siguen siendo ciertos: test_un_conteo_cerrado_no_muestra_pendientes y
 test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes esperan ahora también Losartán y
 Tempra como no contados, y test_los_renglones_sin_n_mas_1 cuenta 3 consultas (y 4 cerrado). Los
 "después del cierre" cierran el conteo 2 con ejecutar_sql el 15 de octubre de 2026 a las 19:00

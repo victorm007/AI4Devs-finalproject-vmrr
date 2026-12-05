@@ -98,7 +98,8 @@ espera de to_have_text vence (AssertionError de expect), porque la línea todav�
 "Registrado: 1 de 1 dosis · completo".
 
 Revisión de 54fc045 (TK-11, menor 2; requisito MODIFIED "Pantallas del conteo accesibles y sin
-JavaScript en línea" del delta openspec/changes/tk-11-conteo-impreso/specs/conteos, Scenario "El
+JavaScript en línea" del delta
+openspec/changes/archive/2026-12-04-tk-11-conteo-impreso/specs/conteos, Scenario "El
 conteo en el celular"): test_conteo_en_el_celular recorre también el detalle del conteo 1
 (/conteos/1/, cerrado) y exige el botón "Imprimir" a 44 px. Nace en verde: es de regresión.
 """

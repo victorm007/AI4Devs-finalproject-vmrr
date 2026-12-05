@@ -10,7 +10,8 @@ La hoja es <table data-test="hoja" class="... d-none d-print-table">, con el enc
 renglón (registradas, contadas y diferencia, o no-contado) y las firmas y el aviso al final. Un
 conteo en proceso no la trae: solo <p data-test="no-se-imprime" class="d-none d-print-block">.
 
-Cubre los Scenarios del delta openspec/changes/tk-11-conteo-impreso/specs/conteos: "Imprimir un
+Cubre los Scenarios del delta
+openspec/changes/archive/2026-12-04-tk-11-conteo-impreso/specs/conteos: "Imprimir un
 conteo cerrado" (lo que se ve sin navegador), "Un conteo en proceso no se imprime", "Lo que nadie
 contó se dice", "La hoja aclara lo registrado al cerrar", "Lo que llega después del cierre no
 sale" (en la pantalla), "La hoja de un conteo cerrado sin N+1", "Un cierre a media petición",

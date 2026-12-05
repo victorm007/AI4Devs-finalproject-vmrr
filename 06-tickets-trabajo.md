@@ -5172,6 +5172,71 @@ En `tasks.md`, la 5.9.6 queda hecha. El detalle 4 se atiende al cerrar TK-11, de
 
 ---
 
+## Prompt 243 — Usuario
+
+que pendientes quedan para el proyecto?
+
+---
+
+## Respuesta 243 — Claude
+
+Para la entrega del 7 de diciembre:
+
+1. **Cerrar TK-11:** marcar la 5.9, archivar el cambio, quitar su sección de `pendientes.md` y actualizar `CLAUDE.md` y el avance.
+2. **HB-10:**
+   - la parte B en el servidor real, donde también quedan por probar el celular, el desbloqueo por SSH, un `POST` directo de *Solo lectura* y la señal `/etc/cron.d/hogar`;
+   - la parte C, la demo.
+3. **La entrega:** unir el PR #3 a `main` el 7 de diciembre, antes quitando del readme la línea `git checkout final-project-vmrr`. Probar el camino A en Windows, si hay una limpia.
+
+Fuera de la entrega quedan:
+
+- TK-12 y TK-13;
+- la V2, Pautas y Residentes;
+- los planes con un año de datos;
+- "Contó:";
+- los riesgos aceptados y los *nits* de HB-10;
+- el e2e intermitente de TK-07.
+
+---
+
+## Prompt 244 — Usuario
+
+Agrega un recordatorio para que mañana trabajemos en la parte C del HB-10, si eres tan amable
+
+---
+
+## Respuesta 244 — Claude
+
+Lo guardé en la memoria del proyecto. Al empezar la sesión del 5 de diciembre te recuerdo la parte C de HB-10. Antes reviso si TK-11 ya se cerró, para cerrarlo primero si sigue abierto.
+
+---
+
+## Prompt 245 — Usuario
+
+Hagamos el cierra del TK-11 ahora mismo
+
+---
+
+## Respuesta 245 — Claude
+
+TK-11 quedó cerrado el 4 de diciembre de 2026, y con él HU-05 y EP-04:
+
+- **El aviso de los puntos de integración 12 y 14, en el PR #3.** Faltaba y es parte de la definición de hecho.
+- **La tarea 5.9, marcada.**
+- **El cambio de OpenSpec, archivado.** Quedó como `2026-12-04-tk-11-conteo-impreso`, con las specs sincronizadas: `conteos` pasa a 39 requisitos y 167 Scenarios, y `openspec validate --specs` da 9 de 9.
+- **La ruta del delta en los *docstrings* de 3 tests, actualizada.** La guía queda como registro.
+- **`pendientes.md`:** sin la sección TK-11 ni la fila de `normalizar`, que TK-11 atendió.
+- **El readme:**
+  - el avance: 20 tickets y 63 puntos hechos, y queda solo HB-10;
+  - el orden de ejecución;
+  - el avance de la ficha, con las 2 revisiones;
+  - la definición de hecho completa.
+- **`CLAUDE.md`:** TK-11 dice "cerrado".
+
+Lo que sigue es la parte C de HB-10.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -5282,7 +5347,7 @@ flowchart LR
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se cerró el mismo día. Los 2 se suben al servidor con `make actualizar`, cuando esté listo.
-   6. **TK-11 (HU-05, *Could*), implementado el 4 de diciembre y en revisión** (falta la revisión adversarial del PR y sus correcciones). Necesita TK-07 y TK-09, los 2 cerrados. Cambia el punto de integración 12: va solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
+   6. **TK-11 (HU-05, *Could*), cerrado el 4 de diciembre: HU-05 y EP-04 están completas.** Necesitaba TK-07 y TK-09, los 2 cerrados. Cambió el punto de integración 12: fue solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
 
@@ -6665,7 +6730,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-11-conteo-impreso.md`](docs/tickets/TK-11-conteo-impreso.md).
 
-**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026.** **Implementado el mismo día** (cambio de OpenSpec `tk-11-conteo-impreso`, con `implementar-ticket`), sin desviaciones de la guía. El rojo salió como dice la guía: 9 en el selector (más 1 lento), 11 de 12 en las vistas, 1 en la integración y los 10 e2e. El verde: la suite sin los e2e, con los lentos, en 1446 y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 % y `conteos/views.py` 99 %, con ramas), y los 76 e2e con DejaVu Sans. Las 13 roturas de la sección 3.5 de la guía, más un estilo en línea en la hoja, hicieron fallar su test. La revisión a mano del usuario (4 de diciembre) pasó en sus 5 puntos: el conteo 1 y el 2 en Chromium por HTTPS, el cierre sin contar Losartán ni Tempra, Firefox, un celular real por la red local y una hoja en papel en blanco y negro. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo al pulsar "Imprimir": la consola muestra que `window.print()` sí se llama, y `Ctrl+P` se comporta igual (comprobado por el usuario), así que es del navegador y no de la página. **Falta la revisión adversarial del PR y sus correcciones** para cerrar el ticket.
+**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026.** **Implementado el mismo día** (cambio de OpenSpec `tk-11-conteo-impreso`, con `implementar-ticket`), sin desviaciones de la guía. El rojo salió como dice la guía: 9 en el selector (más 1 lento), 11 de 12 en las vistas, 1 en la integración y los 10 e2e. El verde: la suite sin los e2e, con los lentos, en 1446 y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 % y `conteos/views.py` 99 %, con ramas), y los 76 e2e con DejaVu Sans. Las 13 roturas de la sección 3.5 de la guía, más un estilo en línea en la hoja, hicieron fallar su test. La revisión a mano del usuario (4 de diciembre) pasó en sus 5 puntos: el conteo 1 y el 2 en Chromium por HTTPS, el cierre sin contar Losartán ni Tempra, Firefox, un celular real por la red local y una hoja en papel en blanco y negro. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo al pulsar "Imprimir": la consola muestra que `window.print()` sí se llama, y `Ctrl+P` se comporta igual (comprobado por el usuario), así que es del navegador y no de la página. La revisión adversarial del PR (`54fc045`) fue aprobable, con 2 menores y 4 detalles. Sus correcciones (`46aa4fe`: 3 tests de regresión, validados con roturas a propósito, y la medición de la consulta 2d con un año de datos) pasaron una revisión acotada, también aprobable, cuyos hallazgos se atendieron en `2f08a98`, con el CI en verde. El aviso de los puntos de integración 12 y 14 está en el PR. El cambio de OpenSpec se archivó como `2026-12-04-tk-11-conteo-impreso`, con las specs sincronizadas (`conteos`: 39 requisitos y 167 Scenarios). **Cerrado el 4 de diciembre de 2026.**
 
 **Contexto.** Al cierre de mes, quien contó y la dirección firman lo que se encontró en el anaquel. HU-05 lo pide en papel, sin una pantalla nueva: la hoja sale del detalle del conteo, con la impresión de HU-04. Desde el 3 de diciembre de 2026 pide además 2 cosas que el sistema aún no hace: un conteo en proceso no se imprime, y lo que nadie contó dice "No se realizó el conteo" con lo registrado al cerrar, también en la pantalla, porque ninguna cantidad se oculta. Con este ticket, HU-05 y EP-04 quedan completas.
 
@@ -6736,13 +6801,13 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `test_integracion.py`: escenario 14. `test_views_sin_cache.py` no cambia: no hay URL nueva.
 
 **Definición de hecho**
-- [ ] Criterios de aceptación cumplidos y definición de hecho común.
+- [x] Criterios de aceptación cumplidos y definición de hecho común.
 - [x] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
 - [x] Los e2e en verde, con DejaVu Sans instalada.
 - [x] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
-- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 3 MODIFIED), verificado y archivado.
-- [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados (atendidos; la sección se quita al cerrar el ticket).
-- [ ] El aviso de los puntos 12 y 14, en el PR.
+- [x] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 3 MODIFIED), verificado y archivado (`2026-12-04-tk-11-conteo-impreso`).
+- [x] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [x] El aviso de los puntos 12 y 14, en el PR.
 
 **Riesgos**
 - **Que lo no contado salga en la captura a ciegas.** Se cubre leyendo el estado de la base en la misma consulta, con un test que miente con la instancia.

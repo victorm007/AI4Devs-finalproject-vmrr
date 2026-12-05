@@ -28,7 +28,7 @@
 - [x] 5.6 Documentos (guía, paso 4): la ficha (readme, Ticket 11), el estado de `CLAUDE.md`, `integracion.md` (escenario 14), `pendientes.md` (los pendientes de TK-11, atendidos; la sección se conserva hasta cerrar el ticket) y el transcript con su anexo.
 - [x] 5.7 `python .claude/hooks/bloquear_secretos.py --escanear-repo` (0 hallazgos) y `/openspec-verify-change tk-11-conteo-impreso`.
 - [x] 5.8 Revisión a mano (guía, paso 4.3), hecha por el usuario el 4 de diciembre de 2026: Chromium por HTTPS, un celular real por la red local, Firefox y una hoja en blanco y negro, en verde. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo (`window.print()` sí se llama, y `Ctrl+P` se comporta igual). El resultado se anota en el PR.
-- [ ] 5.9 Revisión adversarial del PR (`adversarial-reviewer`) y sus correcciones, sin hallazgos abiertos.
+- [x] 5.9 Revisión adversarial del PR (`adversarial-reviewer`) y sus correcciones, sin hallazgos abiertos (cerrada el 4 de diciembre de 2026: `46aa4fe` y `2f08a98`, con el CI en verde; el aviso de los puntos 12 y 14, en el PR).
   - [x] 5.9.1 Revisión adversarial de `54fc045` (PR #3): aprobable, 0 bloqueantes, 0 mayores, 2 menores y 4 detalles, registrada en el PR.
   - [x] 5.9.2 Menor 2, con `test-writer` (nacen en verde, de regresión): `test_conteo_en_el_celular` con el conteo 1 cerrado e "Imprimir", `test_el_texto_de_la_hoja` también con el conteo 2 cerrado y `test_la_aclaracion_va_en_cada_hoja`. Cada uno falla con su rotura a propósito ("Imprimir" a 38 px, la aclaración a 9 pt, la celda a 11 pt, la aclaración fuera del pie). Congelados por su huella.
   - [x] 5.9.3 Detalle 1: los comentarios de `conteos/views.py` y `test_selectors.py` con el número de consultas y de `EXPLAIN` de hoy.
