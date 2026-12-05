@@ -1,4 +1,4 @@
-"""Integración de TK-01 a TK-10.
+"""Integración de TK-01 a TK-11.
 
 Escenarios de la sección 6 del readme y de integracion.md.
 
@@ -79,6 +79,14 @@ registra una entrada, una baja y su corrección desde los formularios (TK-04), y
 ve en la pantalla del reporte del mes real (TK-09): el saldo final es la Existencia, con la leyenda
 "Incluye correcciones", y v_conciliacion_existencia queda vacía. Rojo esperado: NoReverseMatch
 ('reportes' is not a registered namespace) solo en ese test.
+
+TK-11, escenario 14 (test_el_conteo_cerrado_se_imprime_con_lo_que_nadie_conto): operador.demo
+cierra el conteo 2 desde su pantalla sin contar Losartán ni Tempra (TK-07 → TK-06) y después
+registra una entrada de 2 Ventolin al Hogar desde el formulario de TK-04 (→ TK-02). consulta.demo
+abre el detalle: lo no contado (Losartán 20 y Tempra 0) sale en la pantalla y en la hoja con "No
+se realizó el conteo", Ventolin no, aunque la pantalla de Existencias ya lo muestra, y
+v_conciliacion_existencia queda vacía. Rojo esperado: la lista sin lo no contado (o
+AttributeError de no_contado) solo en ese test; los 13 anteriores siguen en verde.
 """
 
 from decimal import Decimal
@@ -652,3 +660,50 @@ def test_lo_registrado_en_los_formularios_sale_en_el_reporte(cliente, como_app_u
     # Y el saldo final es la Existencia, la misma que muestra su pantalla
     assert renglon.saldo_final == saldo(demo.carmen, eutirox) == Decimal("40.5")
     assert (demo.carmen.pk, "Eutirox", Decimal("40.5")) in pantalla(cliente, entidad=demo.carmen.pk)
+
+
+def test_el_conteo_cerrado_se_imprime_con_lo_que_nadie_conto(cliente, demo):
+    # Scenario: Del cierre a la hoja impresa (integración, escenario 14)
+    from apps.conteos.models import ConteoFisico
+
+    cliente.force_login(demo.operador)  # el fixture es consulta.demo; aquí se cierra y se registra
+    hogar, ventolin = demo.hogar.pk, demo.med["Ventolin"]
+    # El cierre, desde la pantalla, sin contar Losartán ni Tempra
+    assert cliente.post(reverse("conteos:cierre", args=[2])).status_code == 302
+    cerrado_en = ConteoFisico.objects.get(pk=2).cerrado_en
+    assert cerrado_en is not None
+    # Después del cierre, una entrada de 2 Ventolin al Hogar, desde el formulario de TK-04
+    respuesta = cliente.post(
+        reverse("inventario:entrada"),
+        {
+            "destino": hogar,
+            "medicamento": ventolin.pk,
+            "cantidad": "2",
+            "origen_entrada": "HOGAR",
+            "entregado_por": "Compra del hogar",
+            "nota": "",
+        },
+    )
+    assert respuesta.status_code == 302
+    llegada = Movimiento.objects.filter(medicamento=ventolin).latest("id")
+    assert llegada.fecha_hora > cerrado_en  # control: de verdad llegó después del cierre
+    assert (hogar, "Ventolin", Decimal("2")) in pantalla(cliente, entidad=hogar)
+    # consulta.demo abre el conteo cerrado: la pantalla y la hoja dicen lo que nadie contó
+    cliente.force_login(Usuario.objects.get(username="consulta.demo"))
+    detalle = cliente.get(reverse("conteos:detalle", args=[2]))
+    assert detalle.status_code == 200
+    filas = [
+        (f.renglon.medicamento.nombre_comercial, f.renglon.cantidad_sistema, f.renglon.no_contado)
+        for f in detalle.context["filas"]
+    ]
+    assert filas == [
+        ("Aspirina Protect", Decimal("58"), False),
+        ("Losartán", Decimal("20"), True),
+        ("Omeprazol", Decimal("59"), False),
+        ("Paracetamol", Decimal("80"), False),
+        ("Tempra", Decimal("0"), True),
+    ]
+    contenido = detalle.content.decode()
+    assert contenido.count("No se realizó el conteo") == 4  # 2 en la pantalla y 2 en la hoja
+    assert "Ventolin" not in contenido
+    assert "data-imprimir" in contenido

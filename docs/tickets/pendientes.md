@@ -70,9 +70,9 @@ Sin pendientes. Los 3 que tenía quedaron atendidos (cambio de OpenSpec `tk-10-a
 - **El requisito de `catalogo` de más de 500 caracteres:** se acortó, y sus 2 últimas frases están en *Scenarios*.
 - **El error de campo sin lista:** responde `400 VALIDACION`, y no `500`.
 
-## TK-11 · Conteo impreso ([guía](TK-11-conteo-impreso.md), cerrada el 4 de diciembre de 2026, sin implementar)
+## TK-11 · Conteo impreso ([guía](TK-11-conteo-impreso.md), cerrada el 4 de diciembre de 2026; implementado el mismo día y en revisión)
 
-La [guía](TK-11-conteo-impreso.md) atiende los 10 (su sección 0.3). Se quitan al cerrar el ticket. El usuario confirmó el 4 de diciembre de 2026 el criterio de lo que llega después del cierre y la estimación de 3 puntos. La revisión adversarial de `a7523cc` (sin bloqueantes, 2 mayores, 10 menores) quedó atendida en la guía el mismo día, y la revisión acotada de los arreglos (`1c1e742`), aprobable, también; el 2d con un año de datos y la limitación de "Contó:" pasaron a "Sin ticket". La guía también atiende `normalizar` en `conteos/selectors.py` ("Al tocar el archivo", abajo).
+La [guía](TK-11-conteo-impreso.md) atiende los 10 (su sección 0.3), y la implementación del 4 de diciembre de 2026 los resolvió todos, con sus tests en verde. Se quitan al cerrar el ticket, después de la revisión adversarial del PR y sus correcciones. El usuario confirmó el 4 de diciembre de 2026 el criterio de lo que llega después del cierre y la estimación de 3 puntos. La revisión adversarial de `a7523cc` (sin bloqueantes, 2 mayores, 10 menores) quedó atendida en la guía el mismo día, y la revisión acotada de los arreglos (`1c1e742`), aprobable, también; el 2d con un año de datos y la limitación de "Contó:" pasaron a "Sin ticket". La guía también atiende `normalizar` en `conteos/selectors.py` ("Al tocar el archivo", abajo).
 
 | Pendiente | Origen | Cómo lo atiende la guía |
 |---|---|---|

@@ -5,7 +5,12 @@
   <div id="resultado-{{ m.pk }}"
        class="col-12 col-md-5 d-flex flex-wrap align-items-center gap-2"
        {% if oob %}hx-swap-oob="true"{% endif %}>
-    {% if r.pendiente %}
+    {% if r.no_contado %}
+      {# Conteo CERRADO: nadie lo contó (TK-11, HU-05). Lo registrado es el del cierre, no una foto: #}
+      {# su texto se ve en todos los anchos, porque el encabezado de la columna no lo dice #}
+      <span>Registradas al cerrar: <span data-test="registradas">{{ r.cantidad_sistema|dosis }}</span></span>
+      <span class="badge text-bg-secondary text-wrap" data-test="no-contado">No se realizó el conteo</span>
+    {% elif r.pendiente %}
       {# La marca va aquí y no en el <li>: al guardar, este <div> se reemplaza y la marca se va #}
       <span class="text-body-secondary" data-test="pendiente">Pendiente de contar</span>
     {% else %}

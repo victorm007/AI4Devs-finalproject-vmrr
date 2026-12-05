@@ -4,33 +4,56 @@ renglones_del_conteo es la consulta 2a más los pendientes; listar_conteos usa
 ix_conteo_entidad_periodo; movimientos_del_conteo (TK-07, parte 2) da los Movimientos que ya
 resolvieron una diferencia ("Ya registrado"), cada uno como una Resolucion con su tipo y su
 cantidad (revisión de d54807e, M3). Ninguna escribe.
+
+Desde TK-11, un conteo CERRADO lista también lo que nadie contó, con lo registrado al cerrar
+(consulta 2d).
 """
 
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Exists, Q, QuerySet
+from django.db.models import (
+    Case,
+    Count,
+    DecimalField,
+    Exists,
+    F,
+    OuterRef,
+    Q,
+    QuerySet,
+    Subquery,
+    Sum,
+    When,
+)
 
 from apps.catalogo.models import Medicamento
 from apps.entidades.models import Entidad
+from apps.expresiones import normalizar
 from apps.inventario.models import Movimiento
-from apps.inventario.selectors import normalizar
 
 from .models import ConteoFisico, DetalleConteo
 
 
 @dataclass(frozen=True)
 class Renglon:
-    """Un renglón del conteo. Pendiente: sin cantidades (conteo a ciegas, HU-03)."""
+    """Un renglón del conteo. Hay 3 clases:
+
+    - Capturado: lo contado, lo registrado (la foto, al contar) y la diferencia.
+    - Pendiente (conteo EN_PROCESO, aún sin contar): sin cantidades (conteo a ciegas, HU-03).
+    - No contado (conteo CERRADO, nadie lo contó; TK-11): sin lo contado ni la diferencia, y con
+      lo registrado al cerrar en cantidad_sistema (HU-05). No es una foto: se calcula con los
+      Movimientos, que son inmutables (decisión 1 de la guía de TK-11).
+    """
 
     medicamento: Medicamento
     cantidad_fisica: Decimal | None = None
     cantidad_sistema: Decimal | None = None
     diferencia: Decimal | None = None
+    no_contado: bool = False
 
     @property
     def pendiente(self) -> bool:
-        return self.cantidad_fisica is None
+        return self.cantidad_fisica is None and not self.no_contado
 
 
 def _orden(renglon: Renglon) -> tuple:
@@ -38,24 +61,86 @@ def _orden(renglon: Renglon) -> tuple:
     return (normalizar(m.nombre_comercial), m.concentracion, m.pk)
 
 
-def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
-    """Los renglones capturados y, si el conteo sigue EN_PROCESO, los pendientes.
+def _registrado_al_cerrar(*, conteo: ConteoFisico, sin: list[int]) -> dict[int, Decimal]:
+    """Lo registrado de cada Medicamento de la Entidad al cerrar el conteo (consulta 2d).
 
-    Pendientes: los medicamentos con fila de saldo de la Entidad (incluidos los agotados, saldo
-    0) que aún no tienen renglón. No llevan lo registrado: ni siquiera se lee (conteo a ciegas).
-    Un conteo CERRADO muestra solo lo que se capturó: es la evidencia de lo que se encontró.
-    Ordenados por nombre sin acentos, concentración e id. 2 consultas, sin N+1.
+    Es la suma de los Movimientos de la Entidad con fecha_hora hasta cerrado_en, incluido: lo que
+    llega (Entradas y Transferencias recibidas) suma, y lo que sale (Bajas y Transferencias
+    enviadas) resta. Solo salen los Medicamentos con algún Movimiento hasta entonces, también si
+    suman 0, sin los que tienen renglón en el conteo y sin los de sin (los pendientes ya
+    listados). Un Medicamento que llegó después del cierre no sale (HU-05).
+
+    El cierre y lo capturado se leen en la misma consulta y con el estado de la base: si el
+    conteo no está CERRADO, la subconsulta no da fila, fecha_hora <= NULL no es verdadero y el
+    resultado es {}. Así, la captura a ciegas no puede recibir lo registrado, y un renglón
+    capturado nunca sale como no contado, aunque se haya guardado después de leer los capturados
+    (revisión de a7523cc, M2). Una consulta, por los índices de Entidad de la consulta 2c
+    (sección 3.3 del readme).
+
+    Ejemplo, con el mock y el conteo 2 cerrado sin contar Losartán ni Tempra:
+        _registrado_al_cerrar(conteo=conteo_2, sin=[])
+        # {2: Decimal("20.00"), 7: Decimal("0.00")}
+    """
+    entidad = conteo.entidad_id
+    cierre = ConteoFisico.objects.filter(pk=conteo.pk, estado=ConteoFisico.Estado.CERRADO).values(
+        "cerrado_en"
+    )
+    contado = DetalleConteo.objects.filter(
+        conteo_id=conteo.pk, medicamento_id=OuterRef("medicamento_id")
+    )
+    filas = (
+        Movimiento.objects.filter(
+            ~Exists(contado),
+            Q(entidad_origen_id=entidad) | Q(entidad_destino_id=entidad),
+            fecha_hora__lte=Subquery(cierre),
+        )
+        .exclude(medicamento_id__in=sin)
+        .order_by()
+        .values("medicamento_id")
+        .annotate(
+            registrado=Sum(
+                Case(
+                    When(entidad_destino_id=entidad, then=F("cantidad")),
+                    default=-F("cantidad"),
+                    output_field=DecimalField(max_digits=12, decimal_places=2),
+                )
+            )
+        )
+        .values_list("medicamento_id", "registrado")
+    )
+    return dict(filas)
+
+
+def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
+    """Los renglones capturados y, según el estado del conteo en la base, los pendientes o los
+    no contados.
+
+    - EN_PROCESO: los pendientes, los medicamentos con fila de saldo de la Entidad (incluidos los
+      agotados, saldo 0) que aún no tienen renglón. No llevan lo registrado: ni siquiera se lee
+      (conteo a ciegas).
+    - CERRADO (TK-11, HU-05): los no contados, los medicamentos sin renglón con Movimientos de la
+      Entidad hasta cerrado_en, con lo registrado al cerrar (_registrado_al_cerrar). Lo que llegó
+      después del cierre no sale.
 
     El estado lo decide la base, no la instancia que recibe (revisión de TK-06, menor 3): la
-    consulta de los pendientes lleva un Exists del conteo EN_PROCESO, así que una instancia leída
-    antes de un cierre (el de otro usuario, por ejemplo) tampoco muestra pendientes. Usa solo
-    conteo.pk y conteo.entidad_id, sin releer el conteo. Un conteo cerrado también hace 2
-    consultas: la de los pendientes devuelve vacío.
+    consulta de los pendientes lleva un Exists del conteo EN_PROCESO, y la de lo no contado, una
+    subconsulta del cierre del conteo CERRADO. Una instancia leída antes de un cierre muestra lo
+    no contado, y nunca pendientes con lo registrado. Usa solo conteo.pk y conteo.entidad_id, sin
+    releer el conteo. Ordenados por nombre sin acentos, concentración e id. 3 consultas, y 4 si
+    hay algo no contado: sin N+1.
+
+    Si otro usuario captura o cierra entre una consulta y otra, la respuesta puede quedarse corta,
+    pero nunca miente: un Medicamento ya listado como pendiente no se repite como no contado, y
+    uno capturado después de leer los capturados no sale como no contado (la consulta de lo no
+    contado excluye lo capturado en la base), aunque falte en esta respuesta. La siguiente
+    petición lo corrige (como la decisión 4 de TK-07).
 
     Ejemplo, con el mock:
         renglones_del_conteo(conteo=conteo_2)
         # Aspirina Protect 58/58/0, Losartán (pendiente), Omeprazol 58/59/-1,
         # Paracetamol 80/80/0, Tempra (pendiente)
+        # Cerrado sin contar Losartán ni Tempra: Losartán (no contado, 20 registradas) y Tempra
+        # (no contado, 0)
     """
     capturados = [
         Renglon(
@@ -77,7 +162,14 @@ def renglones_del_conteo(*, conteo: ConteoFisico) -> list[Renglon]:
         .exclude(pk__in=[r.medicamento.pk for r in capturados])
         .select_related("presentacion")
     ]
-    return sorted(capturados + pendientes, key=_orden)
+    registrado = _registrado_al_cerrar(conteo=conteo, sin=[r.medicamento.pk for r in pendientes])
+    no_contados = []
+    if registrado:  # solo con el conteo CERRADO y algo sin contar: no hay consulta de más
+        no_contados = [
+            Renglon(medicamento=m, cantidad_sistema=registrado[m.pk], no_contado=True)
+            for m in Medicamento.objects.filter(pk__in=registrado).select_related("presentacion")
+        ]
+    return sorted(capturados + pendientes + no_contados, key=_orden)
 
 
 def listar_conteos(

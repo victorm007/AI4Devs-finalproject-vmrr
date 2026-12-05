@@ -25,6 +25,7 @@ from django.views.generic import FormView, ListView, TemplateView
 from django_htmx.http import reswap, retarget
 
 from apps.catalogo.models import Medicamento
+from apps.entidades.selectors import hogar
 from apps.inventario.models import Movimiento
 from apps.inventario.selectors import historial_movimientos
 from apps.inventario.templatetags.inventario_extras import dosis
@@ -116,7 +117,7 @@ class ConteoMixin:
     ) -> Fila:
         """La Fila del renglón. con_campo=False no arma el CapturaForm: la respuesta de la
         captura con HTMX solo dibuja _resultado.html, que no lo usa (revisión de d54807e, N6)."""
-        if form is None and con_campo and self.puede_capturar():
+        if form is None and con_campo and not renglon.no_contado and self.puede_capturar():
             form = CapturaForm(
                 auto_id=CapturaForm.id_del_renglon(renglon.medicamento.pk),
                 initial={
@@ -150,7 +151,7 @@ class ConteoMixin:
             for r in renglones
         ]
         puede_capturar = self.puede_capturar()
-        return {
+        contexto = {
             "conteo": self.conteo,
             "cerrado": self.cerrado(),
             "filas": filas,
@@ -158,6 +159,11 @@ class ConteoMixin:
             "puede_capturar": puede_capturar,
             "form_agregar": AgregarMedicamentoForm(conteo=self.conteo) if puede_capturar else None,
         }
+        if contexto["cerrado"]:  # la hoja impresa (TK-11, HU-05): su encabezado y su aclaración
+            contexto["hogar"] = hogar()
+            contexto["generado_en"] = timezone.now()
+            contexto["con_no_contados"] = any(r.no_contado for r in renglones)
+        return contexto
 
 
 class ListaConteosView(
@@ -420,7 +426,7 @@ class CierreConteoView(
 
     def get_context_data(self, **kwargs):
         renglones = renglones_del_conteo(conteo=self.conteo)
-        capturados = [r for r in renglones if not r.pendiente]
+        capturados = [r for r in renglones if r.cantidad_fisica is not None]
         return super().get_context_data(
             conteo=self.conteo,
             cerrado=self.cerrado(),

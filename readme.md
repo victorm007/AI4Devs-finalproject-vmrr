@@ -2216,7 +2216,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
 
 **Avance al 4 de diciembre de 2026:**
 - **Terminado:** 19 tickets (HB-01 a HB-09 y TK-01 a TK-10), con 60 puntos. HU-02 y HU-04 están completas.
-- **Pendiente:** 2 tickets con 8 puntos (5 sin HU-05): HB-10, con sus partes A hecha y B ensayada, y TK-11, con su guía escrita, probada en una copia y revisada el 4 de diciembre.
+- **Pendiente:** 2 tickets con 8 puntos: HB-10 (5), con sus partes A hecha y B ensayada, y TK-11 (3), implementado el 4 de diciembre, con la revisión a mano hecha: falta la revisión adversarial del PR y sus correcciones. HU-05 y EP-04 quedan completas al cerrarlo.
 - **Ritmo:** del 1 al 3 de diciembre se terminaron 5 tickets, TK-07, TK-05, TK-10, TK-08 y TK-09, con 14 puntos: casi 5 por día. La entrega es el 7 de diciembre. A ese ritmo caben unos 18 puntos en los 4 días que quedan (del 4 al 7 de diciembre), contra 8 pendientes. El plan tiene margen, también con TK-11 estimado de nuevo en 3 puntos (eran 2) al escribir su guía.
 - **Margen:** HU-05 es lo primero que sale si no alcanza. Además, HB-10 necesita el servidor del hogar y una noche de cron, que no dependen del ritmo.
 - **Orden para lo que falta** (detalle en la sección 6, "Orden de ejecución", paso 5):
@@ -2225,7 +2225,7 @@ Se implementan en los tickets de habilitación HB-08 (login, grupos y usuarios) 
   3. TK-05 y TK-10: cerrados el 2 de diciembre (completan HU-02).
   4. HB-10, parte B, en el servidor del hogar. Ensayada en una máquina virtual el 3 de diciembre, con el cron de la noche comprobado el 4: falta hacerla en el servidor real.
   5. TK-08: cerrado el 3 de diciembre. No esperó a la parte B, porque el servidor no está listo. TK-09: cerrado el mismo día (completa HU-04).
-  6. TK-11 (HU-05), si alcanza: su guía está cerrada; falta implementarla.
+  6. TK-11 (HU-05): implementado el 4 de diciembre, con la revisión a mano hecha; falta la revisión adversarial del PR y sus correcciones.
   7. HB-10, parte C: la demo.
 
 **ROI desde el primer día:** el hogar carga sus existencias actuales como entradas (HU-01) y desde ese momento puede consultarlas (HU-02). El primer conteo (HU-03) ya compara el anaquel contra un registro confiable, en lugar de contra una libreta.
@@ -2830,7 +2830,7 @@ flowchart LR
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se cerró el mismo día. Los 2 se suben al servidor con `make actualizar`, cuando esté listo.
-   6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09, los 2 cerrados. Su guía está escrita (4 de diciembre de 2026, Ticket 11) y cambia el punto de integración 12: va solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
+   6. **TK-11 (HU-05, *Could*), implementado el 4 de diciembre y en revisión** (falta la revisión adversarial del PR y sus correcciones). Necesita TK-07 y TK-09, los 2 cerrados. Cambia el punto de integración 12: va solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
 
@@ -4213,7 +4213,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-11-conteo-impreso.md`](docs/tickets/TK-11-conteo-impreso.md).
 
-**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026**; lo que sigue es su implementación con `implementar-ticket`.
+**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026.** **Implementado el mismo día** (cambio de OpenSpec `tk-11-conteo-impreso`, con `implementar-ticket`), sin desviaciones de la guía. El rojo salió como dice la guía: 9 en el selector (más 1 lento), 11 de 12 en las vistas, 1 en la integración y los 10 e2e. El verde: la suite sin los e2e, con los lentos, en 1446 y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 % y `conteos/views.py` 99 %, con ramas), y los 76 e2e con DejaVu Sans. Las 13 roturas de la sección 3.5 de la guía, más un estilo en línea en la hoja, hicieron fallar su test. La revisión a mano del usuario (4 de diciembre) pasó en sus 5 puntos: el conteo 1 y el 2 en Chromium por HTTPS, el cierre sin contar Losartán ni Tempra, Firefox, un celular real por la red local y una hoja en papel en blanco y negro. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo al pulsar "Imprimir": la consola muestra que `window.print()` sí se llama, y `Ctrl+P` se comporta igual (comprobado por el usuario), así que es del navegador y no de la página. **Falta la revisión adversarial del PR y sus correcciones** para cerrar el ticket.
 
 **Contexto.** Al cierre de mes, quien contó y la dirección firman lo que se encontró en el anaquel. HU-05 lo pide en papel, sin una pantalla nueva: la hoja sale del detalle del conteo, con la impresión de HU-04. Desde el 3 de diciembre de 2026 pide además 2 cosas que el sistema aún no hace: un conteo en proceso no se imprime, y lo que nadie contó dice "No se realizó el conteo" con lo registrado al cerrar, también en la pantalla, porque ninguna cantidad se oculta. Con este ticket, HU-05 y EP-04 quedan completas.
 
@@ -4259,21 +4259,21 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Cancelar un conteo (TK-12) y la API de conteos (V2).
 
 **Criterios de aceptación** (con el mock de la sección 3.4)
-- [ ] El conteo 1 de María, como `consulta.demo`: "Imprimir" abre el diálogo una sola vez, y la hoja muestra Metformina 2/2 "0 · Cuadra" y Atorvastatina 1/0 "−1 · Faltante", con el encabezado (Hogar, conteo #1, María, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre a las 21:30, "Contó: Jorge Salinas Pérez"), la nota y las firmas de quien contó y de la dirección.
-- [ ] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla (a 1280 y a 390 px) y en la hoja, que aclara esa cifra, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
-- [ ] Un Medicamento que llega después del cierre no sale, y lo registrado al cerrar no cambia aunque cambie la Existencia; uno registrado en el instante del cierre sí sale.
-- [ ] Lo que llega y sale por Transferencia cuenta: en un conteo de Carmen sin contar Exelon ni Paracetamol, 3 y 14 registradas al cerrar.
-- [ ] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
-- [ ] El conteo 2 en proceso no tiene botón ni hoja en el HTML; impreso desde el navegador, a 1280 y a 390 px, el PDF solo dice "Este conteo no está cerrado: no se puede imprimir.".
-- [ ] La hoja es carta vertical, también desde el celular, sin menú, cuadrícula ni botones, y no corta columnas con cantidades de 8 cifras.
-- [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y el aviso; las firmas salen una vez, en la última, también si quedan solas.
-- [ ] El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
-- [ ] El reporte mensual sigue con "Elaboró (nombre y firma)" y carga `reporte.css`.
-- [ ] Sin N+1: 3 consultas de los renglones en proceso y 4 cerrado con algo no contado; la misma cantidad de consultas con 3 y con 6 renglones en la hoja. La consulta de lo no contado usa los 2 índices de Entidad de `movimiento`.
-- [ ] Sin JavaScript ni estilos en línea, y sin `id` repetidos, en el detalle con la hoja.
-- [ ] Prueba de integración, escenario 14: el cierre desde la pantalla y una entrada posterior desde el formulario; la pantalla y la hoja dicen lo que nadie contó, sin lo que llegó después, y la conciliación queda vacía.
-- [ ] Quien solo puede ver conteos, sin `inventario.view_movimiento`, ve lo registrado al cerrar en la pantalla y en la hoja.
-- [ ] Un cierre a media petición no deja campo en lo no contado ni lo cuenta como contado en la confirmación del cierre, y lo capturado nunca sale como no contado.
+- [x] El conteo 1 de María, como `consulta.demo`: "Imprimir" abre el diálogo una sola vez, y la hoja muestra Metformina 2/2 "0 · Cuadra" y Atorvastatina 1/0 "−1 · Faltante", con el encabezado (Hogar, conteo #1, María, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre a las 21:30, "Contó: Jorge Salinas Pérez"), la nota y las firmas de quien contó y de la dirección.
+- [x] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla (a 1280 y a 390 px) y en la hoja, que aclara esa cifra, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
+- [x] Un Medicamento que llega después del cierre no sale, y lo registrado al cerrar no cambia aunque cambie la Existencia; uno registrado en el instante del cierre sí sale.
+- [x] Lo que llega y sale por Transferencia cuenta: en un conteo de Carmen sin contar Exelon ni Paracetamol, 3 y 14 registradas al cerrar.
+- [x] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
+- [x] El conteo 2 en proceso no tiene botón ni hoja en el HTML; impreso desde el navegador, a 1280 y a 390 px, el PDF solo dice "Este conteo no está cerrado: no se puede imprimir.".
+- [x] La hoja es carta vertical, también desde el celular, sin menú, cuadrícula ni botones, y no corta columnas con cantidades de 8 cifras.
+- [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y el aviso; las firmas salen una vez, en la última, también si quedan solas.
+- [x] El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
+- [x] El reporte mensual sigue con "Elaboró (nombre y firma)" y carga `reporte.css`.
+- [x] Sin N+1: 3 consultas de los renglones en proceso y 4 cerrado con algo no contado; la misma cantidad de consultas con 3 y con 6 renglones en la hoja. La consulta de lo no contado usa los 2 índices de Entidad de `movimiento`.
+- [x] Sin JavaScript ni estilos en línea, y sin `id` repetidos, en el detalle con la hoja.
+- [x] Prueba de integración, escenario 14: el cierre desde la pantalla y una entrada posterior desde el formulario; la pantalla y la hoja dicen lo que nadie contó, sin lo que llegó después, y la conciliación queda vacía.
+- [x] Quien solo puede ver conteos, sin `inventario.view_movimiento`, ve lo registrado al cerrar en la pantalla y en la hoja.
+- [x] Un cierre a media petición no deja campo en lo no contado ni lo cuenta como contado en la confirmación del cierre, y lo capturado nunca sale como no contado.
 
 **Pruebas**
 - `apps/conteos/tests/test_selectors.py`: cambian 3 tests de TK-06 (el conteo cerrado, la instancia vieja y el N+1) y se suman 6, entre ellos lo capturado que nunca sale como no contado y el `EXPLAIN` de la consulta 2d (`lento`).
@@ -4283,11 +4283,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
-- [ ] Los e2e en verde, con DejaVu Sans instalada.
-- [ ] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
+- [x] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
+- [x] Los e2e en verde, con DejaVu Sans instalada.
+- [x] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
 - [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 2 MODIFIED), verificado y archivado.
-- [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [x] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
 - [ ] El aviso de los puntos 12 y 14, en el PR.
 
 **Riesgos**

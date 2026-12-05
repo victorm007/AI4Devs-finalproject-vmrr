@@ -58,6 +58,22 @@ cuenta" del delta openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-2/s
 Ajustes de la revisión acotada de 587f388 (tk-07-ajustes-revision-3, menor 1; delta
 openspec/changes/archive/2026-12-01-tk-07-ajustes-revision-3/specs/conteos): solo cambia la
 ruta del delta anterior, que ahora es la archivada. Ningún test cambia: todos siguen en verde.
+
+TK-11 (delta openspec/changes/tk-11-conteo-impreso/specs/conteos; HU-05): un conteo CERRADO
+lista también lo que nadie contó (Renglon.no_contado), con lo registrado al cerrar: la suma de
+los Movimientos de la Entidad hasta cerrado_en, incluido, sin lo capturado (que se excluye en la
+misma consulta). Cambian 3 tests de TK-06, con su nombre y su Scenario, que siguen siendo
+ciertos: test_un_conteo_cerrado_no_muestra_pendientes y
+test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes esperan ahora también Losartán y
+Tempra como no contados, y test_los_renglones_sin_n_mas_1 cuenta 3 consultas (y 4 cerrado). Los
+"después del cierre" cierran el conteo 2 con ejecutar_sql el 15 de octubre de 2026 a las 19:00
+(como cargar_mock.sql): no comparan con la hora del servicio, y solo suponen que hoy es
+posterior a ese cierre. Rojo esperado (comprobado en una copia: 9 sin los lentos, y 1 lento):
+AttributeError ('Renglon' object has no attribute 'no_contado', o el módulo sin
+_registrado_al_cerrar) en los que lo leen, y AssertionError en los demás: la lista sin Losartán
+ni Tempra, o 2 consultas en vez de 3. El EXPLAIN de la consulta 2d (lento) también falla.
+test_los_renglones_de_un_conteo_cerrado (el conteo 1) no cambia y sigue en verde: María no
+tenía otros Medicamentos al cerrar.
 """
 
 import dataclasses
@@ -67,13 +83,14 @@ from decimal import Decimal
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from apps.conteos import selectors, services
 from apps.conteos.models import ConteoFisico
 from apps.entidades.models import Entidad
 from apps.inventario import services as inventario
 from apps.inventario.models import Movimiento
-from pruebas import ejecutar_sql
+from pruebas import ejecutar_sql, saldo
 
 pytestmark = pytest.mark.usefixtures("como_app_user")
 
@@ -86,6 +103,41 @@ def resumen(renglones):
         (r.medicamento.nombre_comercial, r.cantidad_fisica, r.cantidad_sistema, r.diferencia)
         for r in renglones
     ]
+
+
+CIERRE_2 = "2026-10-15T19:00:00-06:00"  # después de su inicio (18:00) y del mock (5 de octubre)
+
+
+def no_contados(renglones):
+    """(nombre, registradas) de cada renglón no contado."""
+    return [(r.medicamento.nombre_comercial, r.cantidad_sistema) for r in renglones if r.no_contado]
+
+
+def cerrar_el_conteo_2(cerrado_en=CIERRE_2) -> ConteoFisico:
+    """Cierra el conteo 2 en ese instante, como cargar_mock.sql (como app_owner), y lo relee."""
+    ejecutar_sql(
+        "UPDATE conteo_fisico SET estado = 'CERRADO', cerrado_en = %s WHERE id = 2",
+        [cerrado_en],
+        rol="app_owner",
+    )
+    return ConteoFisico.objects.get(pk=2)
+
+
+def entrada_al_hogar(demo, nombre: str, cantidad: str):
+    return inventario.registrar_entrada(
+        usuario=demo.operador,
+        destino=demo.hogar,
+        medicamento=demo.med[nombre],
+        cantidad=Decimal(cantidad),
+        origen_entrada="HOGAR",
+        entregado_por="Compra del hogar",
+    )
+
+
+def uno(elementos):
+    lista = list(elementos)
+    assert len(lista) == 1, lista
+    return lista[0]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -154,47 +206,62 @@ def test_los_renglones_de_un_conteo_cerrado(demo):
     assert not any(r.pendiente for r in renglones)
 
 
+LOS_5_DEL_CONTEO_2_CERRADO = [
+    ("Aspirina Protect", Decimal("58"), Decimal("58"), Decimal("0")),
+    ("Losartán", None, Decimal("20"), None),  # no contado: lo registrado al cerrar
+    ("Omeprazol", Decimal("58"), Decimal("59"), Decimal("-1")),
+    ("Paracetamol", Decimal("80"), Decimal("80"), Decimal("0")),
+    ("Tempra", None, Decimal("0"), None),  # no contado, agotado: también sale
+]
+
+
 def test_un_conteo_cerrado_no_muestra_pendientes(demo):
     # Scenario: Un conteo cerrado no muestra pendientes (TK-06, criterio 13)
-    # El conteo 2 se cierra con Losartán y Tempra sin capturar: ya no son pendientes, porque el
-    # conteo cerrado solo muestra lo que se encontró (sin la regla, saldrían los 5)
     conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
     assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.CERRADO  # control
-    assert resumen(selectors.renglones_del_conteo(conteo=conteo)) == [
-        ("Aspirina Protect", Decimal("58"), Decimal("58"), Decimal("0")),
-        ("Omeprazol", Decimal("58"), Decimal("59"), Decimal("-1")),
-        ("Paracetamol", Decimal("80"), Decimal("80"), Decimal("0")),
-    ]
+    renglones = selectors.renglones_del_conteo(conteo=conteo)
+    assert resumen(renglones) == LOS_5_DEL_CONTEO_2_CERRADO
+    assert [r.no_contado for r in renglones] == [False, True, False, False, True]
+    assert not any(r.pendiente for r in renglones)
 
 
 def test_una_instancia_leida_antes_del_cierre_no_muestra_pendientes(demo):
     # Scenario: Una instancia leída antes del cierre no muestra pendientes (revisión de TK-06,
     # menor 3)
-    # La pantalla leyó el conteo 2 EN_PROCESO
     vieja = ConteoFisico.objects.get(pk=2)
     assert vieja.estado == ConteoFisico.Estado.EN_PROCESO
-    # Otro usuario lo cierra después, con otra instancia, con Losartán y Tempra sin capturar
     services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
     # Control: la base lo tiene CERRADO y la instancia vieja no se enteró del cierre
     assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.CERRADO
     assert vieja.estado == ConteoFisico.Estado.EN_PROCESO
-    # Los mismos renglones que test_un_conteo_cerrado_no_muestra_pendientes: sin pendientes
-    assert resumen(selectors.renglones_del_conteo(conteo=vieja)) == [
-        ("Aspirina Protect", Decimal("58"), Decimal("58"), Decimal("0")),
-        ("Omeprazol", Decimal("58"), Decimal("59"), Decimal("-1")),
-        ("Paracetamol", Decimal("80"), Decimal("80"), Decimal("0")),
-    ]
+    assert vieja.cerrado_en is None
+    renglones = selectors.renglones_del_conteo(conteo=vieja)
+    assert resumen(renglones) == LOS_5_DEL_CONTEO_2_CERRADO
+    assert not any(r.pendiente for r in renglones)
 
 
 def test_los_renglones_sin_n_mas_1(demo, django_assert_num_queries):
-    # Scenario: Los renglones sin N+1 (TK-06, pruebas): capturados + pendientes
+    # Scenario: Los renglones sin N+1 (TK-06, pruebas)
+    # EN_PROCESO: capturados, pendientes y lo registrado al cerrar (vacío): 3
     conteo = ConteoFisico.objects.get(pk=2)
-    with django_assert_num_queries(2):
+    with django_assert_num_queries(3):
         renglones = selectors.renglones_del_conteo(conteo=conteo)
         presentaciones = [str(r.medicamento.presentacion) for r in renglones]
-    # Control: los 5 renglones, cada uno con su presentación
-    assert len(presentaciones) == 5
+    assert len(presentaciones) == 5  # control: los 5 renglones, cada uno con su presentación
     assert all(presentaciones)
+    # CERRADO, con 2 no contados (Carmen) y con 3 (el Hogar, con Ventolin): 4 en los 2. Son 2
+    # conteos porque uno cerrado no se vuelve a cerrar (tg_conteo_cerrado)
+    carmen = services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+    services.capturar_renglon(conteo=carmen, medicamento=demo.med["Eutirox"], cantidad_fisica=33)
+    carmen = services.cerrar_conteo(conteo=carmen)
+    entrada_al_hogar(demo, "Ventolin", "2")
+    hogar = cerrar_el_conteo_2(Movimiento.objects.order_by("-fecha_hora").first().fecha_hora)
+    for conteo, cuantos in ((carmen, 2), (hogar, 3)):
+        with django_assert_num_queries(4):
+            renglones = selectors.renglones_del_conteo(conteo=conteo)
+            presentaciones = [str(r.medicamento.presentacion) for r in renglones]
+        assert sum(r.no_contado for r in renglones) == cuantos  # control
+        assert all(presentaciones)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -473,3 +540,103 @@ def test_un_movimiento_anterior_al_conteo_no_cuenta(demo):
     assert selectors.movimientos_del_conteo(conteo=conteo) == {
         eutirox.pk: [Resolucion(movimiento_id=anterior.pk, tipo=BAJA, cantidad=Decimal("1"))]
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# TK-11: lo que nadie contó, en un conteo cerrado
+# ---------------------------------------------------------------------------------------------
+
+
+def test_un_pendiente_no_es_un_no_contado(demo):
+    # La captura a ciegas no cambia: con el conteo EN_PROCESO en la base no hay no contados, y un
+    # pendiente sigue sin lo registrado, aunque la instancia diga CERRADO (la base manda)
+    falsa = ConteoFisico.objects.get(pk=2)
+    falsa.estado = ConteoFisico.Estado.CERRADO  # solo en memoria: no se guarda
+    falsa.cerrado_en = timezone.now()
+    renglones = selectors.renglones_del_conteo(conteo=falsa)
+    assert no_contados(renglones) == []
+    pendientes = [r for r in renglones if r.pendiente]
+    assert [r.medicamento.nombre_comercial for r in pendientes] == ["Losartán", "Tempra"]
+    assert all(r.cantidad_sistema is None for r in pendientes)
+    assert ConteoFisico.objects.get(pk=2).estado == ConteoFisico.Estado.EN_PROCESO  # control
+
+
+def test_lo_que_llega_despues_del_cierre_no_cuenta(demo):
+    # Scenario: Lo que llega después del cierre no sale (HU-05)
+    conteo = cerrar_el_conteo_2()
+    entrada_al_hogar(demo, "Ventolin", "2")
+    entrada_al_hogar(demo, "Losartán", "5")
+    assert saldo(demo.hogar, demo.med["Losartán"]) == Decimal("25")  # control: sí entraron
+    assert no_contados(selectors.renglones_del_conteo(conteo=conteo)) == [
+        ("Losartán", Decimal("20")),
+        ("Tempra", Decimal("0")),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("desfase", "sale"),
+    [(timedelta(0), True), (timedelta(microseconds=-1), False)],
+    ids=["en-el-instante", "un-microsegundo-antes"],
+)
+def test_el_instante_del_cierre(demo, desfase, sale):
+    # Scenario: El instante del cierre (TK-11, decisión 3): fecha_hora <= cerrado_en
+    entrada = entrada_al_hogar(demo, "Ventolin", "2")
+    entrada.refresh_from_db(fields=["fecha_hora"])  # la pone la base (db_default)
+    conteo = cerrar_el_conteo_2(entrada.fecha_hora + desfase)
+    esperado = [("Losartán", Decimal("20")), ("Tempra", Decimal("0"))]
+    if sale:
+        esperado.append(("Ventolin", Decimal("2")))
+    assert no_contados(selectors.renglones_del_conteo(conteo=conteo)) == esperado
+
+
+def test_lo_que_llega_y_sale_por_transferencia(demo):
+    # Scenario: Lo que llega y sale por transferencia (TK-11): Paracetamol de Carmen llegó por una
+    # Transferencia del Hogar (+20) y salió por una Baja (−6); Exelon, por una Entrada y una Baja
+    conteo = services.iniciar_conteo(usuario=demo.operador, entidad=demo.carmen, **OCTUBRE)
+    services.capturar_renglon(conteo=conteo, medicamento=demo.med["Eutirox"], cantidad_fisica=33)
+    conteo = services.cerrar_conteo(conteo=conteo)
+    assert resumen(selectors.renglones_del_conteo(conteo=conteo)) == [
+        ("Eutirox", Decimal("33"), Decimal("33"), Decimal("0")),
+        ("Exelon", None, Decimal("3"), None),
+        ("Paracetamol", None, Decimal("14"), None),
+    ]
+
+
+def test_lo_capturado_nunca_sale_como_no_contado(demo):
+    # Scenario: Lo capturado nunca sale como no contado (TK-11; revisión de a7523cc, M2). La
+    # consulta de lo no contado excluye lo capturado en la base, no con la lista que se leyó
+    # antes: un renglón guardado entre la consulta de los capturados y la de lo no contado
+    # (mientras otro usuario cierra) no sale como no contado. Se prueba sin esa lista (sin=[]),
+    # llamando a la función privada a propósito: la carrera no se puede provocar desde fuera
+    conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    registrado = selectors._registrado_al_cerrar(conteo=conteo, sin=[])
+    nombres = {demo.med[n].pk: n for n in ("Losartán", "Tempra")}
+    assert {nombres.get(pk, pk): cifra for pk, cifra in registrado.items()} == {
+        "Losartán": Decimal("20"),
+        "Tempra": Decimal("0"),
+    }
+
+
+@pytest.mark.lento
+def test_lo_no_contado_usa_los_indices_de_la_entidad(demo):
+    # Scenario: Lo no contado usa los índices de la Entidad (consulta 2d; TK-11). Como
+    # test_historial_usa_los_indices_de_movimiento (TK-04): estadísticas al día (ANALYZE, como
+    # app_owner, el dueño de la tabla), sin lectura secuencial y sin Index Scan. Sin esto último,
+    # con 28 filas el planificador puede preferir ix_movimiento_med_fecha, que ya da el orden del
+    # GROUP BY, y filtrar la Entidad (pasó en la copia de verificación). Sin Index Scan, con el
+    # mock, el OR de origen y destino se resuelve con los 2 índices (BitmapOr), y lo contado se
+    # excluye con un Anti Join sobre uq_detalle_conteo. Prueba que los índices sirven a la
+    # consulta, no que el planificador los elija con un año de datos (pendientes.md, "Sin ticket")
+    conteo = services.cerrar_conteo(conteo=ConteoFisico.objects.get(pk=2))
+    with CaptureQueriesContext(connection) as consultas:
+        selectors.renglones_del_conteo(conteo=conteo)
+    sql = uno(c["sql"] for c in consultas.captured_queries if 'FROM "movimiento"' in c["sql"])
+    ejecutar_sql("ANALYZE movimiento", rol="app_owner")
+    ejecutar_sql("SET LOCAL enable_seqscan = off")
+    ejecutar_sql("SET LOCAL enable_indexscan = off")
+    with connection.cursor() as cursor:
+        cursor.execute(f"EXPLAIN {sql}")
+        plan = "\n".join(fila[0] for fila in cursor.fetchall())
+    assert "ix_movimiento_origen_med_fecha" in plan, plan
+    assert "ix_movimiento_dest_med_fecha" in plan, plan
+    assert "Seq Scan on movimiento" not in plan, plan

@@ -4934,6 +4934,128 @@ Hice el commit del cierre de la guía de TK-11 y lo subí al PR #3. No empiezo l
 
 ---
 
+## Prompt 228 — Usuario
+
+Implementar TK-11
+
+---
+
+## Respuesta 228 — Claude
+
+Seguí la skill `implementar-ticket`. Exploré la guía cerrada de TK-11, los pendientes, la spec viva de `conteos` y el código actual, y comprobé que las ayudas que importan los tests de la guía existen. Creé el cambio de OpenSpec `tk-11-conteo-impreso`: el delta de la guía, con los 8 y 6 *Scenarios* de los 2 requisitos `MODIFIED` copiados de la spec viva, válido con `--strict` (32 *Scenarios*). Presenté el plan:
+- **Los pasos:** tests con `test-writer`; selector, pantalla y hoja con `implementer`.
+- **La cobertura** de cada *Scenario* con su rojo esperado.
+- **Los 4 archivos de tests que se congelan.**
+- **Los que nacen en verde:** la regresión de la CSP y la parte "Elaboró" de la firma del reporte.
+- **Las piezas de contrato:** `Renglon.no_contado`, `_registrado_al_cerrar`, los `data-test` y los textos.
+- **Ninguna decisión abierta** y ningún comando destructivo.
+
+Me detuve a esperar la aprobación.
+
+---
+
+## Prompt 229 — Usuario
+
+Apruebo
+
+---
+
+## Respuesta 229 — Claude
+
+Implementé TK-11, sin desviaciones de la guía.
+
+- **Antes:** la línea base en verde (877 sin los lentos, 4 lentos de `conteos` y 66 e2e), con DejaVu Sans en `web`.
+- **El rojo**, archivo por archivo y como dice la guía: 9 en el selector (más 1 lento), 11 de 12 en las vistas (la CSP nace en verde), 1 de 14 en la integración y los 10 e2e. Los 4 archivos quedaron congelados por su huella.
+- **El verde:** `implementer` siguió los pasos 1 a 3. La huella sigue intacta. La suite sin los e2e, con los lentos, dio 1446 en verde y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 % y `conteos/views.py` 99 %); los e2e, 76 en verde.
+- **Las roturas:** las 13 de la sección 3.5, más un estilo en línea en la hoja, hicieron fallar su test.
+- **Las comprobaciones:** lint, `check`, migraciones y el escaneo de secretos, sin hallazgos.
+- **Los documentos:** la ficha del readme, `CLAUDE.md`, `integracion.md` (escenario 14) y `pendientes.md` (sin la sección TK-11).
+
+Falta la revisión a mano (una hoja en papel en blanco y negro, Firefox y el celular), que le toca al usuario. Por eso el cambio de OpenSpec queda sin archivar.
+
+---
+
+## Prompt 230 — Usuario
+
+De la revision, los untos 1,2,3,4 y 5 funcionan. Del punto 4 me falta probar con el celular porque me sale ERR_CONNECTION_REFUSED cuando quiero cargar https://localhost
+
+---
+
+## Respuesta 230 — Claude
+
+Expliqué que en el celular `localhost` es el propio celular, por eso la conexión se rechaza. La guía acepta la emulación a 390 px, y los e2e ya imprimen a ese ancho. Para probar con un celular real hay que usar la IP de la computadora en la red local, agregarla a `ALLOWED_HOSTS` y a `CSRF_TRUSTED_ORIGINS` en `.env`, generar un certificado de `mkcert` que la incluya, abrir el puerto 443 en el firewall y que el celular confíe en la CA de `mkcert`.
+
+---
+
+## Prompt 231 — Usuario
+
+quiero hacer la prueba real desde celular, tengo esta salida cual IP deberia usar?
+
+[salida de `ipconfig`, omitida]
+
+---
+
+## Respuesta 231 — Claude
+
+La del adaptador Wi-Fi; las de `vEthernet` son redes internas de Hyper-V y WSL. Di los pasos en PowerShell: `.env`, el certificado con la IP, recrear `web` y `nginx`, la regla del firewall para redes privadas, la CA en Android o iPhone, y cómo deshacer todo al terminar. `.env` y `nginx/certs/` no están en el repositorio.
+
+---
+
+## Prompt 232 — Usuario
+
+La prueba salio correcta en el celular. En el punto 4 sobre Chrome, si la impresora esta apagada despues de pulsar el botn imprimir no sucede nada, supongo es un error de windows?
+
+---
+
+## Respuesta 232 — Claude
+
+No es un error de la aplicación. La consola de la captura (`'click' handler took 2129ms`) muestra que el botón sí llamó a `window.print()`, lo único que hace `impresion.js` (ADR-0029). Chrome consulta la impresora de destino al abrir la vista previa, y con una impresora apagada a veces cierra el diálogo sin avisar. Propuse comprobarlo con `Ctrl+P` y elegir "Guardar como PDF" como destino. Lo anoto como observación de la revisión a mano.
+
+---
+
+## Prompt 233 — Usuario
+
+a esta implementacion, no le falta una ronda adversarial?
+
+---
+
+## Respuesta 233 — Claude
+
+Sí, y va antes de archivar el cambio de OpenSpec: me adelanté al ofrecer el archivado. El orden del proyecto es `/commit`, `/push` al PR #3, la revisión del subagente `adversarial-reviewer` sobre ese commit, la atención de sus hallazgos y, sin hallazgos abiertos, el archivado y el cierre de TK-11.
+
+---
+
+## Prompt 234 — Usuario
+
+Revisando archivo por archivo. En 05-historias-usuario.md, readme (y cualquiera que aplique) este ticket todavia no esta terminado porque no hemos corrido la adversarial y hecho las correcciones.
+
+---
+
+## Respuesta 234 — Claude
+
+Corregí los documentos que daban TK-11 por terminado.
+
+- **El readme y su anexo:** TK-11 queda implementado y en revisión, y HU-05 y EP-04 se completan al cerrarlo. La definición de hecho de la ficha vuelve a quedar sin marcar.
+- **`CLAUDE.md`:** decía "EP-04 completa" y ahora dice "en revisión".
+- **`pendientes.md`:** recupera la sección TK-11, que se quita al cerrar el ticket.
+- **La revisión a mano:** pasó en los 5 puntos, con el celular real, y la anoté en la ficha y en `tasks.md`, que suma la tarea 5.9, la revisión adversarial.
+
+El archivado queda para después de esa revisión.
+
+---
+
+## Prompt 235 — Usuario
+
+una disculpa, esta confirmado que Ctrl+P se comporta igual
+
+---
+
+## Respuesta 235 — Claude
+
+Lo anoté como comprobado en la ficha de TK-11 y en la tarea 5.8 de `tasks.md`: con la impresora apagada, `Ctrl+P` tampoco abre el diálogo, así que es del navegador y no de la página.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -5044,7 +5166,7 @@ flowchart LR
    3. **TK-05 → TK-10 (HU-02), cerrados el 2 de diciembre: HU-02 está completa.** Es una cadena corta, de 3 puntos, que no bloquea a nadie del camino crítico. Va después de TK-07, cuando cierren las revisiones de todas sus partes, y nunca en paralelo con él. Los 2 tickets amplían los mismos archivos de tests (`test_integracion.py`, TK-07 con el escenario 9 y TK-05 con el 10 y su párrafo del *docstring*, en ese orden, y `test_selectors.py` de `inventario`), cambian `config/urls.py` e `integracion.md`, y TK-05 reconstruye la imagen de `web` y cambia sus montajes. Con los 2 abiertos, la huella de `implementar-ticket` de uno deja de cuadrar con los tests del otro, el rojo esperado de cada guía sale mal y las 2 sesiones comparten el contenedor y la base de pruebas (guía de TK-07, sección 1.2). Mientras corre una revisión de TK-07 solo se escriben fichas y guías. La guía de TK-05 ya está escrita (Ticket 5), porque no depende del código de TK-04 ni de TK-06. Se escribió mientras se implementaba la parte A de HB-10, y ya está reconciliada con su cierre (guía, sección 0.5). La guía de TK-10 también está escrita (Ticket 10), con TK-05 ya cerrado, y su código se ejecutó antes en una copia.
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se cerró el mismo día. Los 2 se suben al servidor con `make actualizar`, cuando esté listo.
-   6. **TK-11 (HU-05, *Could*),** si alcanza. Necesita TK-07 y TK-09, los 2 cerrados. Su guía está escrita (4 de diciembre de 2026, Ticket 11) y cambia el punto de integración 12: va solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
+   6. **TK-11 (HU-05, *Could*), implementado el 4 de diciembre y en revisión** (falta la revisión adversarial del PR y sus correcciones). Necesita TK-07 y TK-09, los 2 cerrados. Cambia el punto de integración 12: va solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
    7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
 
@@ -6427,7 +6549,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Guía paso a paso:** [`docs/tickets/TK-11-conteo-impreso.md`](docs/tickets/TK-11-conteo-impreso.md).
 
-**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026**; lo que sigue es su implementación con `implementar-ticket`.
+**Avance:** guía escrita el 4 de diciembre de 2026. Su código se ejecutó el mismo día en una copia del repositorio, con su propia base de pruebas: la suite completa, los e2e, el cambio de OpenSpec y las roturas a propósito (10, y 13 después de la revisión), todo en verde; la ejecución corrigió 6 puntos de la guía. El usuario confirmó el criterio de la decisión 2 (un Medicamento que llega después del cierre no sale) y aprobó los 3 puntos. Su revisión adversarial (`a7523cc`: sin bloqueantes, 2 mayores) se atendió el mismo día, con 3 decisiones del usuario (decisiones 8, 12 y 13 de la guía), y todo se volvió a ejecutar en la copia. La revisión acotada de los arreglos (`1c1e742`) fue aprobable, y sus 4 menores se atendieron. **Guía cerrada el 4 de diciembre de 2026.** **Implementado el mismo día** (cambio de OpenSpec `tk-11-conteo-impreso`, con `implementar-ticket`), sin desviaciones de la guía. El rojo salió como dice la guía: 9 en el selector (más 1 lento), 11 de 12 en las vistas, 1 en la integración y los 10 e2e. El verde: la suite sin los e2e, con los lentos, en 1446 y 1 omitido, con 99.2 % de cobertura (`conteos/selectors.py` 100 % y `conteos/views.py` 99 %, con ramas), y los 76 e2e con DejaVu Sans. Las 13 roturas de la sección 3.5 de la guía, más un estilo en línea en la hoja, hicieron fallar su test. La revisión a mano del usuario (4 de diciembre) pasó en sus 5 puntos: el conteo 1 y el 2 en Chromium por HTTPS, el cierre sin contar Losartán ni Tempra, Firefox, un celular real por la red local y una hoja en papel en blanco y negro. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo al pulsar "Imprimir": la consola muestra que `window.print()` sí se llama, y `Ctrl+P` se comporta igual (comprobado por el usuario), así que es del navegador y no de la página. **Falta la revisión adversarial del PR y sus correcciones** para cerrar el ticket.
 
 **Contexto.** Al cierre de mes, quien contó y la dirección firman lo que se encontró en el anaquel. HU-05 lo pide en papel, sin una pantalla nueva: la hoja sale del detalle del conteo, con la impresión de HU-04. Desde el 3 de diciembre de 2026 pide además 2 cosas que el sistema aún no hace: un conteo en proceso no se imprime, y lo que nadie contó dice "No se realizó el conteo" con lo registrado al cerrar, también en la pantalla, porque ninguna cantidad se oculta. Con este ticket, HU-05 y EP-04 quedan completas.
 
@@ -6473,21 +6595,21 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - Cancelar un conteo (TK-12) y la API de conteos (V2).
 
 **Criterios de aceptación** (con el mock de la sección 3.4)
-- [ ] El conteo 1 de María, como `consulta.demo`: "Imprimir" abre el diálogo una sola vez, y la hoja muestra Metformina 2/2 "0 · Cuadra" y Atorvastatina 1/0 "−1 · Faltante", con el encabezado (Hogar, conteo #1, María, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre a las 21:30, "Contó: Jorge Salinas Pérez"), la nota y las firmas de quien contó y de la dirección.
-- [ ] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla (a 1280 y a 390 px) y en la hoja, que aclara esa cifra, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
-- [ ] Un Medicamento que llega después del cierre no sale, y lo registrado al cerrar no cambia aunque cambie la Existencia; uno registrado en el instante del cierre sí sale.
-- [ ] Lo que llega y sale por Transferencia cuenta: en un conteo de Carmen sin contar Exelon ni Paracetamol, 3 y 14 registradas al cerrar.
-- [ ] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
-- [ ] El conteo 2 en proceso no tiene botón ni hoja en el HTML; impreso desde el navegador, a 1280 y a 390 px, el PDF solo dice "Este conteo no está cerrado: no se puede imprimir.".
-- [ ] La hoja es carta vertical, también desde el celular, sin menú, cuadrícula ni botones, y no corta columnas con cantidades de 8 cifras.
-- [ ] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y el aviso; las firmas salen una vez, en la última, también si quedan solas.
-- [ ] El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
-- [ ] El reporte mensual sigue con "Elaboró (nombre y firma)" y carga `reporte.css`.
-- [ ] Sin N+1: 3 consultas de los renglones en proceso y 4 cerrado con algo no contado; la misma cantidad de consultas con 3 y con 6 renglones en la hoja. La consulta de lo no contado usa los 2 índices de Entidad de `movimiento`.
-- [ ] Sin JavaScript ni estilos en línea, y sin `id` repetidos, en el detalle con la hoja.
-- [ ] Prueba de integración, escenario 14: el cierre desde la pantalla y una entrada posterior desde el formulario; la pantalla y la hoja dicen lo que nadie contó, sin lo que llegó después, y la conciliación queda vacía.
-- [ ] Quien solo puede ver conteos, sin `inventario.view_movimiento`, ve lo registrado al cerrar en la pantalla y en la hoja.
-- [ ] Un cierre a media petición no deja campo en lo no contado ni lo cuenta como contado en la confirmación del cierre, y lo capturado nunca sale como no contado.
+- [x] El conteo 1 de María, como `consulta.demo`: "Imprimir" abre el diálogo una sola vez, y la hoja muestra Metformina 2/2 "0 · Cuadra" y Atorvastatina 1/0 "−1 · Faltante", con el encabezado (Hogar, conteo #1, María, del 1 al 30 de septiembre de 2026, cerrado el 30 de septiembre a las 21:30, "Contó: Jorge Salinas Pérez"), la nota y las firmas de quien contó y de la dirección.
+- [x] El conteo 2 cerrado sin contar Losartán ni Tempra: los 2 dicen "No se realizó el conteo", con 20 y 0 registradas al cerrar, en la pantalla (a 1280 y a 390 px) y en la hoja, que aclara esa cifra, sin campo ni "Registrar baja/entrada"; ninguna cantidad se oculta.
+- [x] Un Medicamento que llega después del cierre no sale, y lo registrado al cerrar no cambia aunque cambie la Existencia; uno registrado en el instante del cierre sí sale.
+- [x] Lo que llega y sale por Transferencia cuenta: en un conteo de Carmen sin contar Exelon ni Paracetamol, 3 y 14 registradas al cerrar.
+- [x] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
+- [x] El conteo 2 en proceso no tiene botón ni hoja en el HTML; impreso desde el navegador, a 1280 y a 390 px, el PDF solo dice "Este conteo no está cerrado: no se puede imprimir.".
+- [x] La hoja es carta vertical, también desde el celular, sin menú, cuadrícula ni botones, y no corta columnas con cantidades de 8 cifras.
+- [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y el aviso; las firmas salen una vez, en la última, también si quedan solas.
+- [x] El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
+- [x] El reporte mensual sigue con "Elaboró (nombre y firma)" y carga `reporte.css`.
+- [x] Sin N+1: 3 consultas de los renglones en proceso y 4 cerrado con algo no contado; la misma cantidad de consultas con 3 y con 6 renglones en la hoja. La consulta de lo no contado usa los 2 índices de Entidad de `movimiento`.
+- [x] Sin JavaScript ni estilos en línea, y sin `id` repetidos, en el detalle con la hoja.
+- [x] Prueba de integración, escenario 14: el cierre desde la pantalla y una entrada posterior desde el formulario; la pantalla y la hoja dicen lo que nadie contó, sin lo que llegó después, y la conciliación queda vacía.
+- [x] Quien solo puede ver conteos, sin `inventario.view_movimiento`, ve lo registrado al cerrar en la pantalla y en la hoja.
+- [x] Un cierre a media petición no deja campo en lo no contado ni lo cuenta como contado en la confirmación del cierre, y lo capturado nunca sale como no contado.
 
 **Pruebas**
 - `apps/conteos/tests/test_selectors.py`: cambian 3 tests de TK-06 (el conteo cerrado, la instancia vieja y el N+1) y se suman 6, entre ellos lo capturado que nunca sale como no contado y el `EXPLAIN` de la consulta 2d (`lento`).
@@ -6497,11 +6619,11 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 
 **Definición de hecho**
 - [ ] Criterios de aceptación cumplidos y definición de hecho común.
-- [ ] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
-- [ ] Los e2e en verde, con DejaVu Sans instalada.
-- [ ] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
+- [x] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
+- [x] Los e2e en verde, con DejaVu Sans instalada.
+- [x] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
 - [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 2 MODIFIED), verificado y archivado.
-- [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [x] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
 - [ ] El aviso de los puntos 12 y 14, en el PR.
 
 **Riesgos**

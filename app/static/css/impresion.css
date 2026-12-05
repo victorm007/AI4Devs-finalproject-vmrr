@@ -1,5 +1,5 @@
-/* Hoja impresa (TK-09; punto de integración 14, lo reutiliza TK-11): tamaño carta, en vertical.
-   Solo la cargan las pantallas que se imprimen. */
+/* Hoja impresa (punto de integración 14): lo común al reporte mensual (TK-09) y al conteo
+   (TK-11). Tamaño carta, en vertical. Solo la cargan las pantallas que se imprimen. */
 @page {
   size: letter portrait;
   margin: 12mm;
@@ -47,11 +47,6 @@
 
   .tabla-impresa tr {
     break-inside: avoid;
-  }
-
-  /* El nombre de la Entidad no se queda solo al final de una hoja. */
-  .tabla-impresa .fila-entidad {
-    break-after: avoid;
   }
 
   /* Los navegadores no imprimen el color de fondo: la leyenda se distingue por su borde. Mide

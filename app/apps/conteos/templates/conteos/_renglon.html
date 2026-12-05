@@ -18,7 +18,7 @@
       <div class="col-12 col-md-3">
         {% if fila.form %}
           {% include "conteos/_captura_form.html" %}
-        {% elif not r.pendiente %}
+        {% elif r.cantidad_fisica is not None %}
           <span class="etiqueta">Contadas: </span><span data-test="contadas">{{ r.cantidad_fisica|dosis }}</span>
         {% endif %}
       </div>
