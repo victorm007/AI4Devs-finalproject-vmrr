@@ -1228,10 +1228,11 @@ La máquina de la demo DEBE (MUST) correr la misma imagen y `config.settings.pro
 - **AND** `check --deploy` responde `System check identified no issues (3 silenced).`
 - **AND** `consulta.demo` y `operador.demo` entran por <https://localhost> y el guion de la sección 3.4 del readme se puede seguir
 - **AND** `docker compose ps` muestra nginx solo en `127.0.0.1:80` y `127.0.0.1:443`, y `web` y `db` sin puertos publicados
-- **AND** la negativa del candado con otro `HOGAR_NOMBRE` o con `RESPALDO_DESTINATARIO` es la del Scenario "El candado deja pasar desarrollo y demo y se niega en el servidor"
+- **AND** la negativa del candado con otro `HOGAR_NOMBRE` o con `RESPALDO_DESTINATARIO` es la del Scenario "El candado deja pasar desarrollo y demo y se niega en el servidor (HB-10, criterios 6 y 10)"
 
-#### Scenario: La demo no comparte la base con la copia de desarrollo del mismo equipo (HB-10, paso 15.6)
+#### Scenario: La demo no comparte la base con la copia de desarrollo del mismo equipo (HB-10, pasos 15.5 y 15.6)
 
-- **GIVEN** la máquina de la demo con su propio Docker Engine (una WSL), en el mismo equipo que una copia de desarrollo en Docker Desktop
+- **GIVEN** la máquina de la demo en el mismo equipo que una copia de desarrollo, con su propio Docker Engine (una WSL, paso 15.5) o en el mismo Docker con otro `COMPOSE_PROJECT_NAME` (paso 15.6)
 - **WHEN** se ejecuta `make reset` en la demo
 - **THEN** los volúmenes de la copia de desarrollo siguen ahí
+- **AND** la demo del 5 de diciembre de 2026 usó la primera vía

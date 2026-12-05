@@ -1119,7 +1119,7 @@ Para volver a empezar: `docker compose down -v`, `docker compose up -d`, `migrat
 
 | # | Acción | Qué demuestra |
 |---|---|---|
-| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y muestra sus existencias por Entidad. Hyzaar, que lleva losartán en su combinación, no sale aquí porque no tiene existencias; sí sale en el catálogo (`/api/v1/medicamentos?q=losartan`) |
+| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y muestra sus existencias por Entidad. Hyzaar, que lleva losartán en su combinación, no sale aquí porque no tiene existencias; sí sale en el catálogo (`/api/v1/medicamentos?q=losartan`, con la sesión abierta) |
 | 2 | Buscar "paracetamol" con "Incluir sin saldo" marcada | Aparece Tempra (jarabe) por su principio activo, aunque el nombre no coincida. Sin la casilla no aparece: su saldo es 0, y la pantalla muestra por omisión solo lo que tiene saldo |
 | 3 | Entrar como `consulta.demo` e intentar registrar una baja | Solo lectura: responde `403` |
 | 4 | Ver el historial de María | La entrada errónea de 600, su corrección y la entrada correcta: los movimientos son inmutables |

@@ -5368,6 +5368,26 @@ Los anexos de `03`, `05` y `06` quedaron sincronizados con el readme.
 
 ---
 
+## Prompt 253 — Usuario
+
+Sí
+
+---
+
+## Respuesta 253 — Claude
+
+Corregí lo que dejó la revisión acotada de `fd6181c` (aprobable, sin bloqueantes ni mayores):
+
+- **El menor:** ADR-0017 ya no remite a Hyzaar en el guion de la demo. Su frase dice ahora dónde sale: en el catálogo (`/api/v1/medicamentos?q=losartan`) y en el paso 1 del guion, como nota. La decisión del ADR no cambia, así que no hace falta supersedencia.
+- **Los 3 nits:**
+  - el Scenario de la demo cita el del candado con su título exacto;
+  - el de los volúmenes cubre las 2 vías de la guía (otro Docker, paso 15.5, u otro `COMPOSE_PROJECT_NAME`, paso 15.6) y dice cuál se usó;
+  - el paso 1 del guion aclara que la API del catálogo pide la sesión abierta.
+
+El anexo de `03` quedó sincronizado con el guion.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
