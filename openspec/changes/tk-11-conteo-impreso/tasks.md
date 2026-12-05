@@ -34,7 +34,7 @@
   - [x] 5.9.3 Detalle 1: los comentarios de `conteos/views.py` y `test_selectors.py` con el número de consultas y de `EXPLAIN` de hoy.
   - [x] 5.9.4 Detalle 2, medido con el año de datos de los tests lentos de TK-08 (175,200 Movimientos, en una transacción revertida): en proceso, la 2d no lee ningún Movimiento (`brin_movimiento_fecha` con `fecha_hora <= NULL`, 0.1 ms); cerrado al final del año, 19 ms, por `brin_movimiento_fecha`. Sin cambio de código: anotado en el *docstring*, la ficha y `pendientes.md`.
   - [x] 5.9.5 Menor 1: la casilla de los pendientes en la ficha (sin marcar hasta el cierre) y la 5.6. Los detalles 3 y 4 no cambian: el `POST` del cierre ya responde "ya está cerrado", y "Contó:" es una limitación aceptada ("Sin ticket").
-  - [ ] 5.9.6 La revisión acotada de las correcciones, si el usuario la pide, y sus hallazgos atendidos.
+  - [x] 5.9.6 La revisión acotada de las correcciones (`46aa4fe`), pedida por el usuario: aprobable, 0 bloqueantes, 0 mayores, 1 menor y 4 detalles, registrada en el PR. Atendidos el menor (la frase del 2d en la sección TK-11 de `pendientes.md`) y los detalles 1 a 3 (`e2e/test_conteos.py` en las pruebas de la ficha y de la propuesta, más un criterio de "Imprimir" a 44 px; el plan del 2d como medido, no como garantía; la rotura del *docstring* del e2e). El detalle 4 (`CLAUDE.md`) se atiende al cerrar el ticket.
 
 ## Workflow follow-up
 

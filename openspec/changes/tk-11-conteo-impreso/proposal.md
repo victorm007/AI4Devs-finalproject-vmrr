@@ -32,7 +32,7 @@ Ninguna.
 
 - **Código que cambia:** `apps/conteos/selectors.py` (`Renglon.no_contado`, `_registrado_al_cerrar`, `renglones_del_conteo`), `apps/conteos/views.py` (`ConteoMixin.fila`, `contexto_del_detalle`, `CierreConteoView`), `conteos/detalle.html`, `_renglon.html`, `_resultado.html`, `templates/impresion/_firmas.html`, `static/css/impresion.css` y `reportes/mensual.html`.
 - **Código nuevo:** `conteos/_hoja.html` y `static/css/reporte.css`.
-- **Tests:** `conteos/tests/test_selectors.py` (3 cambian, 6 nuevos), `conteos/tests/test_views_impresion.py` y `e2e/test_conteo_impreso.py` (nuevos), y el escenario 14 en `inventario/tests/test_integracion.py`.
+- **Tests:** `conteos/tests/test_selectors.py` (3 cambian, 6 nuevos), `conteos/tests/test_views_impresion.py` y `e2e/test_conteo_impreso.py` (nuevos), y el escenario 14 en `inventario/tests/test_integracion.py`. Desde la revisión de `54fc045`, también `e2e/test_conteos.py` (`test_conteo_en_el_celular`, con el conteo 1 cerrado e "Imprimir").
 - **No se tocan:** `services.py`, `exceptions.py`, `forms.py`, `urls.py` y migraciones de `conteos`; `apps/api`, `openapi.yaml`, `conftest.py`, `pruebas.py` e `impresion.js`.
 - **Puntos de integración:** cambia el 12 (los renglones de un conteo cerrado) y el 14 (`primera_firma` y la hoja de estilos del reporte); consume el 4, 7, 8, 11, 16 y 19.
 - **ADR:** ADR-0015 (el conteo no ajusta), ADR-0012 (Movimientos inmutables), ADR-0028 (cuadrícula del conteo), ADR-0029 (botón "Imprimir"), ADR-0002 (sin JavaScript en línea), ADR-0010 (cantidades), ADR-0018 (índices), ADR-0011 (solo lee) y ADR-0023 (pruebas con PostgreSQL real). No hace falta un ADR nuevo.

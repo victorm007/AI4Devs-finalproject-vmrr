@@ -4237,7 +4237,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 5. **Un conteo en proceso no se imprime:** sin botón y sin hoja en el HTML; al imprimirlo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir." (`d-none d-print-block`).
 6. **Las piezas de TK-09:** `_firmas.html` recibe `primera_firma` ("Elaboró (nombre y firma)" por omisión, así el reporte no cambia), y `.fila-entidad` pasa de `impresion.css` a `static/css/reporte.css`, que solo carga el reporte.
 
-**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; los índices de Entidad de la consulta 2c le sirven a la 2d, aunque con un año de datos el planificador elige `brin_movimiento_fecha` (19 ms al final del año; medido en la revisión de `54fc045`). Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
+**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; los índices de Entidad de la consulta 2c le sirven a la 2d, aunque con el año sintético de los tests `lento` de TK-08 el plan medido usa `brin_movimiento_fecha` (19 ms al final del año; revisión de `54fc045`). Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
 
 **Pendientes que atiende** (guía, sección 0.3): los 10 de la sección TK-11 de `docs/tickets/pendientes.md`: el texto de la firma, el conteo en proceso, "No se realizó el conteo" calculado con los Movimientos, el riesgo de lo que llega después del cierre, lo que HU-05 contradice de TK-06, la estimación, el tamaño de `.badge`, el porqué frente a ADR-0015, `.fila-entidad` y el `hogar` del encabezado. También el de `normalizar` en `conteos/selectors.py` ("Al tocar el archivo").
 
@@ -4266,6 +4266,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Una pantalla que leyó el conteo antes de su cierre muestra lo no contado, nunca pendientes con lo registrado; en proceso, los pendientes siguen a ciegas.
 - [x] El conteo 2 en proceso no tiene botón ni hoja en el HTML; impreso desde el navegador, a 1280 y a 390 px, el PDF solo dice "Este conteo no está cerrado: no se puede imprimir.".
 - [x] La hoja es carta vertical, también desde el celular, sin menú, cuadrícula ni botones, y no corta columnas con cantidades de 8 cifras.
+- [x] A 390 px, el detalle del conteo 1 cerrado no tiene desplazamiento horizontal, y "Imprimir" mide al menos 44 px de alto.
 - [x] En un PDF de varias hojas, cada hoja lleva una vez el encabezado y el aviso; las firmas salen una vez, en la última, también si quedan solas.
 - [x] El texto de los renglones mide 12 pt, y ningún texto de la hoja, menos de 10.5 pt.
 - [x] El reporte mensual sigue con "Elaboró (nombre y firma)" y carga `reporte.css`.
@@ -4279,6 +4280,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - `apps/conteos/tests/test_selectors.py`: cambian 3 tests de TK-06 (el conteo cerrado, la instancia vieja y el N+1) y se suman 6, entre ellos lo capturado que nunca sale como no contado y el `EXPLAIN` de la consulta 2d (`lento`).
 - `apps/conteos/tests/test_views_impresion.py` (nuevo): el botón, la hoja, el aviso, lo no contado, lo que llega después, el N+1, el cierre a media petición, los permisos parciales, la firma del reporte y la CSP.
 - `e2e/test_conteo_impreso.py` (nuevo): el botón, el PDF del conteo 1 y del conteo en proceso, lo no contado a 1280 y a 390 px, varias hojas, los tamaños y las columnas.
+- `e2e/test_conteos.py` (TK-07): `test_conteo_en_el_celular` recorre también el conteo 1 cerrado y mide "Imprimir" (revisión de `54fc045`).
 - `test_integracion.py`: escenario 14. `test_views_sin_cache.py` no cambia: no hay URL nueva.
 
 **Definición de hecho**

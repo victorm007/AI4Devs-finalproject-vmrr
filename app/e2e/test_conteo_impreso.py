@@ -21,7 +21,7 @@ las 2 se midieron. test_la_aclaracion_va_en_cada_hoja copia los renglones del co
 hasta unos 60 y exige, en un solo PDF de 2 hojas o más, la aclaración y el aviso de
 confidencialidad una sola vez en cada hoja. Nacen en verde: son de regresión (la implementación
 ya existe). Se validan rompiendo a propósito, en static/css/impresion.css, el tamaño de la
-aclaración y el de la celda "No se realizó el conteo", y quitando la aclaración del pie.
+aclaración y el de la celda "No se realizó el conteo", y moviendo la aclaración fuera del pie (al tbody).
 """
 
 from datetime import date
