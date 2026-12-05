@@ -1,0 +1,7 @@
+{# Las leyendas de un renglón r: en la tabla y en las tarjetas #}
+{% if r.incluye_correcciones %}
+  <span class="badge text-bg-warning text-wrap" data-test="incluye">Incluye correcciones</span>
+{% endif %}
+{% if r.correcciones_posteriores %}
+  <span class="badge text-bg-secondary text-wrap" data-test="posteriores">Corregido en un mes posterior</span>
+{% endif %}

@@ -209,7 +209,7 @@ Creé el dataset y su script de carga, y agregué la sección **3.4. Datos de pr
 - Las claves naturales se protegen con `UNIQUE`.
 - Las fechas con hora son `timestamptz`.
 - Las cantidades son `numeric(10,2)`, para admitir media tableta sin errores de redondeo.
-- **Todas las claves foráneas son `ON DELETE RESTRICT`** (`PROTECT` en Django): no se puede borrar físicamente ningún registro con historial.
+- **Ninguna clave foránea permite borrar historial:** `PROTECT` en Django y, en PostgreSQL, la FK `NO ACTION` diferida que crea Django, que rechaza el borrado al confirmar la transacción ([ADR-0027](docs/adr/0027-claves-foraneas-protect-diferidas.md)); la FK manual `fk_residente_entidad` es `ON DELETE RESTRICT`. No se puede borrar físicamente ningún registro con historial.
 
 ```mermaid
 erDiagram
@@ -449,10 +449,12 @@ ALTER TABLE movimiento ADD CONSTRAINT ck_movimiento_por_tipo CHECK (
 ALTER TABLE movimiento
     ADD CONSTRAINT ck_movimiento_cantidad CHECK (cantidad > 0),
     ADD CONSTRAINT uq_movimiento_corrige UNIQUE (corrige_a_id),
-    ADD CONSTRAINT ck_movimiento_no_autocorrige CHECK (corrige_a_id <> id);
+    ADD CONSTRAINT ck_movimiento_no_autocorrige CHECK (corrige_a_id <> id),
+    ADD CONSTRAINT ck_movimiento_origen_entrada
+        CHECK (origen_entrada IS NULL OR origen_entrada IN ('FAMILIAR', 'HOGAR', 'OTRO'));
 
 -- D5: inmutabilidad (doble barrera: privilegios + trigger)
-REVOKE UPDATE, DELETE ON movimiento FROM app_user;
+REVOKE UPDATE, DELETE, TRUNCATE ON movimiento FROM app_user;
 CREATE FUNCTION fn_movimiento_inmutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     RAISE EXCEPTION 'Los movimientos son inmutables: registre un movimiento de corrección';
@@ -472,6 +474,7 @@ ALTER TABLE pauta
 -- Conteos: un renglón por medicamento y diferencia calculada por la base de datos
 ALTER TABLE conteo_fisico
     ADD CONSTRAINT ck_conteo_periodo CHECK (periodo_fin >= periodo_inicio),
+    ADD CONSTRAINT ck_conteo_estado  CHECK (estado IN ('EN_PROCESO', 'CERRADO')),
     ADD CONSTRAINT ck_conteo_cierre  CHECK ((estado = 'CERRADO') = (cerrado_en IS NOT NULL));
 ALTER TABLE detalle_conteo
     ADD CONSTRAINT uq_detalle_conteo UNIQUE (conteo_id, medicamento_id),
@@ -731,7 +734,7 @@ ALTER TABLE detalle_conteo
 | **EAV** (entidad-atributo-valor) | Sin tipos ni restricciones; consultas complejas | Columnas explícitas y tipadas en cada tabla |
 | **ENUM/CHECK para listas que cambian** | Requiere migraciones para agregar valores | `presentacion` y `motivo_baja` son tablas de catálogo. CHECK solo para dominios fijos ligados a la lógica (`tipo` de movimiento, `estado`) |
 | **Restricciones solo en la aplicación** | Un error o un acceso directo a la base de datos rompe las reglas | `UNIQUE`, `CHECK`, `EXCLUDE` y FK en PostgreSQL. La aplicación valida primero para dar mensajes claros |
-| **Borrado físico de historial** | Se pierde la trazabilidad y quedan FK rotas | Baja lógica (`activo`, `estado`, `is_active`), `ON DELETE RESTRICT` y movimientos inmutables |
+| **Borrado físico de historial** | Se pierde la trazabilidad y quedan FK rotas | Baja lógica (`activo`, `estado`, `is_active`), `PROTECT` en las FK (ADR-0027) y movimientos inmutables |
 | **`FLOAT` para cantidades** | Errores de redondeo en saldos | `numeric(10,2)` |
 | **Claves naturales mutables como PK** | Cambiar un nombre rompe las referencias | PK sustitutas e índices `UNIQUE` sobre las claves naturales |
 | **Datos derivados sin control** | Saldos que no cuadran | Saldo actualizado solo en la transacción del movimiento, con `CHECK ≥ 0`, conciliación y diferencia generada por la base de datos |
@@ -745,7 +748,7 @@ ALTER TABLE detalle_conteo
 
 **Principios aplicados:**
 - Cada índice atiende una consulta concreta. No se indexa "por si acaso", porque cada índice encarece las escrituras.
-- **Sin índices redundantes:** Django crea un índice por cada `ForeignKey`. Cuando un índice compuesto ya empieza por esa columna, se declara `db_index=False` para no duplicarlo. Las FK siguen protegidas por `RESTRICT`, porque el índice compuesto también sirve para esas comprobaciones.
+- **Sin índices redundantes:** Django crea un índice por cada `ForeignKey`. Cuando un índice compuesto ya empieza por esa columna, se declara `db_index=False` para no duplicarlo. Las FK siguen protegidas por `PROTECT` (ADR-0027), porque el índice compuesto también sirve para esas comprobaciones.
 - **Orden de columnas:** primero la de igualdad (`=`), luego la de rango u orden (`fecha`).
 - **Índices parciales e `INCLUDE`** donde reducen tamaño o permiten *index-only scans*, sin indexar columnas que se actualizan en cada movimiento (`existencia.saldo`).
 
@@ -804,6 +807,17 @@ FROM movimiento
 WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
   AND medicamento_id = :medicamento_id
   AND fecha_hora >= :periodo_inicio AND fecha_hora < :periodo_fin + 1;
+
+-- d) Lo registrado al cerrar lo que nadie contó (conteo cerrado, HU-05; TK-11): por Medicamento
+--    sin renglón, lo que llegó menos lo que salió hasta el cierre, incluido. Lo que llega
+--    después del cierre no sale
+SELECT medicamento_id,
+       SUM(CASE WHEN entidad_destino_id = :entidad_id THEN cantidad ELSE -cantidad END) AS registrado
+FROM movimiento
+WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
+  AND fecha_hora <= (SELECT cerrado_en FROM conteo_fisico WHERE id = :conteo_id AND estado = 'CERRADO')
+  AND medicamento_id NOT IN (SELECT medicamento_id FROM detalle_conteo WHERE conteo_id = :conteo_id)
+GROUP BY medicamento_id;
 ```
 
 | Índice | Tabla | Definición | Para qué |
@@ -812,8 +826,9 @@ WHERE (entidad_origen_id = :entidad_id OR entidad_destino_id = :entidad_id)
 | `ix_detalle_medicamento_conteo` | `detalle_conteo` | `(medicamento_id, conteo_id) INCLUDE (cantidad_fisica, cantidad_sistema, diferencia)` | Consulta b: historial por medicamento con *index-only scan* (el detalle casi no se actualiza) |
 | `ix_detalle_con_diferencia` | `detalle_conteo` | `(medicamento_id) WHERE diferencia <> 0` | Consulta b: solo los renglones con diferencias; índice muy pequeño |
 | `ix_conteo_entidad_periodo` | `conteo_fisico` | `(entidad_id, periodo_fin DESC)` | Conteos de un residente o del Hogar, del más reciente al más antiguo |
-| `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consulta c (salidas). Parcial: excluye las entradas, que no tienen origen |
-| `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consulta c (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
+| `uq_conteo_en_proceso` | `conteo_fisico` | `UNIQUE (entidad_id) WHERE estado = 'EN_PROCESO'` | Integridad: un solo conteo en proceso por entidad (HU-03). Lo crea TK-06; el servicio lo valida antes con `CONTEO_EN_PROCESO`, y con el mismo índice busca el conteo abierto de la entidad. No duplica `ix_conteo_entidad_periodo`: es parcial |
+| `ix_movimiento_origen_med_fecha` | `movimiento` | `(entidad_origen_id, medicamento_id, fecha_hora) WHERE entidad_origen_id IS NOT NULL` | Consultas c y d (salidas). Parcial: excluye las entradas, que no tienen origen |
+| `ix_movimiento_dest_med_fecha` | `movimiento` | `(entidad_destino_id, medicamento_id, fecha_hora) WHERE entidad_destino_id IS NOT NULL` | Consultas c y d (entradas). El planificador puede combinar ambos índices con un *BitmapOr*, o usar `ix_movimiento_med_fecha` y filtrar por entidad, según las estadísticas de la tabla |
 | `ix_movimiento_med_fecha` | `movimiento` | `(medicamento_id, fecha_hora)` | Historial (kárdex) de un medicamento en todas las entidades |
 | `brin_movimiento_fecha` | `movimiento` | `BRIN (fecha_hora)` | Reporte mensual por rango de fechas. `movimiento` solo recibe inserciones en orden cronológico, el caso ideal para BRIN: el índice ocupa unos KB |
 
@@ -855,6 +870,7 @@ CREATE INDEX ix_detalle_medicamento_conteo ON detalle_conteo (medicamento_id, co
     INCLUDE (cantidad_fisica, cantidad_sistema, diferencia);
 CREATE INDEX ix_detalle_con_diferencia ON detalle_conteo (medicamento_id) WHERE diferencia <> 0;
 CREATE INDEX ix_conteo_entidad_periodo ON conteo_fisico (entidad_id, periodo_fin DESC);
+CREATE UNIQUE INDEX uq_conteo_en_proceso ON conteo_fisico (entidad_id) WHERE estado = 'EN_PROCESO';  -- TK-06
 CREATE INDEX ix_movimiento_origen_med_fecha ON movimiento (entidad_origen_id, medicamento_id, fecha_hora)
     WHERE entidad_origen_id IS NOT NULL;
 CREATE INDEX ix_movimiento_dest_med_fecha ON movimiento (entidad_destino_id, medicamento_id, fecha_hora)
@@ -881,6 +897,16 @@ CREATE INDEX ix_residente_nombre ON residente (f_unaccent(lower(primer_apellido)
 | `detalle_conteo.conteo_id` / `medicamento_id` | `uq_detalle_conteo` / `ix_detalle_medicamento_conteo` |
 | `conteo_fisico.entidad_id` | `ix_conteo_entidad_periodo` |
 | `pauta.residente_id` | `ix_pauta_residente_inicio` |
+
+**FK sin índice porque ninguna consulta las usa** (`db_index=False`, ADR-0018):
+
+| FK | Por qué no lleva índice |
+|---|---|
+| `movimiento.motivo_baja_id` | Ninguna consulta de esta sección filtra por el motivo de baja |
+| `movimiento.usuario_id` | Ninguna consulta de esta sección filtra por el usuario que registró el Movimiento |
+| `conteo_fisico.usuario_id` | Ninguna consulta de esta sección filtra por el usuario del conteo |
+
+Cada índice de más encarece las escrituras de `movimiento`, la tabla que más crece. Sin índice, el chequeo de la FK al borrar un usuario o un motivo de baja recorrería la tabla, pero ninguno se borra: `PROTECT` lo impide (ADR-0027) y se dan de baja de forma lógica (ADR-0009). La misma regla queda pendiente para `pauta.medicamento_id` y `pauta.registrado_por_id`, que conservan su índice sin que ninguna consulta lo use (historia de Pautas, `docs/tickets/pendientes.md`).
 
 #### Restricciones de integridad adicionales
 
@@ -968,13 +994,17 @@ END $$;
 CREATE TRIGGER tg_conteo_cerrado BEFORE UPDATE OR DELETE ON conteo_fisico
     FOR EACH ROW EXECUTE FUNCTION fn_conteo_cerrado();
 
+-- Un renglón tampoco sale de un conteo cerrado: en UPDATE se revisan los 2 conteos.
+-- FOR SHARE: el cierre del conteo espera a la captura en curso
 CREATE FUNCTION fn_detalle_conteo_cerrado() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE
-    v_conteo bigint;
 BEGIN
-    IF TG_OP = 'DELETE' THEN v_conteo := OLD.conteo_id; ELSE v_conteo := NEW.conteo_id; END IF;
-    IF (SELECT estado FROM conteo_fisico WHERE id = v_conteo) = 'CERRADO' THEN
-        RAISE EXCEPTION 'El conteo % está cerrado', v_conteo;
+    IF TG_OP IN ('UPDATE', 'DELETE')
+       AND (SELECT estado FROM conteo_fisico WHERE id = OLD.conteo_id FOR SHARE) = 'CERRADO' THEN
+        RAISE EXCEPTION 'El conteo % está cerrado', OLD.conteo_id;
+    END IF;
+    IF TG_OP IN ('INSERT', 'UPDATE')
+       AND (SELECT estado FROM conteo_fisico WHERE id = NEW.conteo_id FOR SHARE) = 'CERRADO' THEN
+        RAISE EXCEPTION 'El conteo % está cerrado', NEW.conteo_id;
     END IF;
     IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
@@ -1089,14 +1119,18 @@ Para volver a empezar: `docker compose down -v`, `docker compose up -d`, `migrat
 
 | # | Acción | Qué demuestra |
 |---|---|---|
-| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y Hyzaar por su combinación. Muestra existencias por entidad |
-| 2 | Buscar "paracetamol" | Aparece Tempra (jarabe) por su principio activo, aunque el nombre no coincida |
+| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y muestra sus existencias por Entidad. Hyzaar, que lleva losartán en su combinación, no sale aquí porque no tiene existencias; sí sale en el catálogo (`/api/v1/medicamentos?q=losartan`, con la sesión abierta) |
+| 2 | Buscar "paracetamol" con "Incluir sin saldo" marcada | Aparece Tempra (jarabe) por su principio activo, aunque el nombre no coincida. Sin la casilla no aparece: su saldo es 0, y la pantalla muestra por omisión solo lo que tiene saldo |
 | 3 | Entrar como `consulta.demo` e intentar registrar una baja | Solo lectura: responde `403` |
 | 4 | Ver el historial de María | La entrada errónea de 600, su corrección y la entrada correcta: los movimientos son inmutables |
 | 5 | Ver las existencias de José Luis | El préstamo de losartán genérico del Hogar |
-| 6 | Abrir el conteo 2 del Hogar y terminarlo | Conteo en proceso, diferencia calculada y cierre |
-| 7 | Dar de baja Tempra (saldo 0) y luego Paracetamol (saldo > 0) en `/admin/` | La primera se permite (baja lógica); la segunda se rechaza con un mensaje en el formulario |
-| 8 | Ver las pautas de Carmen | Pauta "en caso necesario" (PRN) |
+| 6 | Entrar como `operador.demo`, abrir el conteo 2 del Hogar y terminarlo: contar 20 Losartán y 0 Tempra, y "Cerrar conteo" | Conteo en proceso, diferencia calculada y cierre. Capturar y cerrar piden *Lectura y escritura*: `consulta.demo` ve el conteo, pero sin campos ni botones |
+| 7 | Todavía como `operador.demo`, en `/admin/` > Medicamentos, abrir Tempra, desmarcar "Activo" y guardar; después, lo mismo con "Paracetamol 500 mg" | Es la baja lógica del catálogo, no una Baja de existencias. La de Tempra (saldo 0) se permite; la de Paracetamol (saldo > 0) se rechaza en el formulario con "No se puede dar de baja: hay existencias de este medicamento." |
+| 8 | Volver al conteo 2, ya cerrado, y elegir "Imprimir" | La hoja carta del conteo: lo contado, lo registrado, la diferencia de Omeprazol (−1) y las firmas "Contó" y "Dirección" (HU-05). Con el paso 6 tal cual no queda nada sin contar; si en el paso 6 se cierra sin contar Tempra, la hoja lo marca "No se realizó el conteo", con lo registrado al cerrar |
+| 9 | Abrir "Reporte", elegir octubre de 2026 (abre en el mes anterior) e imprimirlo | Saldos y movimientos del mes por Entidad: el préstamo de losartán del Hogar a José Luis, y la corrección de los 600 de María, marcada "Incluye correcciones" (HU-04) |
+| 10 | Con la sesión abierta, abrir `/api/v1/existencias?q=losartan` | La API de solo lectura da en JSON las mismas existencias que la pantalla; sin sesión (por ejemplo, en una ventana privada) responde `401` (HU-02) |
+
+Las pautas de Carmen (una "en caso necesario", PRN) están en el mock, pero no se muestran: en el MVP, `Pauta` no tiene pantallas ni está en `/admin/` (HB-07); sus pantallas son de la historia de Pautas (EP-05).
 
 **Verificación realizada:** el dataset se cargó en un contenedor `postgres:17` sobre las tablas y el DDL de las secciones 3.1 y 3.3, tal como están documentados. Resultado:
 - La carga terminó sin errores: 2 usuarios, 13 principios activos, 15 medicamentos, 3 residentes, 3 pautas, 28 movimientos, 13 existencias, 2 conteos y 5 renglones de conteo.

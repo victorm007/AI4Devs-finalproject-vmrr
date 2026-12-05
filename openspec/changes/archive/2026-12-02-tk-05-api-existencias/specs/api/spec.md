@@ -1,0 +1,210 @@
+# Spec Delta
+
+## Purpose
+
+Da a otros programas, con la sesión de la aplicación y en JSON, las mismas consultas de solo lectura que las pantallas, según el contrato de `docs/api/openapi.yaml`.
+
+## ADDED Requirements
+
+### Requirement: Sesión para consultar la API
+
+La API DEBE (MUST) pedir una sesión de Django y responder `401 NO_AUTENTICADO` sin ella. Cualquier usuario con sesión DEBE (MUST) poder consultar.
+
+#### Scenario: Sin sesión (TK-05, criterio 1; HU-02)
+
+- **GIVEN** un programa sin sesión
+- **WHEN** consulta `GET /api/v1/existencias`
+- **THEN** recibe `401` en `application/problem+json`, con `code` `NO_AUTENTICADO`
+- **AND** la respuesta lleva la cabecera `WWW-Authenticate`
+
+#### Scenario: Los 2 grupos consultan (TK-05, criterio 2)
+
+- **GIVEN** el mock cargado
+- **WHEN** `consulta.demo` (Solo lectura) u `operador.demo` (Lectura y escritura) consultan `GET /api/v1/existencias`
+- **THEN** reciben `200`
+
+#### Scenario: Usuario con sesión y sin grupo (TK-05, criterio 11)
+
+- **GIVEN** un usuario con sesión y sin grupo
+- **WHEN** consulta `GET /api/v1/existencias` y la pantalla de Existencias
+- **THEN** la API le responde `200`
+- **AND** la pantalla le responde `403`
+
+### Requirement: Consulta de Existencias con los filtros de la pantalla
+
+`GET /api/v1/existencias` DEBE (MUST) devolver las Existencias del catálogo vigente con los mismos filtros y en el mismo orden que la pantalla. Un filtro que no existe, un parámetro vacío y uno desconocido NO DEBEN (MUST NOT) ser un error.
+
+#### Scenario: Todas las Existencias con saldo (TK-05, criterio 2)
+
+- **GIVEN** el mock cargado y una sesión de `consulta.demo`
+- **WHEN** consulta `GET /api/v1/existencias`
+- **THEN** recibe `200` con las 12 Existencias con saldo, en el orden de la pantalla
+- **AND** `total` es 12, `pagina` es 1 y `por_pagina` es 20
+
+#### Scenario: Por principio activo (TK-05, criterio 3)
+
+- **GIVEN** el mock recién cargado, en el que Losartán es el principio activo 2
+- **WHEN** consulta `GET /api/v1/existencias?principio_activo_id=2`
+- **THEN** recibe `total` 3: Hogar · Losartán 20, José Luis · Cozaar 32 y José Luis · Losartán 10
+- **AND** cada renglón tiene exactamente `entidad` (`id`, `tipo`, `nombre`, `activa`), `medicamento` (`id`, `nombre_comercial`, `presentacion`, `concentracion`), `saldo` y `actualizado_en`
+
+#### Scenario: Por Entidad y con lo agotado (TK-05, criterio 4)
+
+- **GIVEN** el mock cargado
+- **WHEN** consulta `?entidad_id=103` y `?entidad_id=1&incluir_sin_saldo=true`
+- **THEN** la primera da Eutirox 33, Exelon 3 y Paracetamol 14
+- **AND** la segunda da `total` 5, con Tempra 0
+
+#### Scenario: Búsqueda sin mayúsculas ni acentos (TK-05, criterio 5)
+
+- **GIVEN** el mock cargado
+- **WHEN** consulta `?q=losartan` y `?q=ACIDO`
+- **THEN** la primera da los 3 renglones de Losartán y Cozaar, sin Hyzaar, que no tiene Existencias
+- **AND** la segunda da Aspirina Protect
+
+#### Scenario: Un filtro que no existe o vacío (TK-05, criterio 8)
+
+- **GIVEN** el mock cargado
+- **WHEN** consulta `?entidad_id=999` y `?q=&entidad_id=&incluir_sin_saldo=&pagina=`
+- **THEN** la primera da `200` con `total` 0 y `resultados` vacíos
+- **AND** la segunda da las 12 Existencias, como si los parámetros no vinieran
+
+#### Scenario: El saldo y la fecha (TK-05, criterio 3)
+
+- **GIVEN** una transferencia de 0.5 Omeprazol del Hogar a Carmen
+- **WHEN** consulta `?entidad_id=103`
+- **THEN** el saldo de Omeprazol es el número JSON `0.5`, no un texto
+- **AND** `actualizado_en` va en la hora del hogar, con `-06:00`
+
+### Requirement: Parámetros validados en un solo 400
+
+La API DEBE (MUST) validar todos los parámetros antes de consultar Existencias y responder un solo `400 VALIDACION` con un error por parámetro en `errores[]` (`campo`, `codigo`, `mensaje`). `q` DEBE (MUST) tener de 3 a 100 caracteres, con el mínimo medido después de quitar mayúsculas y acentos.
+
+#### Scenario: Búsqueda corta (TK-05, criterio 6)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta `?q=lo`
+- **THEN** recibe `400 VALIDACION` con el error `q`, `LONGITUD_INVALIDA`, "La búsqueda requiere al menos 3 caracteres."
+- **AND** no se consulta `existencia`
+
+#### Scenario: Búsqueda de solo acentos o muy larga (TK-05, criterio 6)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta con un `q` de 3 marcas diacríticas sueltas y con uno de 101 caracteres
+- **THEN** las 2 reciben `400` con `LONGITUD_INVALIDA`
+- **AND** no se consulta `existencia`
+
+#### Scenario: Tipos y rangos (TK-05, criterio 7)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta con `entidad_id=abc`, `entidad_id=0`, un id mayor que 2^63 − 1, `por_pagina=500` o `incluir_sin_saldo=quizas`
+- **THEN** recibe `400` con `TIPO_INVALIDO`, `VALOR_FUERA_DE_RANGO`, `VALOR_FUERA_DE_RANGO`, `VALOR_FUERA_DE_RANGO` y `TIPO_INVALIDO`, respectivamente
+
+#### Scenario: Varios errores a la vez (TK-05, criterio 7)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta `?entidad_id=abc&q=lo&por_pagina=0`
+- **THEN** recibe un solo `400` con 3 errores, uno por parámetro
+- **AND** el `detail` dice "La petición tiene 3 errores de validación."
+
+### Requirement: Paginación de la API
+
+La API DEBE (MUST) paginar con `pagina` (desde 1) y `por_pagina` (de 1 a 100; 20 por omisión). Una página después de la última DEBE (MUST) dar `200` con `resultados` vacíos y el `total`.
+
+#### Scenario: Última página y una de más (TK-05, criterio 8)
+
+- **GIVEN** las 12 Existencias con saldo del mock
+- **WHEN** consulta `?por_pagina=5&pagina=3`, `?por_pagina=5&pagina=4` y una `pagina` enorme
+- **THEN** la primera da Exelon y Paracetamol de Carmen con `total` 12
+- **AND** las otras 2 dan `200` con `resultados` vacíos y `total` 12
+
+### Requirement: API de solo lectura
+
+La API DEBE (MUST) aceptar solo `GET` y `HEAD`. Cualquier otro método DEBE (MUST) responder `405 METODO_NO_PERMITIDO` antes de revisar la sesión y el token CSRF, sin registrar nada.
+
+#### Scenario: Métodos no permitidos (TK-05, criterio 9)
+
+- **GIVEN** el mock cargado
+- **WHEN** se envía `POST`, `PUT`, `PATCH`, `DELETE` u `OPTIONS` a `/api/v1/existencias`, con o sin sesión y sin token CSRF
+- **THEN** la respuesta es `405 METODO_NO_PERMITIDO` con `Allow: GET, HEAD`
+- **AND** no se registra ningún Movimiento
+
+#### Scenario: HEAD (TK-05, criterio 9)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** envía `HEAD /api/v1/existencias`
+- **THEN** la respuesta es `200`, como la de `GET`
+
+### Requirement: La API y la pantalla dan lo mismo
+
+Con los mismos filtros, la API DEBE (MUST) devolver los mismos renglones, saldos y orden que la pantalla de Existencias.
+
+#### Scenario: La API devuelve lo mismo que la pantalla (HU-02)
+
+- **GIVEN** una sesión válida y el mock cargado
+- **WHEN** consulto `GET /api/v1/existencias?principio_activo_id=2`, por Residente, y por texto con lo agotado
+- **THEN** recibo `200` con los mismos saldos que la pantalla, y `total` 3 en la primera
+- **AND** sin sesión recibo `401`
+
+#### Scenario: Después de una entrada (TK-05, criterio 10; escenario 10)
+
+- **GIVEN** una entrada de 30 Eutirox a Carmen
+- **WHEN** se consulta `GET /api/v1/existencias?entidad_id=103` y la pantalla filtrada por Carmen
+- **THEN** las 2 muestran Eutirox 63, Exelon 3 y Paracetamol 14
+- **AND** `v_conciliacion_existencia` queda vacía
+
+### Requirement: Errores en Problem Details
+
+Todo error de la vista DEBE (MUST) salir en `application/problem+json` con el `type`, el `title`, el `status`, el `code` de la sección 4.4 del readme y el `detail`. Un error inesperado DEBE (MUST) responder `500 ERROR_INTERNO` sin detalles internos.
+
+#### Scenario: Cada error con su code (TK-05, criterio 11)
+
+- **GIVEN** una petición a la API
+- **WHEN** ocurre un error de sesión, de permiso (de DRF o de Django), de recurso que no existe o de demasiados intentos
+- **THEN** sale como `401 NO_AUTENTICADO`, `403 SIN_PERMISO`, `404 NO_ENCONTRADO` o `429 DEMASIADOS_INTENTOS`
+- **AND** el cuerpo cumple el esquema `Problema` de `openapi.yaml`
+
+#### Scenario: Error inesperado (TK-05, criterio 12)
+
+- **GIVEN** una falla interna cuyo mensaje lleva el nombre de un Residente
+- **WHEN** se consulta `GET /api/v1/existencias`
+- **THEN** la respuesta es `500 ERROR_INTERNO`, con el `detail` "Ocurrió un error inesperado. Referencia <6 caracteres hexadecimales>."
+- **AND** ni la respuesta ni la salida del registro llevan el nombre
+- **AND** el registro lleva la misma referencia y el tipo de la excepción
+
+### Requirement: Siempre JSON y sin caché
+
+La API DEBE (MUST) responder JSON aunque `Accept` o `?format=` pidan otra cosa. Todas sus respuestas, también los errores, DEBEN (MUST) llevar `Cache-Control: no-store`.
+
+#### Scenario: Otro formato pedido (TK-05, criterio 12)
+
+- **GIVEN** una sesión de `consulta.demo`
+- **WHEN** consulta con `Accept: text/html`, `application/xml` o `application/problem+json`, o con `?format=api`
+- **THEN** recibe `200` en `application/json`
+
+#### Scenario: Ninguna respuesta se guarda (TK-05, criterio 12)
+
+- **GIVEN** una consulta correcta, una inválida, una sin sesión y una que falla por dentro
+- **WHEN** se revisan sus cabeceras
+- **THEN** las 4 llevan `no-store` en `Cache-Control`
+
+### Requirement: Respuestas comprobadas contra el contrato
+
+Cada respuesta de los tests DEBE (MUST) validarse contra `docs/api/openapi.yaml`: el código declarado, el `Content-Type` y el esquema. El validador DEBE (MUST) rechazar lo que no cumple.
+
+#### Scenario: El validador rechaza lo que no cumple (TK-05, criterio 13)
+
+- **GIVEN** respuestas armadas a mano con un cuerpo, un código o un `Content-Type` que el contrato no declara
+- **WHEN** se validan contra la operación `GET /existencias`
+- **THEN** las rechaza todas
+- **AND** acepta una página correcta
+
+### Requirement: Sin consultas por renglón
+
+La consulta de Existencias por API DEBE (MUST) hacer el mismo número de consultas a la base sin importar cuántos renglones devuelve.
+
+#### Scenario: Sin N+1 (TK-05, criterio 14)
+
+- **GIVEN** el mock cargado
+- **WHEN** se consulta un filtro con 1 renglón y la lista de 12
+- **THEN** las 2 hacen el mismo número de consultas

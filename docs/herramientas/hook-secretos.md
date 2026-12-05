@@ -79,7 +79,7 @@ Aquí se anotan los casos que el hook bloqueó sin ser secretos, o que dejó pas
 
 | Ticket | Archivo | Caso | Qué se hizo |
 |---|---|---|---|
-| — | — | Todavía ninguno | — |
+| TK-07, parte 2 (`tk-07-pantallas-conteo-captura`) | `app/e2e/test_conteos.py` (`test_menu_con_un_nombre_largo`) | Falso positivo `secreto_asignado`: el argumento `password=` recibe el nombre de una constante en mayúsculas (`password=CONSTANTE,`), no un valor. La constante, con una contraseña inventada, ya llevaba `secreto-ok` en su definición | La línea se marcó con `# secreto-ok`. Pendiente para un commit aparte: que el hook no tome un identificador sin comillas como valor de una asignación |
 
 ## Si el hook bloquea durante un ticket
 

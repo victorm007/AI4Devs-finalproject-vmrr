@@ -6,6 +6,11 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    # Registro sin los valores de las filas (revisión acotada de 9dbf793, M1): terse quita el
+    # DETAIL (Key (nombre)=(...)), HINT, QUERY y CONTEXT, y panic quita el STATEMENT, que con
+    # psycopg 3 lleva los valores literales. Queda la línea ERROR con el nombre de la restricción.
+    # La aplicación sigue recibiendo el DETAIL en la excepción (FormatoSinDatos no lo imprime).
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en .env}
       POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
@@ -53,6 +58,7 @@ services:
       DB_PASSWORD: ${DB_APP_PASSWORD:?Falta DB_APP_PASSWORD en .env}
     volumes:
       - ./app:/app                 # el código del repositorio (makemigrations escribe aquí)
+      - ./docs/api:/docs/api:ro    # el contrato OpenAPI, para los tests de contrato (TK-05)
       - static:/app/staticfiles    # collectstatic escribe; nginx (HB-04) lo lee
     depends_on:
       db:
@@ -61,11 +67,13 @@ services:
     # Sin "ports": el 8000 solo es visible para nginx dentro de la red frontend
 
   nginx:
-    image: nginx:1.30.7-alpine     # versión fija (ADR-0025)
+    image: nginx:1.30.7-alpine     # versión fija (ADR-0026)
     restart: unless-stopped
+    # NGINX_IP (HB-10): solo la demo la define, con 127.0.0.1 en su .env, para no publicar en la
+    # red local. Sin ella, como desde HB-04: en todas las interfaces, IPv4 e IPv6 (el servidor del hogar)
     ports:
-      - "80:80"      # solo redirige a 443
-      - "443:443"
+      - "${NGINX_IP:+${NGINX_IP}:}80:80"      # solo redirige a 443
+      - "${NGINX_IP:+${NGINX_IP}:}443:443"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro

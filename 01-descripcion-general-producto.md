@@ -240,3 +240,43 @@ El producto ofrece a la **administración / dirección** del hogar un inventario
 Registro de administración por turno (MAR), alertas de stock mínimo o caducidad, control por lote, insumos distintos a medicamentos, multisede, exportación a PDF/Excel, bitácora de auditoría completa e integraciones con sistemas externos.
 
 **Siguiente paso sugerido:** para la entrega del 22 de octubre, seguir con la sección 5 (las 3 historias de usuario principales, con criterios de aceptación) y después con la sección 3 (modelo de datos en mermaid), que sale casi directo de lo ya definido.
+
+---
+
+## Prompt 4 — Usuario
+
+Como Product Owner (PO o PDO) especialista en sector Salud -  Hogar Gerontologico, modifiquemos un requerimiento funcional y su coherencia en el documento maestro del proyecto (readme.md)
+
+El requrimiento funcional a modificar es el 6, relativo en lo relativo a los reportes, ahora el reporte mensual de movimientos y existencias para la direccion debe de poder imprimirse(html es preferido), ademas de mostrarse en pantalla.
+
+---
+
+## Respuesta 4 — Claude
+
+Cambié la funcionalidad 6 en `readme.md`: el reporte mensual para la dirección ahora se ve en pantalla y también se imprime. La versión para imprimir es la misma página HTML con una hoja de estilos de impresión, y se imprime desde el navegador. Para que el documento siga siendo coherente, ajusté también:
+
+- **1.2, fuera de alcance:** la exportación a PDF/Excel sigue fuera, pero ahora dice que se refiere a la generada por el servidor. El diálogo de impresión del navegador ya permite guardar el reporte como PDF.
+- **1.2, privacidad:** cada hoja impresa lleva una leyenda que la identifica como documento confidencial con datos personales y de salud (LFPDPPP). En papel, el reporte sale del sistema y ya no lo protegen la sesión ni los permisos.
+- **2.2, módulo `reportes`:** se describe la versión para imprimir y se aclara que el servidor no genera PDF.
+- **2.5, privacidad:** la misma leyenda, en la tabla de seguridad.
+- **5, backlog y EP-04:** el reporte figura en pantalla e imprimible. Además, EP-04 lista lo que su historia tendrá que cubrir:
+  - Una sola página para ver e imprimir, que usa la tabla aunque se imprima desde el celular.
+  - El botón "Imprimir" desde un archivo de `static/`, sin JavaScript en línea, para respetar ADR-0002.
+  - El encabezado de cada hoja: el Hogar, el período, la entidad, cuándo se generó y quién lo generó.
+  - La leyenda de confidencialidad.
+  - Los encabezados de la tabla repetidos en cada hoja y sin renglones partidos entre hojas.
+  - Un espacio para las firmas de quien elaboró el reporte y de la dirección.
+
+No cambiaron la API (`GET /reportes/mensual` sigue devolviendo JSON), el modelo de datos, las prioridades ni la estimación: el reporte sigue siendo *Should* y sin estimar. Los diagramas no cambian.
+
+### Texto final escrito en `readme.md` (funcionalidad 6, privacidad y fuera de alcance)
+
+6. **Inventario físico y reportes (en pantalla e impresos):**
+   - Conteo físico a demanda por residente y por rango de fechas (inicio y fin), comparando existencia física contra lo registrado y resaltando diferencias.
+   - Reporte mensual de movimientos y existencias para la dirección, **en pantalla e imprimible**. La misma página HTML trae una versión para imprimir, que se imprime desde el navegador de la computadora o del celular. La pueden ver e imprimir los usuarios de los 2 niveles.
+
+- **Privacidad:** tratamiento de datos personales y de salud (nombre, fecha de nacimiento, medicamentos) conforme a la LFPDPPP, con aviso de privacidad. Cada hoja impresa del reporte mensual lleva una leyenda que la identifica como documento confidencial con datos personales y de salud.
+
+**Fuera de alcance (MVP)**
+
+Registro de administración por turno (MAR), alertas de stock mínimo o caducidad, control por lote, insumos distintos a medicamentos, multisede, exportación a PDF/Excel generada por el servidor (el reporte mensual se imprime desde el navegador, cuyo diálogo de impresión también permite guardarlo como PDF), bitácora de auditoría completa e integraciones con sistemas externos.

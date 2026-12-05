@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Conteo #{{ conteo.pk }}{% endblock %}
+{% block content %}
+  {# La página sin HTMX de agregar un Medicamento (TK-07): el mismo form que el detalle #}
+  <h1 class="h3 mb-3">Conteo #{{ conteo.pk }} · {{ conteo.entidad }}</h1>
+  <h2 class="h5">¿Encontraste un medicamento que no está en la lista?</h2>
+  <div class="mb-3">{% include fragmento %}</div>
+  <div class="acciones-conteo d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_detalle }}">Volver al conteo</a>
+  </div>
+{% endblock %}

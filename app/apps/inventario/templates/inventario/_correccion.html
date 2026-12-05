@@ -1,0 +1,37 @@
+{% load inventario_extras %}
+<div id="correccion">
+  {# Lo que cambia de la corrección: lo que se registrará y el formulario, o por qué no se #}
+  {# puede corregir. Es también el fragmento que responde la vista a HTMX con un error, con #}
+  {# el estado actual del Movimiento (revisión adversarial de TK-04, M6). Los textos son los #}
+  {# de MovimientoEsCorreccion y MovimientoYaCorregido del servicio, que lo vuelve a validar #}
+  {% if movimiento.corrige_a_id %}
+    <div class="alert alert-warning"
+         role="alert"
+         tabindex="-1"
+         autofocus
+         data-test="no-se-puede-corregir">Una corrección no se puede corregir.</div>
+    <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
+  {% elif movimiento.tiene_correccion %}
+    <div class="alert alert-warning"
+         role="alert"
+         tabindex="-1"
+         autofocus
+         data-test="no-se-puede-corregir">Este movimiento ya fue corregido.</div>
+    <a class="btn btn-outline-secondary" href="{{ url_volver }}">Volver al historial</a>
+  {% else %}
+    {% if movimiento.tipo == "ENTRADA" %}
+      <p data-test="efecto">
+        Se registrará una baja de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} de {{ movimiento.entidad_destino }}, con motivo Corrección de un movimiento.
+      </p>
+    {% elif movimiento.tipo == "BAJA" %}
+      <p data-test="efecto">
+        Se registrará una entrada de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} a {{ movimiento.entidad_origen }}.
+      </p>
+    {% else %}
+      <p data-test="efecto">
+        Se registrará una transferencia de {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} de {{ movimiento.entidad_destino }} a {{ movimiento.entidad_origen }}.
+      </p>
+    {% endif %}
+    {% include "inventario/_correccion_form.html" %}
+  {% endif %}
+</div>

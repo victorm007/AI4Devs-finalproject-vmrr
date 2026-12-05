@@ -1,0 +1,47 @@
+<form id="formulario-movimiento"
+      class="formulario-movimiento"
+      method="post"
+      action="{{ request.get_full_path }}"
+      hx-post="{{ request.get_full_path }}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-sync="this:drop"
+      hx-disabled-elt="find button[type='submit']"
+      novalidate>
+  {# El formulario completo, que también es el fragmento que responde la vista a HTMX con #}
+  {# errores. hx-sync="this:drop" descarta un segundo envío mientras viaja el primero, y #}
+  {# hx-disabled-elt desactiva "Guardar" mientras tanto (ADR-0002). novalidate: los errores #}
+  {# los da el servidor. Sin HTMX, method y action hacen el mismo envío #}
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    {# Solo errores generales: el aviso recibe el foco (tabindex="-1", sin entrar al orden del #}
+    {# tabulador). Con un error de campo, el foco va a ese campo (TK-07, pendiente 3 de TK-04) #}
+    <div class="alert alert-danger"
+         role="alert"
+         tabindex="-1"
+         data-test="error-formulario"
+         {% if form.solo_errores_generales %}autofocus{% endif %}>
+      {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  {% for campo in form %}
+    <div class="mb-3">
+      <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+      {{ campo }}
+      {# El control con error lleva aria-describedby hacia este contenedor, que solo existe #}
+      {# si hay errores (revisión adversarial de TK-04, M7) #}
+      {% if campo.errors %}
+        <div id="error-{{ campo.name }}" role="alert">
+          {% for error in campo.errors %}
+            <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+  <div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">Guardar</button>
+    {# url_cancelar: el volver del renglón de Existencias, ya validado en la vista #}
+    <a class="btn btn-outline-secondary" href="{{ url_cancelar }}">Cancelar</a>
+  </div>
+</form>

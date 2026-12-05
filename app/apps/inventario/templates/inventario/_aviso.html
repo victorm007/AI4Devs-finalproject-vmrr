@@ -1,0 +1,6 @@
+{# El aviso de la búsqueda. En la página, el contenedor #aviso (role="status"), una sola vez; con #}
+{# oob, en la respuesta HTMX a un filtro inválido, solo su contenido: HTMX lo pone dentro de #}
+{# #aviso, que permanece en la página (revisión de TK-03, m10) #}
+<div {% if oob %}hx-swap-oob="innerHTML:#aviso"{% else %}id="aviso" role="status"{% endif %}>
+  {% if form.q.errors %}<div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>{% endif %}
+</div>

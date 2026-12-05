@@ -28,7 +28,7 @@ TK-01 debe estar integrado en `main`. Compruébalo:
 
 ```bash
 git switch main && git pull
-set -a && . ./.env && set +a
+while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
 dj()    { docker compose exec web python manage.py "$@"; }
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
 
@@ -438,6 +438,8 @@ def corregir(*, usuario, movimiento: Movimiento, nota: str | None = None) -> Mov
 
 > **Por qué la corrección no bloquea el movimiento original:** no se puede usar `FOR UPDATE` sobre `movimiento` (paso 0.4). Si 2 usuarios corrigen a la vez, la restricción `uq_movimiento_corrige` deja pasar solo a uno; el otro recibe `MovimientoYaCorregido` y su transacción completa, incluido el cambio de saldo, se revierte.
 
+> **La corrección debe ser el inverso exacto del original** (revisión adversarial de TK-01, hallazgo 9). `tg_movimiento_validar_destino` exime de la regla de destino activo a cualquier Movimiento con `corrige_a`, sin comprobar que sea su inverso. `corregir` es la única vía que lo garantiza: el mismo medicamento y la misma cantidad, y las entidades del original intercambiadas según la tabla de su *docstring*. Un test de `test_services.py` debe comprobarlo.
+
 ### Paso 7. Tests en verde (≈ 30 min)
 
 ```bash
@@ -793,6 +795,50 @@ apps.inventario.exceptions.MismaEntidad: El origen y el destino deben ser distin
 ```
 
 Después de probar a mano, vuelve a dejar la base como estaba: `docker compose down -v && docker compose up -d && ./scripts/migrate.sh` y carga el mock otra vez.
+
+> **Lo implementado difiere de esta guía en estos puntos** (cambio de OpenSpec `tk-02-servicio-movimientos`). Mandan el readme y los tests:
+>
+> | Guía | Repositorio | Por qué |
+> |---|---|---|
+> | `nota: str \| None = None` | `nota: str = ""`, y una nota vacía se guarda como `NULL` | Es la firma de la ficha de TK-02 (readme, sección 6) |
+> | Nota por defecto `Corrige el movimiento #N` | `Corrige el movimiento N` | Es la del mock (Movimiento 23) |
+> | `dar_de_baja` sin `motivo` falla con `AttributeError` | `DatoInvalido("motivo_baja", "Selecciona el motivo de la baja.")` | Es "falta un dato obligatorio", de la tabla de excepciones |
+> | `_bloquear_saldos` sin comprobar la transacción | Lanza `TransactionManagementError` antes del `INSERT` si no hay transacción | En autocommit, el `bulk_create` confirmaba una fila vacía antes de que fallara `select_for_update` |
+> | Filas nuevas en el orden de llegada | Se insertan también en orden de `entidad_id` | Así 2 transacciones que crean las mismas filas no se esperan en orden cruzado en el índice único |
+> | `Existencia(..., saldo=0, actualizado_en=timezone.now())` | `Existencia(entidad=..., medicamento=...)` | Los pone la base (`db_default`), como en el readme |
+> | `refresh_from_db(fields=["fecha_hora"])` | Sin él | Django 5.2 lee `fecha_hora` (`db_default`) del `RETURNING` del `INSERT` |
+> | `"uq_movimiento_corrige" in str(exc)` | `exc.__cause__.diag.constraint_name` | El nombre de la restricción, no el texto del mensaje |
+> | Los tests sin hilos de `test_concurrencia.py` corren como `app_owner` | Corren como `app_user` (*fixture* `principal_como_app_user`), y la conciliación también se comprueba ahí | CLAUDE.md: los tests de los servicios corren como `app_user`; criterio 12 |
+> | El criterio 7 corrige la entrada de 600 del mock | El mock ya la trae corregida (Movimientos 22 y 23): el test registra otra entrada de 600 y la corrige, y usa los Movimientos 22 y 23 para "ya corregido" y "es corrección" | Así el criterio se prueba con sus mismos datos |
+> | Prueba manual en la base de desarrollo y `docker compose down -v` | La misma prueba dentro de una transacción que carga el mock, cambia a `SET LOCAL ROLE app_user` y se revierte | No hace falta borrar la base local |
+>
+> **Ajustes de la revisión adversarial del PR #3** (cambio de OpenSpec `tk-02-ajustes-revision`). En el repositorio cambia esto:
+>
+> - **M1:** `registrar_entrada` rechaza un `entregado_por` de más de 150 caracteres ("Quién entregó no puede pasar de 150 caracteres."), y `_aplicar`, un saldo que pasaría de 99999999.99 ("La cantidad deja el saldo por encima de 99999999.99 dosis."). Antes llegaban a la base como `DataError`.
+> - **M2:** `corregir` vuelve a mirar si ya hay corrección (`_tiene_correccion`) después de bloquear los saldos: el segundo de 2 usuarios recibe `MovimientoYaCorregido` aunque el saldo ya no alcance. `uq_movimiento_corrige` sigue como última barrera.
+> - **m3:** el destino, el Medicamento y el motivo se vuelven a leer dentro de la transacción, para que un formulario abierto antes de un egreso reciba `EntidadInactiva` y no el error del *trigger*.
+> - **m2:** `movimiento_registrado` se emite con `transaction.on_commit`, y `config/settings/base.py` define `LOGGING`.
+> - **m5:** `float` y `bool` se rechazan, con 3 mensajes de cantidad: "La cantidad debe ser un número.", "La cantidad debe ser mayor a 0 y tener máximo 2 decimales." y "La cantidad no puede pasar de 99999999.99 dosis.".
+> - **Nit 6:** las notas se recortan.
+> - **m1 y m4:** pruebas de 2 entradas, de una corrección y una baja, y de 2 transferencias hacia una fila nueva simultáneas (fallan sin `select_for_update`); `Barrier(20)` en las transferencias cruzadas; pruebas deterministas de la segunda comprobación y de `uq_movimiento_corrige`; `fecha_hora` y `actualizado_en`.
+> - Los mensajes conservan el punto final, como el de `MedicamentoAdmin` (TK-01). En esta ronda, la falta de `order_by("entidad_id")` quedaba como límite aceptado; la segunda ronda (abajo) la cubre con el test del SQL capturado.
+>
+> **Segunda ronda** (cambio de OpenSpec `tk-02-ajustes-revision-2`, revisión de `fc747a9`):
+>
+> - **Bloqueo, con pruebas deterministas:** otra conexión bloquea la fila de saldo, y `pg_stat_activity` muestra que cada una de las 4 operaciones espera en el `SELECT ... FOR UPDATE`. Sin `select_for_update()`, la espera queda en el `UPDATE` y el test falla. El SQL capturado exige `ORDER BY` por `entidad_id`, y el `INSERT` crea las filas en ese orden. Por eso, en `corregir`, el motivo `CORRECCION` vuelve a leerse antes del bloqueo.
+> - **Registro:** `config/registro.py` (`FormatoConDatos`) muestra en la salida `movimiento_id`, `tipo` y `usuario_id`. El manejador está en la raíz, y `apps` propaga.
+> - **Pruebas nuevas:** la relectura en `transferir`; las notas recortadas en `transferir` y `corregir`, y la nota por defecto cuando la nota está en blanco; `fecha_hora` y `actualizado_en` estrictamente posteriores al inicio de la transacción (`STATEMENT_TIMESTAMP()`).
+> - **La rama del `IntegrityError` de `uq_movimiento_corrige`** queda como última barrera para escrituras fuera del servicio. Con 2 correcciones simultáneas no se alcanza: las 2 bloquean las mismas filas, así que la segunda comprobación siempre ve la otra corrección.
+>
+> **Cierre de TK-02 (2026-11-28, decisión del usuario).** La revisión acotada de `80a0702` no encontró bloqueantes ni mayores. De sus 4 menores, 2 se corrigieron en el cierre: la spec viva vuelve a decir que el segundo usuario recibe `MovimientoYaCorregido` "aunque el saldo ya no alcance", y se corrigió esta nota y el Scenario de la configuración del registro. Los otros 2 menores y los *nits* pasan a [`pendientes.md`](pendientes.md):
+>
+> - **HB-10:** el manejador del registro en la raíz también saca a la salida los registros de Django.
+> - **TK-04:** el `DecimalField` también acepta `"1_0"`.
+> - **Al tocar el archivo:** el *docstring* de los tests probabilísticos, las pruebas del formateador, el `finally` de la prueba de espera, el acoplamiento del SQL a Django 5.2 y 2 *docstrings*.
+>
+> El PR #3 sigue abierto para los tickets siguientes.
+>
+> Además se agregaron tests de 2 correcciones simultáneas (`uq_movimiento_corrige` → `MovimientoYaCorregido`), del inverso exacto de los 3 tipos (revisión de TK-01, hallazgo 9), de las exenciones de la corrección, de los egresados que ceden o dan de baja sus sobrantes, del mensaje en plural y del evento de log sin nombres.
 
 ---
 

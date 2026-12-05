@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Movimientos del período · Conteo #{{ conteo.pk }}{% endblock %}
+{% block content %}
+  {# La página sin HTMX; con HTMX, la vista responde solo _movimientos.html debajo del renglón #}
+  <h1 class="h3 mb-3">Conteo #{{ conteo.pk }} · {{ conteo.entidad }}</h1>
+  {% include "conteos/_movimientos.html" %}
+  <div class="acciones-conteo d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_detalle }}">Volver al conteo</a>
+  </div>
+{% endblock %}

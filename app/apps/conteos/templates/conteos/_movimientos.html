@@ -1,0 +1,67 @@
+{% load conteos_extras inventario_extras %}
+{# Los Movimientos del período de un renglón (TK-07): lo que HTMX pone debajo del renglón, y #}
+{# lo que incluye la página completa. La cantidad lleva el signo junto al número, como el #}
+{# historial: + entra a la Entidad, − (U+2212) sale #}
+<h2 class="h6 mt-2">Movimientos de {{ medicamento }} de {{ entidad }}, {{ conteo|periodo }}</h2>
+{% if not movimientos %}
+  <p class="text-body-secondary" data-test="sin-movimientos">No hubo movimientos de este medicamento en el período.</p>
+{% else %}
+  {# Escritorio (desde 768 px): tabla #}
+  <table class="table table-sm align-middle d-none d-md-table">
+    <thead>
+      <tr>
+        <th scope="col">Fecha</th>
+        <th scope="col">Movimiento</th>
+        <th scope="col" class="text-end">Cantidad</th>
+        <th scope="col">Detalle</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in movimientos %}
+        <tr data-test="movimiento" data-movimiento="{{ m.pk }}">
+          <td class="text-nowrap">{{ m.fecha_hora|date:"d/m/Y H:i" }}</td>
+          <td>#{{ m.pk }} {{ m.get_tipo_display }}</td>
+          <td class="text-end text-nowrap">
+            {% if m.entidad_destino_id == entidad.pk %}
+              +{{ m.cantidad|dosis }}
+            {% else %}
+              −{{ m.cantidad|dosis }}
+            {% endif %}
+            dosis
+          </td>
+          <td class="text-break">{% include "inventario/_detalle_movimiento.html" %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# Celular (menos de 768 px): una tarjeta por Movimiento, sin desplazamiento horizontal #}
+  <ul class="list-group d-md-none mb-2">
+    {% for m in movimientos %}
+      <li class="list-group-item"
+          data-test="movimiento"
+          data-movimiento="{{ m.pk }}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <span class="fw-semibold">#{{ m.pk }} {{ m.get_tipo_display }}</span>
+          <span class="text-nowrap">
+            {% if m.entidad_destino_id == entidad.pk %}
+              +{{ m.cantidad|dosis }}
+            {% else %}
+              −{{ m.cantidad|dosis }}
+            {% endif %}
+            dosis
+          </span>
+        </div>
+        <div class="small text-break">{% include "inventario/_detalle_movimiento.html" %}</div>
+        <div class="small text-body-secondary">{{ m.fecha_hora|date:"d/m/Y H:i" }}</div>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% if hay_mas %}
+  <p class="small text-body-secondary" data-test="tope-movimientos">
+    Se muestran los {{ tope }} movimientos más recientes del período; los demás están en el historial completo.
+  </p>
+{% endif %}
+<div class="acciones-conteo d-flex flex-wrap gap-2 mb-2">
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_historial }}">Ver el historial completo</a>
+</div>

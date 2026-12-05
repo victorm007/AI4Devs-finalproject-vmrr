@@ -1,0 +1,48 @@
+<form id="formulario-conteo"
+      class="formulario-conteo"
+      method="post"
+      action="{% url 'conteos:iniciar' %}"
+      hx-post="{% url 'conteos:iniciar' %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-sync="this:drop"
+      hx-disabled-elt="find button[type='submit']"
+      novalidate>
+  {# Iniciar un conteo (TK-07), como los formularios de TK-04: con HTMX, un error responde #}
+  {# solo este form, y guardar, HX-Redirect al detalle. El action no lleva la query: #}
+  {# ?entidad= solo prellena el GET (design, decisión 8) #}
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    {# Solo errores generales: el aviso recibe el foco. Con un conteo en proceso de la misma #}
+    {# Entidad, ofrece abrirlo (ConteoEnProceso.conteo_id) #}
+    <div class="alert alert-danger"
+         role="alert"
+         tabindex="-1"
+         data-test="error-formulario"
+         {% if form.solo_errores_generales %}autofocus{% endif %}>
+      {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+      {% if conteo_abierto %}
+        <a class="alert-link"
+           href="{% url 'conteos:detalle' conteo_abierto %}"
+           data-test="abrir-conteo">Abrir el conteo #{{ conteo_abierto }}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% for campo in form %}
+    <div class="mb-3">
+      <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+      {{ campo }}
+      {% if campo.errors %}
+        <div id="error-{{ campo.name }}" role="alert">
+          {% for error in campo.errors %}
+            <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  {% endfor %}
+  <div class="d-flex flex-wrap gap-2">
+    <button type="submit" class="btn btn-primary">Iniciar conteo</button>
+    <a class="btn btn-outline-secondary" href="{% url 'conteos:lista' %}">Cancelar</a>
+  </div>
+</form>

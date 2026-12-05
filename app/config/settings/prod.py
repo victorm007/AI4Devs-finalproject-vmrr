@@ -1,4 +1,4 @@
-"""Producción: servidor del hogar y VPS (readme, sección 2.4).
+"""Producción: servidor del hogar y demo local (readme, sección 2.4; ADR-0026).
 
 Detrás de nginx (HB-04): nginx termina HTTPS, redirige 80 -> 443 y envía HSTS, así que
 Django no lo repite. El resto de la configuración de HTTPS es común y está en base.py.

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load inventario_extras %}
+{% block title %}Corregir el movimiento #{{ movimiento.pk }}{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">Corregir el movimiento #{{ movimiento.pk }}</h1>
+  <div class="row">
+    <div class="col-lg-7">
+      {# El movimiento original #}
+      <div class="card mb-3" data-test="movimiento-original">
+        <div class="card-body">
+          <p class="mb-1">
+            <span class="fw-semibold">{{ movimiento.get_tipo_display }}</span>
+            · {{ movimiento.fecha_hora|date:"d/m/Y H:i" }}
+          </p>
+          <p class="mb-1">
+            {{ movimiento.cantidad|dosis }} dosis de {{ movimiento.medicamento }} {{ movimiento.medicamento.presentacion }}
+          </p>
+          {% if movimiento.tipo == "ENTRADA" %}
+            <p class="mb-1">Para {{ movimiento.entidad_destino }}</p>
+          {% else %}
+            <p class="mb-1">De {{ movimiento.entidad_origen }}</p>
+          {% endif %}
+          <div class="text-break">
+            {% include "inventario/_detalle_movimiento.html" with m=movimiento entidad=movimiento.entidad_origen %}
+          </div>
+          <p class="small text-body-secondary mb-0">
+            Registró {{ movimiento.usuario.get_full_name|default:movimiento.usuario.username }}
+          </p>
+        </div>
+      </div>
+      {# Lo que se registrará, o por qué no se puede corregir, con el formulario: en #}
+      {# _correccion.html, que la vista responde a HTMX con un error (revisión adversarial de #}
+      {# TK-04, M6) #}
+      {% include "inventario/_correccion.html" %}
+    </div>
+  </div>
+{% endblock %}

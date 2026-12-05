@@ -9,6 +9,17 @@ Los permisos se comparan como conjuntos exactos (igualdad, no inclusión) y con 
 content type, para que un permiso de más (delete_*, de usuario o de grupo, o de otra app) haga
 fallar el test.
 
+TK-01 (inventario/0003_permisos_grupos) suma los permisos de inventario: Solo lectura recibe
+view_existencia, view_movimiento y view_motivobaja (8 en total), y Lectura y escritura esos 3 y
+add_movimiento (19 en total), nunca change_movimiento ni delete_movimiento.
+
+TK-06 (conteos/0006_permisos_grupos) suma los de conteos, porque la pantalla de TK-07 los
+necesita (punto de integración 18): los 2 grupos ven conteofisico y detalleconteo (Solo lectura,
+10 en total), y Lectura y escritura además los agrega y los cambia (25 en total), sin ningún
+delete_. Rojo esperado: test_solo_lectura_solo_puede_ver y
+test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra fallan por los conjuntos exactos (8 y 19
+permisos, sin la app conteos) hasta que existe la migración.
+
 El error de la base se busca con el nombre de la restricción entre comillas, como lo escribe
 PostgreSQL ('... violates unique constraint "uq_usuario_un_grupo"').
 
@@ -47,6 +58,24 @@ def esperados(acciones):
     return {(app, f"{accion}_{modelo}") for app, modelo in MODELOS for accion in acciones}
 
 
+# TK-01 (inventario/0003_permisos_grupos) suma los permisos de inventario
+INVENTARIO_SOLO_LECTURA = {
+    ("inventario", "view_existencia"),
+    ("inventario", "view_movimiento"),
+    ("inventario", "view_motivobaja"),
+}
+INVENTARIO_LECTURA_Y_ESCRITURA = INVENTARIO_SOLO_LECTURA | {("inventario", "add_movimiento")}
+
+# TK-06 (conteos/0006_permisos_grupos) suma los permisos de conteos
+CONTEOS_SOLO_LECTURA = {("conteos", "view_conteofisico"), ("conteos", "view_detalleconteo")}
+CONTEOS_LECTURA_Y_ESCRITURA = CONTEOS_SOLO_LECTURA | {
+    ("conteos", "add_conteofisico"),
+    ("conteos", "change_conteofisico"),
+    ("conteos", "add_detalleconteo"),
+    ("conteos", "change_detalleconteo"),
+}
+
+
 def codigos(nombre):
     return set(Group.objects.get(name=nombre).permissions.values_list("codename", flat=True))
 
@@ -74,16 +103,27 @@ def test_solo_lectura_solo_puede_ver():
     permisos = codigos("Solo lectura")
     assert {"view_medicamento", "view_residente", "view_principioactivo"} <= permisos
     assert all(codigo.startswith("view_") for codigo in permisos)
-    # Exactamente los 5 view_ (igualdad, no inclusión)
+    # Exactamente los 10 view_ (igualdad, no inclusión): los 5 de HB-08, desde TK-01
+    # (inventario/0003_permisos_grupos) los 3 de inventario y, desde TK-06
+    # (conteos/0006_permisos_grupos), los 2 de conteos
     assert permisos == {
         "view_presentacion",
         "view_principioactivo",
         "view_medicamento",
         "view_medicamentoprincipioactivo",
         "view_residente",
+        "view_existencia",
+        "view_movimiento",
+        "view_motivobaja",
+        "view_conteofisico",
+        "view_detalleconteo",
     }
-    # Y de los modelos de catalogo y entidades, no de otro modelo con el mismo codename
-    assert permisos_con_app("Solo lectura") == esperados(["view"])
+    # Y de los modelos de catalogo, entidades, inventario y conteos, no de otro modelo con el
+    # mismo codename
+    assert (
+        permisos_con_app("Solo lectura")
+        == esperados(["view"]) | INVENTARIO_SOLO_LECTURA | CONTEOS_SOLO_LECTURA
+    )
 
 
 def test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra():
@@ -91,16 +131,27 @@ def test_lectura_y_escritura_ve_agrega_y_cambia_pero_no_borra():
     permisos = codigos("Lectura y escritura")
     assert {"add_medicamento", "change_residente", "add_medicamentoprincipioactivo"} <= permisos
     assert not any(codigo.startswith("delete_") for codigo in permisos)
-    # Exactamente los 15 view_, add_ y change_ de los 5 modelos (igualdad, no inclusión)
-    assert len(permisos) == 15
-    assert permisos_con_app("Lectura y escritura") == esperados(["view", "add", "change"])
-    # Solo de content types de las apps catalogo y entidades
+    # Exactamente 25 (igualdad, no inclusión): los 15 view_, add_ y change_ de los 5 modelos,
+    # desde TK-01 (inventario/0003_permisos_grupos) los 4 de inventario y, desde TK-06
+    # (conteos/0006_permisos_grupos), los 6 de conteos
+    assert len(permisos) == 25
+    assert (
+        permisos_con_app("Lectura y escritura")
+        == esperados(["view", "add", "change"])
+        | INVENTARIO_LECTURA_Y_ESCRITURA
+        | CONTEOS_LECTURA_Y_ESCRITURA
+    )
+    # Los movimientos son inmutables: nadie los cambia ni los borra
+    assert not {"change_movimiento", "delete_movimiento"} & permisos
+    # Los conteos tampoco se borran: un conteo cerrado es evidencia
+    assert not {"delete_conteofisico", "delete_detalleconteo"} & permisos
+    # Solo de content types de las apps catalogo, conteos, entidades e inventario
     apps_de_los_permisos = set(
         Group.objects.get(name="Lectura y escritura").permissions.values_list(
             "content_type__app_label", flat=True
         )
     )
-    assert apps_de_los_permisos == {"catalogo", "entidades"}
+    assert apps_de_los_permisos == {"catalogo", "conteos", "entidades", "inventario"}
 
 
 @pytest.mark.parametrize("grupo", ["Solo lectura", "Lectura y escritura"], ids=["sl", "lye"])

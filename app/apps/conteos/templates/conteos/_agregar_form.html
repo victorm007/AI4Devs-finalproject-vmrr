@@ -1,0 +1,43 @@
+<form id="formulario-agregar"
+      class="formulario-conteo"
+      method="post"
+      action="{% url 'conteos:agregar' conteo.pk %}"
+      hx-post="{% url 'conteos:agregar' conteo.pk %}"
+      hx-target="this"
+      hx-swap="outerHTML"
+      hx-sync="this:drop"
+      hx-disabled-elt="find button[type='submit']"
+      novalidate>
+  {# Agregar un Medicamento que está en el anaquel sin estar registrado (TK-07), como los #}
+  {# formularios de TK-04: con HTMX, un error responde solo este form, y guardar, HX-Redirect #}
+  {# al detalle (sin el ancla, para que recargue). El action es la ruta de agregar, sin query #}
+  {# (design, decisión 8), porque este form también vive en el detalle #}
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger"
+         role="alert"
+         tabindex="-1"
+         data-test="error-formulario"
+         {% if form.solo_errores_generales %}autofocus{% endif %}>
+      {% for error in form.non_field_errors %}<p class="mb-0">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+  <div class="row g-2 align-items-end">
+    {% for campo in form %}
+      <div class="col-12 {% if forloop.first %}col-md-6{% else %}col-md-3{% endif %}">
+        <label for="{{ campo.id_for_label }}" class="form-label">{{ campo.label }}</label>
+        {{ campo }}
+        {% if campo.errors %}
+          <div id="error-{{ campo.name }}" role="alert">
+            {% for error in campo.errors %}
+              <div class="invalid-feedback d-block" data-test="error-{{ campo.name }}">{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <div class="col-12 col-md-3">
+      <button type="submit" class="btn btn-outline-primary w-100">Agregar</button>
+    </div>
+  </div>
+</form>

@@ -1,0 +1,60 @@
+/* Hoja impresa (punto de integración 14): lo común al reporte mensual (TK-09) y al conteo
+   (TK-11). Tamaño carta, en vertical. Solo la cargan las pantallas que se imprimen. */
+@page {
+  size: letter portrait;
+  margin: 12mm;
+}
+
+.firmas {
+  display: flex;
+  gap: 2rem;
+  padding-top: 4rem;
+}
+
+.firma {
+  flex: 1;
+  padding-top: 0.25rem;
+  border-top: 1px solid #000;
+  text-align: center;
+}
+
+@media print {
+  .navbar,
+  #aviso-conexion,
+  main > .alert {
+    display: none !important;
+  }
+
+  main.container {
+    max-width: none;
+    padding: 0;
+  }
+
+  .tabla-impresa {
+    font-size: 12pt;
+  }
+
+  /* El encabezado y el aviso se repiten en cada hoja; ninguno se parte, ni los renglones. */
+  .tabla-impresa thead {
+    display: table-header-group;
+    break-inside: avoid;
+  }
+
+  .tabla-impresa tfoot {
+    display: table-footer-group;
+    break-inside: avoid;
+  }
+
+  .tabla-impresa tr {
+    break-inside: avoid;
+  }
+
+  /* Los navegadores no imprimen el color de fondo: la leyenda se distingue por su borde. Mide
+     10.5 pt, el mínimo de la hoja: el 0.75em de Bootstrap daría 9 pt. */
+  .badge {
+    border: 1px solid #000;
+    font-size: 0.875em;
+    background: none !important;
+    color: #000 !important;
+  }
+}

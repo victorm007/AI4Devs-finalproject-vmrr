@@ -755,7 +755,7 @@ flowchart LR
 | **Servidor de aplicación** | Gunicorn | Ejecuta la aplicación Django (WSGI) con varios *workers*. |
 | **Backend / web** | Python 3.12 + Django 5.2 LTS | Vistas, formularios, autenticación, autorización por grupos y lógica de negocio. |
 | **Frontend** | Plantillas Django + Bootstrap 5 + HTMX | Interfaz responsive renderizada en el servidor. HTMX actualiza fragmentos de página (filtros, búsquedas) sin una SPA. |
-| **API REST** | Django REST Framework + drf-spectacular | 3 endpoints JSON **de solo lectura** (existencias por entidad, búsqueda de medicamentos, reporte mensual) documentados en OpenAPI. |
+| **API REST** | Django REST Framework + drf-spectacular | 3 endpoints JSON **de solo lectura** (existencias por entidad, búsqueda de medicamentos, reporte mensual) documentados en OpenAPI. La documentación interactiva (drf-spectacular y Swagger UI) queda fuera del MVP: es TK-13. |
 | **Base de datos** | PostgreSQL 17 | Persistencia relacional, transacciones y búsqueda por nombre / principio activo. |
 | **Respaldos** | `pg_dump` + GPG + cron | Respaldo diario comprimido y cifrado, con retención de 14 días y copia a disco externo (`scripts/backup_db.sh`, HB-10). |
 
@@ -790,7 +790,7 @@ flowchart TB
 - **pautas:** dosis y frecuencia de cada medicamento por residente (informativo; prioridad *Could*, sección 5).
 - **inventario:** existencias por entidad y medicamento (en dosis) y registro de **movimientos** (entrada, transferencia, baja con motivo). Incluye `services.py` con las reglas de negocio.
 - **conteos:** conteo físico a demanda por entidad y rango de fechas, y comparación contra lo registrado.
-- **reportes:** reporte mensual en pantalla de existencias y movimientos.
+- **reportes:** reporte mensual de existencias y movimientos, en pantalla y en versión para imprimir: una hoja de estilos de impresión sobre la misma página HTML, sin generar PDF en el servidor.
 - **api:** *serializers* y vistas de solo lectura de DRF, además del esquema OpenAPI.
 
 ### 2.3. Descripción de alto nivel del proyecto y estructura de ficheros
@@ -817,13 +817,13 @@ AI4Devs-finalproject-vmrr/
 ├── db/
 │   └── init/01_roles.sh       # crea los usuarios app_owner y app_user al crear el volumen
 ├── scripts/
-│   ├── verificar.py           # ruff y djLint: lo corren el job lint del CI y el hook de commits
-│   ├── migrate.sh             # migrate con las credenciales de app_owner
-│   ├── leer_env.sh            # lee .env sin pisar el entorno; la usan los scripts de respaldo (HB-10)
+│   ├── verificar.py           # ruff y djLint (con --herramientas, ruff y ShellCheck): lo corren el CI y el hook de commits
+│   ├── migrate.sh             # migrate con las credenciales de app_owner; lee .env con leer_env.sh
+│   ├── leer_env.sh            # lee .env sin pisar el entorno: la regla única de migrate.sh, el Makefile y los respaldos (HB-10)
 │   ├── backup_db.sh           # respaldo cifrado con pg_dump y GPG (HB-10)
 │   ├── restore_db.sh          # restauración de un respaldo, o ensayo en una base aparte (HB-10)
 │   └── hogar.cron             # tareas programadas del servidor del hogar (HB-10)
-├── tests/                     # tests de las herramientas (hooks y scripts, también test_respaldos.py de HB-10), con pytest; no de la aplicación
+├── tests/                     # tests de las herramientas (hooks y scripts; de HB-10, test_respaldos.py, test_candado.py y test_compose.py), con pytest; no de la aplicación
 ├── ruff.toml                  # ruff para scripts/, .claude/hooks/ y tests/ (app/ usa su pyproject.toml)
 └── app/                       # proyecto Django
     ├── Dockerfile
@@ -938,7 +938,7 @@ C4Container
 
 | Contenedor | Imagen / tecnología | Responsabilidad | Puertos | Volúmenes | Redes |
 |---|---|---|---|---|---|
-| **`nginx`** — proxy inverso | `nginx:1.30.7-alpine` | Único punto de entrada. Termina **HTTPS** (certificado de `mkcert`) y redirige 80 → 443. Sirve `/static/` sin pasar por Django. Aplica cabeceras de seguridad (HSTS, CSP, `X-Frame-Options`) y límites de tamaño de petición. Reenvía el resto a `web`. | **80 y 443 publicados** al host | `static` (solo lectura), `nginx/certs` | `frontend` |
+| **`nginx`** — proxy inverso | `nginx:1.30.7-alpine` | Único punto de entrada. Termina **HTTPS** (certificado de `mkcert`) y redirige 80 → 443. Sirve `/static/` sin pasar por Django, con `Cache-Control: no-cache`: el navegador revalida cada archivo y recibe `304` si no cambió. Aplica cabeceras de seguridad (HSTS, CSP, `X-Frame-Options`) y límites de tamaño de petición. Registra los accesos sin la *query string* ni el `Referer`. Reenvía el resto a `web`. | **80 y 443 publicados** al host | `static` (solo lectura), `nginx/certs` | `frontend` |
 | **`web`** — app + API backend | Imagen propia: Python 3.12 + Django 5.2 + Gunicorn | **App web:** renderiza las páginas HTML (Bootstrap + HTMX) de existencias, movimientos, conteos y reportes. En el MVP, el catálogo y los residentes se operan desde `/admin/`, y las pautas son *Could* (sección 5). **API REST** (DRF): 3 endpoints JSON de solo lectura bajo `/api/`, con esquema OpenAPI. **Backend:** autenticación, sesiones, permisos por grupo, reglas de inventario (`services.py`) y panel `/admin/` para gestionar usuarios. | 8000 (solo interno, no publicado) | `static` (escribe con `collectstatic`) | `frontend` y `backend` |
 | **`db`** — base de datos | `postgres:17-alpine` | Persistencia relacional de los almacenes D1 a D6. Garantiza transacciones atómicas y bloqueo de filas (`SELECT ... FOR UPDATE`) para que las existencias nunca queden negativas. | 5432 (solo interno, no publicado) | `pgdata` (datos persistentes) | `backend` |
 
@@ -972,11 +972,11 @@ C4Container
    - `DB_OWNER_PASSWORD`: `app_owner`, para las migraciones y los respaldos.
    - `DB_APP_PASSWORD`: `app_user`, para la aplicación.
 
-   También `HOGAR_NOMBRE`, con el nombre real del hogar (o el de la demo, si es la demo). La primera migración crea el Hogar con ese nombre, una sola vez, y `config.settings.prod` no arranca sin la variable ni con más de 150 caracteres. En desarrollo, sin ella, el Hogar se llama "Hogar Gerontológico Demo". Hasta TK-01, un valor con espacios rompe `scripts/migrate.sh`, que lee `.env` con `. ./.env`: el despliegue en el servidor del hogar va después de TK-01 (sección 6, ficha de TK-01).
+   También `HOGAR_NOMBRE`, con el nombre real del hogar (o el de la demo, si es la demo). La primera migración crea el Hogar con ese nombre, una sola vez, y `config.settings.prod` no arranca sin la variable ni con más de 150 caracteres. En desarrollo, sin ella, el Hogar se llama "Hogar Gerontológico Demo". El valor va sin comillas aunque lleve espacios: `make`, `docker compose`, `scripts/migrate.sh` y los atajos lo leen completo, porque desde TK-01 `.env` se lee línea por línea y no con `. ./.env` (sección 6, ficha de TK-01).
 
    Al crear el volumen `pgdata`, el contenedor `db` ejecuta `db/init/01_roles.sh`, que crea `app_owner` y `app_user` (sección 6, HB-01). Después, en la PC del Administrador y con la CA propia del hogar, se genera el certificado de `mkcert` para la IP fija del servidor. Al servidor solo van el certificado y su llave, nunca la llave de la CA, y la CA se instala en cada PC y celular del hogar. Por último se crea el superusuario con `createsuperuser` (guía de HB-10). El mock nunca se carga en el servidor del hogar. Los grupos de permisos, el Hogar y los catálogos semilla no se cargan aparte: los crean las migraciones de datos (sección 3.1).
 4. **Respaldos:** un cron diario ejecuta `scripts/backup_db.sh` (HB-10), que genera un `pg_dump` comprimido y cifrado con la llave pública GPG del Administrador (la privada no queda en el servidor), sin los datos de `axes` ni de sesiones, que no salen del servidor (ADR-0022), con retención de 14 días y copia a un disco externo. Una vez al mes, el Administrador copia el último respaldo a un segundo disco que se guarda fuera del hogar, y `scripts/restore_db.sh --ensayo` restaura un respaldo recién hecho en una base aparte y compara las tablas de negocio, sin detener la aplicación. Si el último respaldo completo tiene más de 26 horas, el mensaje de entrada por SSH lo avisa. El cron también ejecuta cada día `clearsessions`, y cada semana la limpieza de `axes`: los registros de acceso y de fallos de más de 30 días y los intentos fallidos ([ADR-0022](docs/adr/0022-autenticacion-sesion-argon2-axes.md)).
-5. **Demo en una máquina local:** la misma imagen y `config.settings.prod`, con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida o el cron de los respaldos), para que `make` nunca borre la base ni cargue el mock allí (HB-10).
+5. **Demo en una máquina local:** la misma imagen y `config.settings.prod`, con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida, el cron de los respaldos o un `.env` que no se puede leer), para que `make` nunca borre la base ni cargue el mock allí (HB-10). Con `NGINX_IP=127.0.0.1` en su `.env`, nginx publica los puertos solo en la propia máquina, y no en la red donde se presenta.
 6. **Hosting a futuro:** fuera de alcance mientras no haya fondos ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)). Bastaría aprovisionar un servidor con Docker, clonar el repositorio, restaurar el último respaldo y cambiar las variables de entorno, más el certificado público que decida ese ADR nuevo.
 
 ### 2.5. Seguridad
@@ -994,7 +994,7 @@ C4Container
 | **Aislamiento de red** | PostgreSQL sin puertos expuestos, accesible solo desde el contenedor `web`. |
 | **Privilegios mínimos en la base de datos** | 2 usuarios: `app_owner` es dueño de las tablas y solo ejecuta migraciones y respaldos ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)); `app_user` es el que usa la aplicación, sin `UPDATE`, `DELETE` ni `TRUNCATE` sobre `movimiento` y sin poder alterar tablas ni desactivar *triggers*. Así, aunque alguien robe las credenciales de la aplicación, no puede reescribir el historial. Un test en CI verifica estos permisos. |
 | **Integridad y trazabilidad** | Cada movimiento guarda usuario y fecha/hora. Los movimientos **no se editan ni se borran**: los errores se corrigen con un movimiento inverso. Las operaciones de inventario corren en `transaction.atomic()` con `select_for_update()` para evitar saldos negativos. |
-| **Privacidad (LFPDPPP)** | Minimización de datos (solo nombre y fecha de nacimiento del residente), aviso de privacidad visible y residentes egresados o fallecidos marcados como inactivos en lugar de borrados, para conservar el historial. |
+| **Privacidad (LFPDPPP)** | Minimización de datos (solo nombre y fecha de nacimiento del residente), aviso de privacidad visible y residentes egresados o fallecidos marcados como inactivos en lugar de borrados, para conservar el historial. El reporte mensual impreso lleva en cada hoja la leyenda de documento confidencial. Los registros de la aplicación se escriben sin datos personales: los eventos de `apps` van solo con identificadores; en producción, los errores de `django.request` salen con su tipo y su pila, sin el mensaje de las excepciones; y los accesos de nginx y Gunicorn, sin la *query string* ni el `Referer`. Las excepciones de `apps` y los avisos de las bibliotecas también salen sin el mensaje de sus excepciones; PostgreSQL registra sus errores sin el `DETAIL` ni la consulta (`log_error_verbosity=terse`), y nginx no escribe las líneas de nivel `error` de las peticiones (`error_log ... crit`). Queda como riesgo aceptado el registro de errores de Gunicorn, que solo aparece si una excepción escapa de Django (`docs/tickets/pendientes.md`). |
 | **Cifrado en reposo** | El disco del servidor del hogar va cifrado con LUKS, con una frase que se escribe en cada arranque; los respaldos van cifrados con GPG (HB-10, ADR-0026). |
 | **Respaldos** | Diarios y cifrados (GPG), con retención limitada, una copia mensual fuera del hogar y prueba de restauración mensual. Ni la llave privada GPG ni la de la CA de `mkcert` se guardan en el servidor (HB-10). |
 | **Dependencias** | Versiones fijadas en `requirements.txt` y revisión periódica con `pip-audit`. |
@@ -1014,6 +1014,21 @@ C4Container
 | Extremo a extremo (Playwright) | `app/e2e/` | `e2e` |
 
 Todas las capas corren contra PostgreSQL real, incluida la de servicio y base de datos, que por eso no se llama "unitaria". Toda prueba E2E es funcional, porque verifica un criterio de aceptación tal como lo vive el usuario; lo contrario no es cierto: las de `test_views_*`, `test_admin*`, `test_integracion.py` y las de contrato de la API también son funcionales y no usan navegador. `-m http` corre solo la capa HTTP y `-m infra`, solo la de infraestructura y configuración, que no lleva `http` porque prueba configuración y no las vistas de una app. Las verificaciones de HB-01 y HB-02 y los `curl` de HB-04 son comandos con resultado esperado que van en el PR: no son tests de pytest y no llevan marcador.
+
+**Cómo correr cada tipo** (en la instalación de desarrollo, sección 1.4; conteos al 5 de diciembre de 2026):
+
+| Tipo de test | Comando `make` | Tests |
+|---|---|---|
+| Toda la suite sin los e2e | `make test` | 1447 |
+| Lo que corre el CI en cada PR (sin e2e ni lentos, con cobertura ≥ 80 %) | `make test-ci` | 1424 |
+| Lentos (planes `EXPLAIN` y el año de datos del reporte; CI nocturno) | `make test T="-m lento"` | 23 |
+| HTTP (URL + vista + plantilla) | `make test T="-m http"` | 641 |
+| Integración (`test_integracion.py`) | `make test T="-m integracion"` | 14 |
+| Infraestructura y configuración | `make test T="-m infra"` | 48 |
+| Extremo a extremo (Playwright) | `make e2e` | 78 |
+| Un solo test | `make test T=ruta::nombre_del_test` | 1 |
+
+`T` pasa más argumentos a pytest, y el último `-m` reemplaza al `-m "not e2e"` de `make test`. Los marcadores se combinan con comillas (`make test T='-m "http or integracion"'`), y `T` también acepta una carpeta (`make test T=apps/conteos/`). Los e2e solo corren con `make e2e`, porque `make test` no recoge `app/e2e/`. Los tests de servicio y base de datos no llevan marcador propio: son los de `make test-ci` que no son `http`, `integracion` ni `infra`.
 
 **Permisos reales también en pantalla:** el *fixture* `como_app_user` hace `SET LOCAL ROLE app_user` y falla si el test no tiene transacción envolvente (con `transaction=True`, cada hilo hace `SET ROLE app_user`). En los e2e, el servidor de pruebas corre como `app_user` y Django envía la misma CSP que nginx, así un script o un estilo en línea falla también en `live_server`.
 

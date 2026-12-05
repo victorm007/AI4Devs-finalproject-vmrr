@@ -154,7 +154,7 @@ El panel `/admin/` DEBE (MUST) mostrar presentaciones, principios activos y medi
 
 ### Requirement: Principios activos en la pantalla del medicamento
 
-El alta y el cambio de un medicamento DEBEN (MUST) incluir sus principios activos en la misma pantalla, al menos uno, elegidos con un buscador (*autocomplete*) que ignora mayúsculas y acentos. Sin ninguno, el formulario no guarda y muestra el mensaje "Un medicamento debe tener al menos un principio activo.", tanto en el alta como en el cambio. La regla se valida fuera de la base, así que se puede reutilizar fuera del panel, por ejemplo desde código que guarda sin pasar por un formulario. Aparte, en la V2, el esquema de `POST` y `PATCH /medicamentos` exige lo mismo por su cuenta: rechaza la lista vacía con `errores[].codigo = CAMPO_VACIO` y el mismo mensaje.
+El alta y el cambio de un medicamento DEBEN (MUST) incluir sus principios activos en la misma pantalla, al menos uno, elegidos con un buscador (*autocomplete*) que ignora mayúsculas y acentos. Sin ninguno, el formulario no guarda y muestra el mensaje "Un medicamento debe tener al menos un principio activo.", tanto en el alta como en el cambio.
 
 #### Scenario: Alta con su principio activo (HB-09, criterio 2)
 
@@ -192,6 +192,13 @@ El alta y el cambio de un medicamento DEBEN (MUST) incluir sus principios activo
 - **GIVEN** un usuario de *Lectura y escritura* y el principio activo "Losartán"
 - **WHEN** el buscador del campo principio activo pide "losartan"
 - **THEN** la respuesta incluye "Losartán"
+
+#### Scenario: La API de la V2 exige lo mismo (TK-10, pendiente 3)
+
+- **GIVEN** el contrato de `POST` y `PATCH /medicamentos`, que son de la V2
+- **WHEN** se valida una lista vacía contra el esquema de `principios_activos_ids`
+- **THEN** la rechaza
+- **AND** el contrato dice que el error es `errores[].codigo = CAMPO_VACIO`, con el mismo mensaje del panel
 
 ### Requirement: Reglas del catálogo como mensajes en el panel
 
@@ -410,3 +417,84 @@ Un usuario de *Solo lectura* DEBE (MUST) recibir `403` al enviar el cambio de un
 - **GIVEN** la presentación semilla "cápsula" y el principio activo "Losartán"
 - **WHEN** un usuario busca "capsula" en la lista de presentaciones y "LOSARTAN" en la de principios activos
 - **THEN** cada lista muestra exactamente ese registro
+
+### Requirement: Sin baja de un Medicamento con Existencias
+
+El formulario del Medicamento en `/admin/` DEBE (MUST) rechazar desmarcar `activo` si alguna Entidad tiene Existencias de ese Medicamento, con el mensaje "No se puede dar de baja: hay existencias de este medicamento" (`200`, sin guardar y nunca un `500`). La base DEBE (MUST) rechazar esa misma baja aunque se salte el formulario (`tg_medicamento_baja`).
+
+#### Scenario: El panel avisa al dar de baja un Medicamento con Existencias (TK-01, criterio 8; readme, sección 5, "Controles")
+
+- **GIVEN** el dataset mock cargado, con 33 dosis de Eutirox de Carmen
+- **WHEN** el Administrador desmarca `activo` de Eutirox en el panel y guarda, con su principio activo
+- **THEN** la respuesta es `200` con el mensaje "No se puede dar de baja: hay existencias de este medicamento"
+- **AND** Eutirox sigue activo
+
+#### Scenario: Un Medicamento sin saldo sí se da de baja (readme, sección 3.4, guion de la demo, paso 7)
+
+- **GIVEN** el dataset mock cargado, con Tempra en saldo 0 en el Hogar
+- **WHEN** un usuario con permiso de cambio sobre Medicamento (el Administrador, o `operador.demo` en la demo) desmarca `activo` de Tempra en el panel y guarda
+- **THEN** la baja se guarda y Tempra queda inactivo
+
+#### Scenario: La base rechaza la baja aunque se salte el formulario (TK-01, criterio 8)
+
+- **GIVEN** el dataset mock cargado
+- **WHEN** se ejecuta `UPDATE medicamento SET activo = false` sobre Eutirox
+- **THEN** la base lo rechaza con "No se puede dar de baja el medicamento …: tiene existencias"
+
+### Requirement: Una sola búsqueda por texto del catálogo
+
+La búsqueda por texto de Medicamentos DEBE (MUST) vivir en `catalogo/selectors.py` y usarse desde la pantalla de Existencias y las 2 consultas de la API. El panel `/admin/` tiene la suya, por palabras (ADR-0017, precisión de HB-09). Cada rama DEBE (MUST) filtrar `activo` y comparar con `f_unaccent(lower(...))`, unidas con `UNION`, para que PostgreSQL use los índices trigram (ADR-0017).
+
+#### Scenario: Existencias da lo mismo que antes (TK-10, criterio 10)
+
+- **GIVEN** el mock cargado y los tests de Existencias anteriores a este ticket, sin editar
+- **WHEN** se consultan la pantalla y `GET /api/v1/existencias` con la búsqueda ya movida
+- **THEN** dan los mismos renglones, saldos y orden que antes
+
+#### Scenario: La búsqueda conserva la forma que usan los índices (TK-10, criterio 11)
+
+- **GIVEN** la búsqueda de "Losartán" en el catálogo, en la API de medicamentos y en Existencias
+- **WHEN** se revisa el SQL de las 3
+- **THEN** cada rama filtra `activo` y compara con `f_unaccent(lower(...))`
+- **AND** las 2 ramas se unen con un solo `UNION`, sin `OR`
+- **AND** si una rama pierde `activo` o `f_unaccent(lower(...))`, falla un test que corre en cada PR
+
+#### Scenario: Ninguna otra app copia la búsqueda (TK-10, criterio 11)
+
+- **GIVEN** el código de todas las apps, sin tests ni migraciones
+- **WHEN** se buscan las comparaciones por "contiene"
+- **THEN** solo las tienen la búsqueda del catálogo y la del panel `/admin/`
+- **AND** Existencias usa la del catálogo
+- **AND** la del catálogo no depende de `inventario`
+
+#### Scenario: Los índices con un catálogo grande (TK-10, criterio 13)
+
+- **GIVEN** 5000 Medicamentos vigentes más, cada uno con su principio activo
+- **WHEN** se obtiene el plan de la búsqueda de "losartan" en el catálogo y en Existencias
+- **THEN** los 2 usan `ix_medicamento_nombre_trgm` e `ix_principio_activo_trgm`
+
+#### Scenario: Las 3 consultas encuentran lo mismo (TK-10, criterio 15; escenario 11)
+
+- **GIVEN** el mock cargado, una sesión de `consulta.demo` y la base usada como `app_user`
+- **WHEN** se registra una entrada de 30 Hyzaar a Carmen y se busca "LOSARTÁN" en las 2 consultas de la API y en la pantalla de Existencias
+- **THEN** las 3 encuentran Cozaar, Hyzaar y Losartán
+- **AND** `v_conciliacion_existencia` queda vacía
+
+#### Scenario: La forma del SQL también con los dados de baja (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** la búsqueda de "Losartán" entre los Medicamentos dados de baja
+- **WHEN** se revisa su SQL
+- **THEN** las 2 ramas filtran los que no están vigentes, comparan con `f_unaccent(lower(...))` y se unen con un solo `UNION`
+
+#### Scenario: Una copia escrita de otra forma también se detecta (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** código que busca texto con "empieza con", "termina con", expresiones regulares, semejanza de trigramas o SQL directo
+- **WHEN** lo revisa el test de la búsqueda única
+- **THEN** lo detecta
+- **AND** también detecta una tercera comparación por "contiene" dentro de la búsqueda del catálogo
+
+#### Scenario: Las consultas usan el resultado de la búsqueda (TK-10, revisión de 2a78ed1, M3)
+
+- **GIVEN** una búsqueda por texto que no encuentra ningún Medicamento
+- **WHEN** se busca "losartan" en el catálogo y en Existencias
+- **THEN** las 2 consultas quedan vacías
