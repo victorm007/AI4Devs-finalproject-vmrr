@@ -5237,6 +5237,111 @@ Lo que sigue es la parte C de HB-10.
 
 ---
 
+## Prompt 246 — Usuario
+
+Hola, ¿qué pendientes tenemos? ¿Qué sigue?
+
+---
+
+## Respuesta 246 — Claude
+
+TK-11 está cerrado: el cierre (`996d882`) está en el PR #3 y su CI pasó completo. Van 20 tickets y 63 puntos, y del MVP solo queda HB-10, con la parte A hecha:
+
+1. **HB-10, parte C: la demo en una máquina local.** Es lo que quedamos de hacer hoy, con `implementar-ticket` y los comandos de la sección 5 de la guía, sin fase roja de pytest.
+2. **HB-10, parte B, en el servidor real del hogar.** El ensayo en la máquina virtual salió bien, cron incluido; faltan el celular, el desbloqueo por SSH, un `POST` directo de *Solo lectura* y la señal `/etc/cron.d/hogar` del candado.
+3. **La entrega, el 7 de diciembre:** quitar del readme la línea `git checkout final-project-vmrr`, unir el PR #3 a `main` con tu visto bueno y comprobar `make help` en un clon nuevo.
+
+Lo demás de `pendientes.md` son riesgos aceptados y *nits* que se retoman al tocar ese código.
+
+---
+
+## Prompt 247 — Usuario
+
+Sí, implementar HB-10 parte C
+
+---
+
+## Respuesta 247 — Claude
+
+Creé el cambio de OpenSpec `hb-10-parte-c-demo`, que suma a `infraestructura` el requisito de la demo local con 4 Scenarios (válido con `--strict`), y presenté el plan. Al explorar encontré 2 cosas del guion de la sección 3.4: su paso 8, "Ver las pautas de Carmen", no se puede mostrar, porque `Pauta` no tiene pantallas ni está en `/admin/` (HB-07); y el guion no muestra lo que entró después de escribirlo (el reporte, la hoja del conteo y la API). Propuse:
+
+1. Una segunda copia en Windows, con otro nombre de proyecto de Compose.
+2. Quitar el paso de las pautas.
+3. Agregar pasos para el reporte mensual, la hoja impresa del conteo y la API.
+4. Agregar al paso 15.2 de la guía la rama `final-project-vmrr`.
+
+`make reset` borra los volúmenes de la demo: antes compruebo que no sean los de desarrollo.
+
+---
+
+## Prompt 248 — Usuario
+
+¿La prueba la vamos a hacer en mi instalación del WSL (llamada Ubuntu) o en la otra, Ubuntu-prueba?
+
+---
+
+## Respuesta 248 — Claude
+
+Recomendé `Ubuntu-prueba`. Tiene su propio Docker Engine, así que sus volúmenes no son los de Docker Desktop y `make reset` no puede tocar la base de desarrollo. Ya tiene `git`, `make` y `mkcert`, y ahí se probó el camino C el 3 de diciembre. `Ubuntu` usa el Docker Desktop de desarrollo (el mismo riesgo que una copia en Windows) y no tiene `mkcert`. Advertí 3 cosas: las 2 instalaciones no pueden publicar a la vez los puertos 80 y 443; el navegador de Windows necesita la CA de `Ubuntu-prueba` con `certutil.exe`; y hay que comprobar que WSL pasa a Windows un puerto publicado en `127.0.0.1`. Propuse borrar la copia del 3 de diciembre y clonar de nuevo.
+
+---
+
+## Prompt 249 — Usuario
+
+Ubuntu-prueba, y apruebo las decisiones 2 a 4
+
+---
+
+## Respuesta 249 — Claude
+
+Ajusté el cambio de OpenSpec a `Ubuntu-prueba` y monté la demo:
+
+- La copia del 3 de diciembre no tenía cambios propios: la bajé con sus volúmenes y cloné de nuevo, en la rama `final-project-vmrr`. `make help` lista 22 comandos.
+- El certificado de `mkcert`, y el `.env` del paso 15.3 con contraseñas generadas que no se imprimieron.
+- `make candado` deja pasar, y se niega con otro `HOGAR_NOMBRE` y con `RESPALDO_DESTINATARIO`.
+- `make reset && make mock` cargó 28 movimientos y 13 existencias, y `check --deploy` da `no issues (3 silenced)`.
+- nginx publica solo en `127.0.0.1`, y el login responde `200` sin `-k`, también desde Windows. Al `curl` de Windows hay que pasarle `--ssl-no-revoke`, porque `schannel` intenta comprobar la revocación.
+- Los volúmenes de desarrollo siguen intactos.
+
+En el guion quité el paso de las pautas, con una nota de por qué, y agregué la hoja del conteo 2 cerrado, el reporte de octubre de 2026 (el préstamo de losartán y la corrección marcada de María) y `/api/v1/existencias?q=losartan`. La baja en `/admin/` sigue siendo el paso 7, porque la spec de `catalogo` la cita por número. Te pedí ensayarlo en el navegador de Windows con una terminal de `Ubuntu-prueba` abierta, porque WSL la apaga cuando nadie la usa.
+
+---
+
+## Prompt 250 — Usuario
+
+Los pasos funcionan, pero el paso 2 y el 7 no fue posible probarlos, porque parece que no existe Tempra en el mock. En el paso 6 hay una imprecisión: debemos cambiar a `operador.demo` para lograrlo.
+
+---
+
+## Respuesta 250 — Claude
+
+Tempra sí está en el mock, activo y con principio activo Paracetamol, pero con saldo 0. Corregí 3 pasos del guion:
+
+- **Paso 2:** la pantalla de Existencias muestra por omisión solo lo que tiene saldo. El paso pide marcar "Incluir sin saldo"; con ella, "paracetamol" muestra Tempra.
+- **Paso 6:** empieza con "Entrar como `operador.demo`", porque capturar y cerrar piden *Lectura y escritura*, y dice qué contar (20 Losartán y 0 Tempra), como su e2e.
+- **Paso 7:** es la baja lógica del catálogo, no una Baja de existencias. En `/admin/` > Medicamentos, desmarcar "Activo" en Tempra (se permite) y en "Paracetamol 500 mg" (se rechaza con "No se puede dar de baja: hay existencias de este medicamento.").
+
+---
+
+## Prompt 251 — Usuario
+
+Repetidos, y funcionan como se especifica en la guía.
+
+---
+
+## Respuesta 251 — Claude
+
+Dejé la demo como nueva con `make reset && make mock`: el conteo 2 vuelve a estar en proceso, Tempra activo y la conciliación vacía. Después actualicé la documentación:
+
+- **La guía de HB-10:** el estado de la parte C, la rama en el paso 15.2, la repetición del punto 4 tras el ensayo y las notas de WSL del paso 15.5.
+- **El readme:** el guion de la sección 3.4, la casilla de la máquina de demo en la ficha de HB-10 y el avance de la sección 6, donde solo falta la parte B en el servidor real.
+- **`CLAUDE.md`:** el estado de la parte C.
+- **`pendientes.md`:** al unir el PR, quitar la rama también de los pasos 8 y 15.2 de la guía y poner la demo en `main`.
+
+Los anexos de `03` y `06` quedaron sincronizados con el readme.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -5348,7 +5453,7 @@ flowchart LR
    4. **HB-10, parte B,** en cuanto lo *Must* está integrado y en verde. Va antes del reporte por 2 motivos: la noche de espera del cron coincide con el desarrollo de TK-08 y TK-09, en lugar de quedar como espera muerta al final, y si el servidor da problemas (equipo, red o disco cifrado) se descubren con días de margen.
    5. **TK-08 → TK-09 (HU-04, *Should*).** TK-08 se cerró el 3 de diciembre, sin esperar a la parte B, porque el servidor del hogar no está listo. TK-09 se cerró el mismo día. Los 2 se suben al servidor con `make actualizar`, cuando esté listo.
    6. **TK-11 (HU-05, *Could*), cerrado el 4 de diciembre: HU-05 y EP-04 están completas.** Necesitaba TK-07 y TK-09, los 2 cerrados. Cambió el punto de integración 12: fue solo, sin otro ticket abierto, porque comparte `conteos/selectors.py` y sus tests, `impresion.css` y `test_integracion.py`.
-   7. **HB-10, parte C:** la demo local, con todo lo que haya entrado.
+   7. **HB-10, parte C, hecha el 5 de diciembre:** la demo local, con todo lo que entró. El ensayo actualizó el guion de la sección 3.4.
    8. **TK-12 (cancelar un conteo) y TK-13 (documentación interactiva de la API), fuera del MVP,** si queda tiempo después de todo lo anterior; si no, en la siguiente iteración. La V2 tiene además pendiente el modo de conteo "con referencia" (`pendientes.md`).
 
    Un ticket se implementa solo cuando el anterior cerró sus revisiones, para que el diff que revisa el subagente adversarial no mezcle 2 tickets en el PR. Su ficha y su guía sí se pueden escribir antes, en un commit aparte de solo documentación.
@@ -7127,7 +7232,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - [ ] El Hogar tiene el nombre real, nunca el de la demo (`grep -c '^HOGAR_NOMBRE=Hogar Gerontológico Demo$' .env` da 0 antes del primer `make migrate`). No hay datos del mock, y cada usuario real tiene exactamente un grupo.
 - [ ] El cron dejó un respaldo en el disco externo, y el ensayo desde la PC del Administrador (guía, paso 12.6) lo restaura y cuadra.
 - [ ] Una actualización con `make backup`, `git pull`, `make actualizar` y `docker compose restart nginx` deja la aplicación funcionando. La vuelta atrás, que decide con `showmigrations` antes y después, se probó en el equipo de desarrollo.
-- [ ] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida.
+- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida.
 - [ ] Hay un respaldo en el disco que se guarda fuera del hogar, y el mensaje de entrada por SSH avisa si el último respaldo tiene más de 26 horas.
 
 **Definición de hecho**

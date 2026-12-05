@@ -120,7 +120,8 @@ Vienen de la sección TK-08, y el último, de la revisión de la guía de TK-11.
 
 | Pendiente | Origen | Qué hacer |
 |---|---|---|
-| Unir el PR #3 a `main`. Quien clona obtiene `main`, que no tiene `Makefile` | Prueba de instalación, 3 de diciembre de 2026 | Fecha propuesta por el usuario: 7 de diciembre, el día de la entrega. Antes de unirlo, quitar del readme (1.4) la línea `git checkout final-project-vmrr`. Después, clonar de nuevo y comprobar que `make help` responde |
+| Unir el PR #3 a `main`. Quien clona obtiene `main`, que no tiene `Makefile` | Prueba de instalación, 3 de diciembre de 2026 | Fecha propuesta por el usuario: 7 de diciembre, el día de la entrega. Antes de unirlo, quitar la línea `git checkout final-project-vmrr` del readme (1.4) y de la guía de HB-10 (pasos 8 y 15.2). Después, clonar de nuevo y comprobar que `make help` responde |
+| La demo de `Ubuntu-prueba` (HB-10, parte C, 5 de diciembre de 2026) está en la rama `final-project-vmrr` | Parte C de HB-10 | Después de la unión, en `~/AI4Devs-finalproject-vmrr` de `Ubuntu-prueba`: `git checkout main && git pull`, `make actualizar` y `make reset && make mock`. Antes de presentar: una terminal de `Ubuntu-prueba` abierta y la copia de Docker Desktop detenida (guía de HB-10, paso 15.5) |
 | El camino A (Windows) de la sección 1.4 | Prueba de instalación, 3 de diciembre de 2026 | Probarlo si hay una Windows limpia y actualizar "Estado" en 1.4. El C ya se probó en una máquina virtual |
 
 ## HB-10 · Despliegue en el hogar ([guía](HB-10-despliegue-hogar.md))

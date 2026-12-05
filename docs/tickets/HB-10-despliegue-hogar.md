@@ -26,6 +26,8 @@
 > **Parte A ejecutada el 2026-11-30** (cambio de OpenSpec `hb-10-parte-a-respaldos`). El código de los pasos 2 a 4 de esta guía es ya el del repositorio. Lo que cambió respecto de la referencia, y por qué, está en la sección 3.5; lo que queda para las partes B y C, en la sección 0.5.
 >
 > **Parte B ensayada el 2026-12-03** en una máquina virtual de Hyper-V con Ubuntu Server 24.04.5, 2 discos virtuales y la red de prueba de Hyper-V: pasos 7 a 13, la restauración desde los 2 discos y un reinicio. Todo funcionó. El ensayo agregó 4 cosas a esta guía: usar todo el disco (paso 7.1), qué hacer si SSH rechaza la llave (paso 7.4), la rama mientras `main` no tenga el `Makefile` (paso 8) y la partición de un disco nuevo (pasos 12.2 y 12.7). Sin probar: el celular, el desbloqueo por SSH y un `POST` directo de un usuario de *Solo lectura*. **El cron de la noche se comprobó el 2026-12-04:** a las 02:30 dejó `hogar-20261204-023001.dump.gpg` en los 2 discos, cifrado y legible solo por `hogar`, y `.ultimo-ok` con esa hora en `/var/backups/hogar`, sin errores en `/var/log/hogar/respaldo.log`. El borrado de los de más de 14 días no se pudo ver: el más viejo tenía un día. Tras el reinicio, la red de prueba cambió la IP y el sitio dejó de responder, como advierte el paso 9: la reserva del paso 7.2 es obligatoria.
+>
+> **Parte C ejecutada el 2026-12-05** (cambio de OpenSpec `hb-10-parte-c-demo`) en la distribución WSL `Ubuntu-prueba` del equipo de desarrollo, con su propio Docker Engine (camino C de la sección 1.4 del readme): sus volúmenes no son los de Docker Desktop, así que `make reset` no alcanza la base de desarrollo. Una copia recién clonada, en la rama `final-project-vmrr`, con el `.env` del paso 15.3. Dieron lo esperado: `make candado` (deja pasar, y se niega con otro `HOGAR_NOMBRE` y con `RESPALDO_DESTINATARIO` en el entorno), `make reset && make mock` (28 movimientos y 13 existencias), `check --deploy` (`no issues (3 silenced)`), nginx solo en `127.0.0.1:80` y `127.0.0.1:443`, y el login en `200` sin `-k`, desde la WSL y desde Windows. El usuario ensayó el guion de la sección 3.4 del readme en el navegador de Windows. El ensayo cambió el guion: el paso de las pautas salió (no tienen pantallas en el MVP), los pasos 2, 6 y 7 dicen la casilla "Incluir sin saldo", el cambio a `operador.demo` y que la baja del panel es desmarcar "Activo", y se sumaron la hoja del conteo, el reporte y la API. A esta guía le agregó la rama del paso 15.2 y las notas de WSL del paso 15.
 
 ---
 
@@ -1117,6 +1119,7 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
 
    ```bash
    git clone https://github.com/victorm007/AI4Devs-finalproject-vmrr.git && cd AI4Devs-finalproject-vmrr
+   git checkout final-project-vmrr      # main aún no tiene el Makefile; sobra cuando el PR #3 se una a main
    cp .env.example .env
    mkcert -install
    mkcert -cert-file nginx/certs/local.pem -key-file nginx/certs/local-key.pem localhost 127.0.0.1
@@ -1143,7 +1146,13 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
    make superuser                   # solo si vas a mostrar /admin/: el mock no trae Administrador
    ```
 
-5. **Ensaya el guion** de la sección 3.4 del readme en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`.
+5. **Ensaya el guion** de la sección 3.4 del readme en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`. Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación.
+
+   **Si la demo corre en una WSL con su propio Docker Engine** (como la del 2026-12-05):
+   - Deja abierta una terminal de esa distribución mientras presentas: WSL la apaga cuando nadie la usa, y Docker con ella. Los datos sobreviven, pero el sitio deja de responder hasta que vuelve a arrancar.
+   - El navegador de Windows no confía en la CA de `mkcert` de la WSL: instálala una vez con el `certutil.exe` de la sección 1.4 del readme y reinicia el navegador.
+   - No levantes a la vez la copia de Docker Desktop: las 2 usan los puertos 80 y 443.
+   - Con `NGINX_IP=127.0.0.1`, WSL pasa esos puertos al `localhost` de Windows. Para probarlo con el `curl` de Windows, agrega `--ssl-no-revoke`: su `schannel` intenta comprobar la revocación, y los certificados de `mkcert` no dicen dónde.
 
 6. **Si la demo es tu equipo de desarrollo:** las 2 son la misma instalación de Compose, porque `docker-compose.yml` fija `name: hogar`. Tienen los mismos volúmenes, y `make reset` borra tu base de desarrollo. Para tenerlas aparte, clona el repositorio en otra carpeta y agrega `COMPOSE_PROJECT_NAME=hogar-demo` a su `.env`: Compose le da prioridad sobre `name:`. Las 2 no pueden correr a la vez, porque usan los puertos 80 y 443.
 7. **Sin internet en el lugar de la demo:** el primer `make up` descarga imágenes. Hazlo antes, con conexión. Después, `make reset` y `make mock` ya no necesitan red.
