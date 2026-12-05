@@ -74,8 +74,11 @@ def _registrado_al_cerrar(*, conteo: ConteoFisico, sin: list[int]) -> dict[int, 
     conteo no está CERRADO, la subconsulta no da fila, fecha_hora <= NULL no es verdadero y el
     resultado es {}. Así, la captura a ciegas no puede recibir lo registrado, y un renglón
     capturado nunca sale como no contado, aunque se haya guardado después de leer los capturados
-    (revisión de a7523cc, M2). Una consulta, por los índices de Entidad de la consulta 2c
-    (sección 3.3 del readme).
+    (revisión de a7523cc, M2). Una consulta. Los índices de Entidad de la consulta 2c (sección
+    3.3 del readme) le sirven, pero con un año de datos el planificador elige
+    brin_movimiento_fecha: en proceso no lee ningún Movimiento (fecha_hora <= NULL, 0.1 ms) y
+    cerrado al final del año tarda 19 ms (medido el 4 de diciembre de 2026; revisión de
+    54fc045, detalle 2).
 
     Ejemplo, con el mock y el conteo 2 cerrado sin contar Losartán ni Tempra:
         _registrado_al_cerrar(conteo=conteo_2, sin=[])

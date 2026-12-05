@@ -4237,7 +4237,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 5. **Un conteo en proceso no se imprime:** sin botón y sin hoja en el HTML; al imprimirlo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir." (`d-none d-print-block`).
 6. **Las piezas de TK-09:** `_firmas.html` recibe `primera_firma` ("Elaboró (nombre y firma)" por omisión, así el reporte no cambia), y `.fila-entidad` pasa de `impresion.css` a `static/css/reporte.css`, que solo carga el reporte.
 
-**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; la consulta 2d usa los índices de la 2c. Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
+**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; los índices de Entidad de la consulta 2c le sirven a la 2d, aunque con un año de datos el planificador elige `brin_movimiento_fecha` (19 ms al final del año; medido en la revisión de `54fc045`). Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
 
 **Pendientes que atiende** (guía, sección 0.3): los 10 de la sección TK-11 de `docs/tickets/pendientes.md`: el texto de la firma, el conteo en proceso, "No se realizó el conteo" calculado con los Movimientos, el riesgo de lo que llega después del cierre, lo que HU-05 contradice de TK-06, la estimación, el tamaño de `.badge`, el porqué frente a ADR-0015, `.fila-entidad` y el `hogar` del encabezado. También el de `normalizar` en `conteos/selectors.py` ("Al tocar el archivo").
 
@@ -4286,8 +4286,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
 - [x] Los e2e en verde, con DejaVu Sans instalada.
 - [x] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
-- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 2 MODIFIED), verificado y archivado.
-- [x] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 3 MODIFIED), verificado y archivado.
+- [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados (atendidos; la sección se quita al cerrar el ticket).
 - [ ] El aviso de los puntos 12 y 14, en el PR.
 
 **Riesgos**

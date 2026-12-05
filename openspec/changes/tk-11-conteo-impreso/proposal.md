@@ -26,7 +26,7 @@ Ninguna.
 
 ### Modified Capabilities
 
-- `conteos`: la hoja impresa del conteo cerrado, el aviso del conteo en proceso, lo no contado en los renglones y en la pantalla del detalle, y el escenario 14 de integración.
+- `conteos`: la hoja impresa del conteo cerrado, el aviso del conteo en proceso, lo no contado en los renglones y en la pantalla del detalle, y el escenario 14 de integración. Desde la revisión de `54fc045` (menor 2), también "El conteo en el celular": el conteo 1 cerrado y su botón "Imprimir", a 44 px.
 
 ## Impact
 

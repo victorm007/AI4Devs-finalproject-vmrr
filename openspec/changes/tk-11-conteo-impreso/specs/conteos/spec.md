@@ -29,14 +29,15 @@ Un conteo `CERRADO` DEBE (MUST) ofrecer "Imprimir" a los 2 grupos (ADR-0029). Su
 
 #### Scenario: El tamaño del texto de la hoja (pendiente de TK-09)
 
-- **WHEN** imprimo el conteo 1
-- **THEN** el texto de los renglones mide 12 pt y ningún texto de la hoja mide menos de 10.5 pt
+- **WHEN** imprimo el conteo 1, o el conteo 2 cerrado sin contar Losartán ni Tempra
+- **THEN** el texto de los renglones mide 12 pt, también "No se realizó el conteo"
+- **AND** ningún texto de la hoja mide menos de 10.5 pt, tampoco la aclaración del pie (revisión de `54fc045`, menor 2)
 
 #### Scenario: La hoja aclara lo registrado al cerrar (TK-11, decisión 8)
 
 - **GIVEN** el conteo 2 cerrado sin contar Losartán ni Tempra
 - **WHEN** lo imprimo
-- **THEN** cada hoja lleva al pie "En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo."
+- **THEN** cada hoja lleva al pie "En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo.", una sola vez, también cuando ocupa 2 o más hojas (revisión de `54fc045`, menor 2)
 - **AND** el conteo 1, en el que todo se contó, no lo lleva
 
 #### Scenario: Lo registrado al cerrar sin permiso de ver Movimientos (TK-11, decisión 13)
@@ -231,3 +232,21 @@ El detalle DEBE (MUST) mostrar el número, la Entidad, el período, el estado, q
 
 - **WHEN** abro un conteo cerrado con 3 renglones (1 contado) y otro con 6 (3 contados)
 - **THEN** las 2 respuestas hacen el mismo número de consultas
+
+### Requirement: Pantallas del conteo accesibles y sin JavaScript en línea
+
+Las pantallas del conteo NO DEBEN (MUST NOT) tener `<script>` sin `src`, atributos `on...=` ni `style=` (ADR-0002). Cada campo visible DEBE (MUST) tener su `<label for>`, y NO DEBE (MUST NOT) haber `id` repetidos. A 390 × 844 NO DEBE (MUST NOT) haber desplazamiento horizontal, y cada control DEBE (MUST) medir al menos 44 px de alto.
+
+#### Scenario: Sin JavaScript en línea y con etiquetas (ADR-0002)
+
+- **WHEN** se abren la lista, el detalle del conteo 2, los Movimientos del período, iniciar y el cierre
+- **THEN** no hay `<script>` sin `src` ni atributos `on...=` ni `style=`
+- **AND** cada campo visible tiene su `<label for>` y ningún `id` se repite
+
+#### Scenario: El conteo en el celular (HU-03, requisito no funcional)
+
+- **GIVEN** un viewport de 390 × 844 y la sesión de "operador.demo"
+- **WHEN** abro la lista, el detalle del conteo 2, el cierre, los Movimientos del período y el detalle del conteo 1 cerrado
+- **THEN** no hay desplazamiento horizontal
+- **AND** cada campo y botón visible mide al menos 44 px, también "Cerrar conteo", "Volver a la lista", "Iniciar conteo", "Volver al conteo" e "Imprimir" (TK-11; revisión de `54fc045`, menor 2)
+- **AND** se ve "Registradas:"

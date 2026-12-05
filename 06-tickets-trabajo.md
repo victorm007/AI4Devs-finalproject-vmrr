@@ -5056,6 +5056,61 @@ Lo anoté como comprobado en la ficha de TK-11 y en la tarea 5.8 de `tasks.md`: 
 
 ---
 
+## Prompt 236 — Usuario
+
+Cual es tu recomendacion para arreglar de la adversarial?
+
+---
+
+## Respuesta 236 — Claude
+
+Corregir todo en un solo cambio pequeño, con la skill `implementar-ticket`, porque toca `app/` y tests congelados de TK-11:
+
+- **Menor 1 (la casilla de los pendientes):** desmarcarla en la ficha, regenerar el anexo y corregir la tarea 5.6. Se vuelve a marcar al cerrar TK-11.
+- **Menor 2 (los 44 px de "Imprimir" y el tamaño del texto de la hoja):** tests de regresión, que nacen en verde y se validan rompiendo el CSS a propósito.
+- **Detalle 1 (los comentarios con "2 consultas" y "2 EXPLAIN"):** corregirlos.
+- **Detalle 2 (la consulta 2d en un conteo en proceso):** medirla ahora con el año de datos de los tests lentos de TK-08. Si recorre los Movimientos de la Entidad, agregar un filtro que PostgreSQL evalúe una sola vez.
+- **Detalles 3 y 4:** nada; son inofensivos o limitaciones ya aceptadas.
+
+El CI del push de `54fc045` pasó completo.
+
+---
+
+## Prompt 237 — Usuario
+
+si haz las correcciones como propones
+
+---
+
+## Respuesta 237 — Claude
+
+Exploré y medí antes de proponer el plan, y lo dejé para aprobar:
+
+- **Sin un cambio de OpenSpec nuevo:** `tk-11-conteo-impreso` no está archivado, y su tarea 5.9 es justamente la revisión y sus correcciones.
+- **El detalle 2 no cambia el código:** con 175,200 Movimientos, en proceso la 2d no lee ningún Movimiento (`brin_movimiento_fecha` con `fecha_hora <= NULL`, 0.1 ms), y cerrada al final del año tarda 19 ms. Mi sospecha era falsa. Con un año de datos, el planificador no usa los índices de Entidad sino el BRIN, y eso se anota.
+- **Los tests:** "Imprimir" en el celular, el texto de la hoja del conteo 2 cerrado y la aclaración en cada hoja de un conteo de varias, con sus roturas a propósito.
+- **Los documentos:** la ficha, el delta (un tercer requisito MODIFIED, "Pantallas del conteo accesibles"), `tasks.md` y `pendientes.md`.
+
+---
+
+## Prompt 238 — Usuario
+
+Lo apruebo, cambia a español
+
+---
+
+## Respuesta 238 — Claude
+
+Hecho, y desde aquí en español:
+
+- **Tests (con `test-writer`):** `test_conteo_en_el_celular` recorre el conteo 1 cerrado y mide "Imprimir"; `test_el_texto_de_la_hoja` mide también el conteo 2 cerrado, con "No se realizó el conteo" y la aclaración del pie; y `test_la_aclaracion_va_en_cada_hoja` es nuevo. Nacen en verde y cada uno falla con su rotura a propósito: "Imprimir" a 38 px (dentro de un `d-flex` se estiraba a 44 px, así que la rotura también le quita el estiramiento), la aclaración a 9 pt, la celda a 11 pt y la aclaración fuera del pie. Quedaron congelados por su huella.
+- **Comentarios:** los de `conteos/views.py`, `conteos/selectors.py` y `test_selectors.py` dicen ahora el número de consultas y de `EXPLAIN` de hoy, y la medición.
+- **Documentos:** la ficha de TK-11 (la casilla de los pendientes, sin marcar hasta el cierre; 3 requisitos MODIFIED; la consulta 2d con el BRIN), el delta y la propuesta, `tasks.md` (5.6 y las subtareas de 5.9) y `pendientes.md` (la fila de la 2d de "Sin ticket", medida, pasa a la de TK-06).
+
+TK-11 sigue en revisión: falta decidir si se hace la revisión acotada de estas correcciones antes de marcar la 5.9 y archivar.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -6573,7 +6628,7 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 5. **Un conteo en proceso no se imprime:** sin botón y sin hoja en el HTML; al imprimirlo desde el navegador, la hoja solo dice "Este conteo no está cerrado: no se puede imprimir." (`d-none d-print-block`).
 6. **Las piezas de TK-09:** `_firmas.html` recibe `primera_firma` ("Elaboró (nombre y firma)" por omisión, así el reporte no cambia), y `.fila-entidad` pasa de `impresion.css` a `static/css/reporte.css`, que solo carga el reporte.
 
-**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; la consulta 2d usa los índices de la 2c. Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
+**Puntos de integración:** cambia el 12 (un conteo cerrado lista también lo no contado) y el 14 (`primera_firma` y `reporte.css`), y consume el 4, 7, 8, 11, 16 y 19. Base de datos: nada nuevo; los índices de Entidad de la consulta 2c le sirven a la 2d, aunque con un año de datos el planificador elige `brin_movimiento_fecha` (19 ms al final del año; medido en la revisión de `54fc045`). Backend: el selector, sin tocar el servicio. Frontend: la hoja, el botón y lo no contado en la pantalla.
 
 **Pendientes que atiende** (guía, sección 0.3): los 10 de la sección TK-11 de `docs/tickets/pendientes.md`: el texto de la firma, el conteo en proceso, "No se realizó el conteo" calculado con los Movimientos, el riesgo de lo que llega después del cierre, lo que HU-05 contradice de TK-06, la estimación, el tamaño de `.badge`, el porqué frente a ADR-0015, `.fila-entidad` y el `hogar` del encabezado. También el de `normalizar` en `conteos/selectors.py` ("Al tocar el archivo").
 
@@ -6622,8 +6677,8 @@ No hay dependencias nuevas ni migraciones: los permisos los dio TK-06 (`conteos/
 - [x] Cobertura con ramas: 100 % de `conteos/selectors.py` y ≥ 95 % de `conteos/views.py`.
 - [x] Los e2e en verde, con DejaVu Sans instalada.
 - [x] Revisión a mano: el conteo 1 y el 2 en Chromium y Firefox, desde un celular, y una hoja en papel en blanco y negro.
-- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 2 MODIFIED), verificado y archivado.
-- [x] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados.
+- [ ] El cambio de OpenSpec `tk-11-conteo-impreso` (`conteos`: 3 requisitos ADDED y 3 MODIFIED), verificado y archivado.
+- [ ] Los pendientes de TK-11 de `docs/tickets/pendientes.md`, atendidos y quitados (atendidos; la sección se quita al cerrar el ticket).
 - [ ] El aviso de los puntos 12 y 14, en el PR.
 
 **Riesgos**

@@ -11,7 +11,7 @@ Hogar, EN_PROCESO, del 1 al 15 de octubre, con Paracetamol 80/80, Omeprazol 58/5
 Protect 58/58, y le faltan Losartán (20) y Tempra (0, agotado). Carmen (103) tiene Eutirox,
 Exelon y Paracetamol; José Luis (102), Cozaar, Donepezilo y Losartán.
 
-Los 2 EXPLAIN (marcados lento) prueban que el índice sirve para la consulta, no que el
+Los EXPLAIN (marcados lento) prueban que el índice sirve para la consulta, no que el
 planificador lo elija con estas pocas filas: es la misma limitación aceptada en TK-03 y TK-04.
 
 Rojo esperado: apps.conteos.selectors (y apps.conteos.services) no existen, así que falla la
@@ -74,6 +74,16 @@ _registrado_al_cerrar) en los que lo leen, y AssertionError en los demás: la li
 ni Tempra, o 2 consultas en vez de 3. El EXPLAIN de la consulta 2d (lento) también falla.
 test_los_renglones_de_un_conteo_cerrado (el conteo 1) no cambia y sigue en verde: María no
 tenía otros Medicamentos al cerrar.
+
+Revisión de 54fc045 (detalle 1): el párrafo de los EXPLAIN ya no dice "Los 2", porque desde TK-11
+son 3 (test_listar_por_entidad_usa_su_indice, test_los_renglones_usan_uq_detalle_conteo y
+test_lo_no_contado_usa_los_indices_de_la_entidad). Ningún test cambia. Detalle 2, medido el 4 de
+diciembre de 2026 con el año de datos de los tests lentos de TK-08 (175,200 Movimientos, en una
+transacción revertida): en proceso, la consulta 2d no lee ningún Movimiento, porque el
+planificador usa brin_movimiento_fecha con fecha_hora <= NULL (0.1 ms); cerrado al final del año
+tarda 19 ms, también por brin_movimiento_fecha más un filtro, no por los índices de la Entidad.
+test_lo_no_contado_usa_los_indices_de_la_entidad sigue probando que esos índices sirven para la
+consulta, no que el planificador los elija.
 """
 
 import dataclasses

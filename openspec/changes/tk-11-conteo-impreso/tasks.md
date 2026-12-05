@@ -25,10 +25,16 @@
 - [x] 5.3 Suite y cobertura (sección 5): `python scripts/verificar.py`, `dtest -q -m "not e2e"`, `dtest apps/conteos -q -m lento`, `conteos/selectors.py` 100 % y `conteos/views.py` ≥ 95 % con ramas, `make test-ci` (≥ 80 % en `apps/`), `make e2e`, `dj check` y `dj makemigrations --check --dry-run`.
 - [x] 5.4 Solo lee y nada en línea: `git status --short -- app/apps/conteos/services.py app/apps/conteos/migrations` vacío y `git grep -n "style=\|onclick\|<script>" -- app/apps/conteos/templates app/templates/impresion` sin resultados.
 - [x] 5.5 Roturas a propósito de la sección 3.5 de la guía: cada una hace fallar su test, y la huella sigue intacta.
-- [x] 5.6 Documentos (guía, paso 4): la ficha (readme, Ticket 11), el estado de `CLAUDE.md`, `integracion.md` (escenario 14), `pendientes.md` (sin la sección TK-11) y el transcript con su anexo.
+- [x] 5.6 Documentos (guía, paso 4): la ficha (readme, Ticket 11), el estado de `CLAUDE.md`, `integracion.md` (escenario 14), `pendientes.md` (los pendientes de TK-11, atendidos; la sección se conserva hasta cerrar el ticket) y el transcript con su anexo.
 - [x] 5.7 `python .claude/hooks/bloquear_secretos.py --escanear-repo` (0 hallazgos) y `/openspec-verify-change tk-11-conteo-impreso`.
 - [x] 5.8 Revisión a mano (guía, paso 4.3), hecha por el usuario el 4 de diciembre de 2026: Chromium por HTTPS, un celular real por la red local, Firefox y una hoja en blanco y negro, en verde. Con la impresora apagada, Chrome en Windows a veces no abre el diálogo (`window.print()` sí se llama, y `Ctrl+P` se comporta igual). El resultado se anota en el PR.
 - [ ] 5.9 Revisión adversarial del PR (`adversarial-reviewer`) y sus correcciones, sin hallazgos abiertos.
+  - [x] 5.9.1 Revisión adversarial de `54fc045` (PR #3): aprobable, 0 bloqueantes, 0 mayores, 2 menores y 4 detalles, registrada en el PR.
+  - [x] 5.9.2 Menor 2, con `test-writer` (nacen en verde, de regresión): `test_conteo_en_el_celular` con el conteo 1 cerrado e "Imprimir", `test_el_texto_de_la_hoja` también con el conteo 2 cerrado y `test_la_aclaracion_va_en_cada_hoja`. Cada uno falla con su rotura a propósito ("Imprimir" a 38 px, la aclaración a 9 pt, la celda a 11 pt, la aclaración fuera del pie). Congelados por su huella.
+  - [x] 5.9.3 Detalle 1: los comentarios de `conteos/views.py` y `test_selectors.py` con el número de consultas y de `EXPLAIN` de hoy.
+  - [x] 5.9.4 Detalle 2, medido con el año de datos de los tests lentos de TK-08 (175,200 Movimientos, en una transacción revertida): en proceso, la 2d no lee ningún Movimiento (`brin_movimiento_fecha` con `fecha_hora <= NULL`, 0.1 ms); cerrado al final del año, 19 ms, por `brin_movimiento_fecha`. Sin cambio de código: anotado en el *docstring*, la ficha y `pendientes.md`.
+  - [x] 5.9.5 Menor 1: la casilla de los pendientes en la ficha (sin marcar hasta el cierre) y la 5.6. Los detalles 3 y 4 no cambian: el `POST` del cierre ya responde "ya está cerrado", y "Contó:" es una limitación aceptada ("Sin ticket").
+  - [ ] 5.9.6 La revisión acotada de las correcciones, si el usuario la pide, y sus hallazgos atendidos.
 
 ## Workflow follow-up
 

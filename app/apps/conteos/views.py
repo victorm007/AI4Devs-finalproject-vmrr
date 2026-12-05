@@ -247,10 +247,11 @@ class DetalleConteoView(
     """El conteo: encabezado, renglones (a ciegas los pendientes) y, con el permiso y el conteo
     EN_PROCESO, los campos de captura, agregar y cerrar.
 
-    Las 2 consultas de renglones_del_conteo no van en una lectura consistente: si otro usuario
-    confirma una captura entre las 2, ese Medicamento sale como pendiente en esta respuesta (no
-    se duplica ni muestra lo registrado) y la siguiente petición lo corrige. Se acepta (design,
-    decisión 4; revisión acotada de 24c6695, nit 4).
+    Las consultas de renglones_del_conteo (3, y 4 con algo no contado desde TK-11) no van en
+    una lectura consistente: si otro usuario confirma una captura entre ellas, ese Medicamento
+    sale como pendiente en esta respuesta (no se duplica ni muestra lo registrado) y la siguiente
+    petición lo corrige. Se acepta (design, decisión 4; revisión acotada de 24c6695, nit 4;
+    revisión de 54fc045, detalle 1).
     """
 
     permission_required = "conteos.view_conteofisico"

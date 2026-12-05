@@ -13,6 +13,15 @@ posterior a ese cierre.
 
 Rojo esperado: sin botón "Imprimir" ni hoja; el PDF del conteo 2 trae la pantalla (los
 renglones y los botones) en lugar del aviso, y el del conteo 1 no tiene "Conteo físico #1".
+
+Revisión de 54fc045 (menor 2): test_el_texto_de_la_hoja mide también el conteo 2 cerrado sin
+contar Losartán ni Tempra (caso "conteo-2-cerrado"): la celda "No se realizó el conteo" a 12 pt
+y la aclaración del pie ("registrado al cerrar el conteo") a 10.5 pt o más, con controles de que
+las 2 se midieron. test_la_aclaracion_va_en_cada_hoja copia los renglones del conteo 2 cerrado
+hasta unos 60 y exige, en un solo PDF de 2 hojas o más, la aclaración y el aviso de
+confidencialidad una sola vez en cada hoja. Nacen en verde: son de regresión (la implementación
+ya existe). Se validan rompiendo a propósito, en static/css/impresion.css, el tamaño de la
+aclaración y el de la celda "No se realizó el conteo", y quitando la aclaración del pie.
 """
 
 from datetime import date
@@ -257,11 +266,16 @@ def test_la_hoja_no_corta_columnas(pagina_consulta, live_server, demo_e2e):  # n
     assert hoja(pagina).evaluate("t => t.scrollWidth - t.parentElement.clientWidth") <= 0
 
 
-def test_el_texto_de_la_hoja(pagina_consulta, live_server):
+@pytest.mark.parametrize("conteo", [1, 2], ids=["conteo-1", "conteo-2-cerrado"])
+def test_el_texto_de_la_hoja(pagina_consulta, live_server, conteo):
     # Scenario: El tamaño del texto de la hoja (pendiente de TK-09): los renglones a 12 pt (16 px
-    # de CSS) y nada por debajo de 10.5 pt (14 px)
+    # de CSS) y nada por debajo de 10.5 pt (14 px). También el conteo 2 cerrado sin contar
+    # Losartán ni Tempra: "No se realizó el conteo" a 12 pt y la aclaración del pie a 10.5 pt o
+    # más (revisión de 54fc045, menor 2)
+    if conteo == 2:
+        cerrar_el_conteo_2()
     pagina = pagina_consulta
-    abrir(pagina, live_server, "/conteos/1/")
+    abrir(pagina, live_server, f"/conteos/{conteo}/")
     a_la_hoja(pagina)
     expect(hoja(pagina)).to_be_visible()
     tamanos = pagina.locator(f"{RENGLON} td").evaluate_all(
@@ -269,6 +283,14 @@ def test_el_texto_de_la_hoja(pagina_consulta, live_server):
     )
     assert tamanos  # control: hay celdas que medir
     assert set(tamanos) == {"16px"}
+    if conteo == 2:
+        # Control: las 2 celdas de lo no contado (Losartán y Tempra) están en los renglones
+        # medidos, y el elemento marcado mide 12 pt también por sí mismo
+        no_contados = pagina.locator(f'{RENGLON} [data-test="no-contado"]')
+        expect(no_contados).to_have_count(2)
+        assert set(
+            no_contados.evaluate_all("celdas => celdas.map((c) => getComputedStyle(c).fontSize)")
+        ) == {"16px"}
     medidos = hoja(pagina).evaluate(
         """tabla => [...tabla.querySelectorAll("*")]
             .filter((e) => e.checkVisibility({ visibilityProperty: true }))
@@ -285,5 +307,37 @@ def test_el_texto_de_la_hoja(pagina_consulta, live_server):
     textos = [m["texto"] for m in medidos]
     for esperado in ("Generado el", CONFIDENCIAL, FIRMA):  # control: lo chico sí se midió
         assert any(esperado in texto for texto in textos), textos
+    if conteo == 2:
+        # Control: lo nuevo de TK-11 también se midió (la celda y la aclaración del pie)
+        for esperado in (NO_CONTADO, "registrado al cerrar el conteo"):
+            assert any(esperado in texto for texto in textos), (esperado, textos)
     chicos = sorted({(m["px"], m["texto"]) for m in medidos if m["px"] < 14})
     assert chicos == [], f"textos de menos de 14 px (10.5 pt): {chicos}"
+
+
+def test_la_aclaracion_va_en_cada_hoja(pagina_consulta, live_server):
+    # Scenario: La hoja aclara lo registrado al cerrar (TK-11, decisión 8), con 2 o más hojas
+    # (revisión de 54fc045, menor 2). Copias de los renglones del conteo 2 cerrado hasta tener
+    # unos 60: la aclaración sale una sola vez en cada hoja, como el aviso de confidencialidad.
+    # Un solo PDF: los cortes los recorre test_cada_hoja_lleva_el_encabezado_y_el_aviso
+    cerrar_el_conteo_2()
+    pagina = pagina_consulta
+    abrir(pagina, live_server, "/conteos/2/")
+    originales = pagina.locator(RENGLON).count()
+    assert originales >= 2  # control: el conteo 2 cerrado tiene renglones impresos
+    pagina.evaluate(
+        """(selector) => {
+            const renglones = [...document.querySelectorAll(selector)];
+            const firmas = document.querySelector('[data-test="hoja"] [data-test="firmas"]');
+            const antes = firmas.closest("tr");
+            while (document.querySelectorAll(selector).length < 60) {
+                renglones.forEach((renglon) => antes.before(renglon.cloneNode(true)));
+            }
+        }""",
+        RENGLON,
+    )
+    assert pagina.locator(RENGLON).count() >= 60
+    textos = hojas(pagina)
+    assert len(textos) >= 2, textos  # control: el conteo ocupa 2 hojas o más
+    for marca in ("registrado al cerrar el conteo", CONFIDENCIAL):
+        assert [t.count(marca) for t in textos] == [1] * len(textos), (marca, textos)

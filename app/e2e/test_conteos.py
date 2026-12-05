@@ -96,6 +96,11 @@ data-test="registrado" de Omeprazol dice "Movimientos registrados: 1 de 1 dosis 
 contiene "Registrado: ", y la foto (data-test="registradas") sigue en 59. Rojo esperado: la
 espera de to_have_text vence (AssertionError de expect), porque la línea todavía dice
 "Registrado: 1 de 1 dosis · completo".
+
+Revisión de 54fc045 (TK-11, menor 2; requisito MODIFIED "Pantallas del conteo accesibles y sin
+JavaScript en línea" del delta openspec/changes/tk-11-conteo-impreso/specs/conteos, Scenario "El
+conteo en el celular"): test_conteo_en_el_celular recorre también el detalle del conteo 1
+(/conteos/1/, cerrado) y exige el botón "Imprimir" a 44 px. Nace en verde: es de regresión.
 """
 
 import contextlib
@@ -769,7 +774,13 @@ def test_el_foco_va_al_error_general(pagina_operador, live_server, demo_e2e):
 CONTROLES_DE_LA_PAGINA = ", ".join(
     f"{selector}:not(nav *)" for selector in ("input", "select", "textarea", "button", "a.btn")
 )
-CONTROLES_NOMBRADOS = ("Cerrar conteo", "Volver a la lista", "Iniciar conteo", "Volver al conteo")
+CONTROLES_NOMBRADOS = (
+    "Cerrar conteo",
+    "Volver a la lista",
+    "Iniciar conteo",
+    "Volver al conteo",
+    "Imprimir",
+)
 
 
 def test_conteo_en_el_celular(pagina_operador, live_server, demo_e2e):
@@ -783,6 +794,8 @@ def test_conteo_en_el_celular(pagina_operador, live_server, demo_e2e):
         "/conteos/2/",
         "/conteos/2/cierre/",
         f"/conteos/2/movimientos/{omeprazol}/",
+        # El conteo 1, cerrado, trae "Imprimir" (TK-11; revisión de 54fc045, menor 2)
+        "/conteos/1/",
     ):
         abrir(pagina, live_server, ruta)
         assert sin_desplazamiento_horizontal(pagina), ruta
@@ -797,7 +810,7 @@ def test_conteo_en_el_celular(pagina_operador, live_server, demo_e2e):
             # Los campos de captura, también
             assert campo_de(pagina, demo_e2e.med["Losartán"]).is_visible()
             expect(pagina.get_by_text("Registradas:").filter(visible=True).first).to_be_visible()
-    # Cada rótulo apareció en alguna de las 4 pantallas
+    # Cada rótulo apareció en alguna de las 5 pantallas
     assert all(vistos.values()), vistos
 
 
