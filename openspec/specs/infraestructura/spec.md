@@ -1227,21 +1227,11 @@ La máquina de la demo DEBE (MUST) correr la misma imagen y `config.settings.pro
 - **THEN** el candado deja pasar, y el resumen del mock muestra 28 movimientos y 13 existencias
 - **AND** `check --deploy` responde `System check identified no issues (3 silenced).`
 - **AND** `consulta.demo` y `operador.demo` entran por <https://localhost> y el guion de la sección 3.4 del readme se puede seguir
+- **AND** `docker compose ps` muestra nginx solo en `127.0.0.1:80` y `127.0.0.1:443`, y `web` y `db` sin puertos publicados
+- **AND** la negativa del candado con otro `HOGAR_NOMBRE` o con `RESPALDO_DESTINATARIO` es la del Scenario "El candado deja pasar desarrollo y demo y se niega en el servidor"
 
-#### Scenario: El candado se niega en la máquina de la demo con una señal del servidor (HB-10, criterio de la máquina de demo)
+#### Scenario: La demo no comparte la base con la copia de desarrollo del mismo equipo (HB-10, paso 15.6)
 
-- **GIVEN** la máquina de la demo
-- **WHEN** se ejecuta `make candado` con otro `HOGAR_NOMBRE`, o con `RESPALDO_DESTINATARIO` definida
-- **THEN** se niega con "esto parece el servidor del hogar", y la base de la demo no cambia
-
-#### Scenario: La demo publica solo en la propia máquina (HB-10, paso 15)
-
-- **GIVEN** la máquina de la demo con `NGINX_IP=127.0.0.1`
-- **WHEN** se ejecuta `docker compose ps`
-- **THEN** nginx muestra `127.0.0.1:80->80/tcp` y `127.0.0.1:443->443/tcp`, y ni `web` ni `db` publican puertos
-
-#### Scenario: La demo no comparte la base con otra copia del mismo equipo (HB-10, paso 15.6)
-
-- **GIVEN** la máquina de la demo en el mismo equipo que una copia de desarrollo
+- **GIVEN** la máquina de la demo con su propio Docker Engine (una WSL), en el mismo equipo que una copia de desarrollo en Docker Desktop
 - **WHEN** se ejecuta `make reset` en la demo
-- **THEN** los volúmenes de la copia de desarrollo siguen ahí, porque la demo corre en otro Docker o con otro nombre de proyecto de Compose
+- **THEN** los volúmenes de la copia de desarrollo siguen ahí

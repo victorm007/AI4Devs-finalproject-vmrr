@@ -432,7 +432,7 @@ El formulario del Medicamento en `/admin/` DEBE (MUST) rechazar desmarcar `activ
 #### Scenario: Un Medicamento sin saldo sí se da de baja (readme, sección 3.4, guion de la demo, paso 7)
 
 - **GIVEN** el dataset mock cargado, con Tempra en saldo 0 en el Hogar
-- **WHEN** el Administrador desmarca `activo` de Tempra en el panel y guarda
+- **WHEN** un usuario con permiso de cambio sobre Medicamento (el Administrador, o `operador.demo` en la demo) desmarca `activo` de Tempra en el panel y guarda
 - **THEN** la baja se guarda y Tempra queda inactivo
 
 #### Scenario: La base rechaza la baja aunque se salte el formulario (TK-01, criterio 8)

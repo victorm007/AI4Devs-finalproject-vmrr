@@ -5342,6 +5342,32 @@ Los anexos de `03` y `06` quedaron sincronizados con el readme.
 
 ---
 
+## Prompt 252 — Usuario
+
+Sí, corrige. Espero tus correcciones para revisarlas, y luego te pido el commit y el push.
+
+---
+
+## Respuesta 252 — Claude
+
+Corregí lo que dejó la revisión adversarial de `f5320fc` (aprobable, sin bloqueantes):
+
+- **M1:** el anexo de `05-historias-usuario.md` no tenía el avance del 5 de diciembre, que está en la sección 5 del readme. Lo regeneré.
+- **M2:** el paso 1 del guion prometía a Hyzaar, que no sale en Existencias porque no tiene existencias en el mock. Ahora dice que sale en el catálogo (`/api/v1/medicamentos?q=losartan`).
+- **m1:** el paso 8 aclara que con el paso 6 tal cual no queda nada sin contar, y cómo ver "No se realizó el conteo" (cerrar sin contar Tempra).
+- **m2:** la guía de HB-10 ya admite Docker Engine para la demo (secciones 0.2 y paso 15.1), y `make superuser` solo hace falta para entrar a `/admin/` como Administrador.
+- **m3:** la spec de `infraestructura` ya no repite los Scenarios del candado ni de los puertos: el de la demo los nombra, y el de los volúmenes dice cómo se cumplió (otro Docker).
+- **Nits:**
+  - el actor del paso 7 en la spec de `catalogo`;
+  - "elegir octubre de 2026" en el paso 9;
+  - la ventana privada del paso 10;
+  - la casilla de la ficha dice que la negativa se comprobó con `make candado`;
+  - el "Workflow follow-up" del cambio archivado.
+
+Los anexos de `03`, `05` y `06` quedaron sincronizados con el readme.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -7232,7 +7258,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - [ ] El Hogar tiene el nombre real, nunca el de la demo (`grep -c '^HOGAR_NOMBRE=Hogar Gerontológico Demo$' .env` da 0 antes del primer `make migrate`). No hay datos del mock, y cada usuario real tiene exactamente un grupo.
 - [ ] El cron dejó un respaldo en el disco externo, y el ensayo desde la PC del Administrador (guía, paso 12.6) lo restaura y cuadra.
 - [ ] Una actualización con `make backup`, `git pull`, `make actualizar` y `docker compose restart nginx` deja la aplicación funcionando. La vuelta atrás, que decide con `showmigrations` antes y después, se probó en el equipo de desarrollo.
-- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida.
+- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo.
 - [ ] Hay un respaldo en el disco que se guarda fuera del hogar, y el mensaje de entrada por SSH avisa si el último respaldo tiene más de 26 horas.
 
 **Definición de hecho**

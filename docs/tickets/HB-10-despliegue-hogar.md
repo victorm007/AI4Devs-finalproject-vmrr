@@ -64,7 +64,7 @@
 - **2 memorias USB de resguardo**, con el mismo contenido: la llave privada GPG exportada y su certificado de revocación, la carpeta de la CA de `mkcert` del hogar, cada una cifrada con su propia frase (pasos 9 y 12), y la copia de la cabecera de LUKS (paso 7.1). Una se queda en el hogar, en un lugar seguro, y la otra fuera, con el disco de fuera del hogar. La llave GPG y la CA van cifradas con su frase, que se guarda aparte. La cabecera de LUKS no abre el disco sin la frase de LUKS, y el certificado de revocación no descifra nada, pero permite anular la llave: guárdalos igual de bien.
 - La PC del Administrador, con Git Bash (o Linux), `ssh`, `gpg`, `openssl` y `mkcert` (Windows: `winget install FiloSottile.mkcert`). Git Bash trae `ssh`, `gpg` y `openssl`.
 
-**Para la parte C (la demo):** una laptop con Docker Desktop, Git Bash, `make` y `mkcert`, igual que un equipo de desarrollo (readme, sección 1.4). También puede ser tu propio equipo.
+**Para la parte C (la demo):** una laptop con Docker (Docker Desktop o Docker Engine), Git Bash o una terminal de Ubuntu, `make` y `mkcert`, igual que un equipo de desarrollo (readme, sección 1.4). También puede ser tu propio equipo, por ejemplo en una WSL con su propio Docker Engine, como la del 2026-12-05 (paso 15).
 
 ### 0.3 Crea la rama
 
@@ -1114,7 +1114,7 @@ El PR lleva solo lo que no es secreto: la salida de `docker compose ps`, la de `
 
 La demo es la misma aplicación que producción, con la misma imagen y la misma configuración, pero con el Hogar de la demo y el mock (ADR-0026).
 
-1. **Instala** Docker Desktop, Git Bash, `make` y `mkcert`, como un equipo de desarrollo (readme, sección 1.4).
+1. **Instala** Docker (Docker Desktop o Docker Engine), `make` y `mkcert`, como un equipo de desarrollo, por cualquiera de los 3 caminos de la sección 1.4 del readme.
 2. **El código y el certificado.** Aquí basta la CA de desarrollo de `mkcert`, no la del hogar:
 
    ```bash
@@ -1143,7 +1143,7 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
 
    ```bash
    make reset && make mock          # base desde cero, con los datos del mock (sección 3.4)
-   make superuser                   # solo si vas a mostrar /admin/: el mock no trae Administrador
+   make superuser                   # solo si vas a mostrar /admin/ como Administrador: el paso 7 del guion entra como operador.demo
    ```
 
 5. **Ensaya el guion** de la sección 3.4 del readme en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`. Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación.

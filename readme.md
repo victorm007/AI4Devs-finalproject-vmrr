@@ -1748,16 +1748,16 @@ Para volver a empezar: `docker compose down -v`, `docker compose up -d`, `migrat
 
 | # | Acción | Qué demuestra |
 |---|---|---|
-| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y Hyzaar por su combinación. Muestra existencias por entidad |
+| 1 | Buscar "losartan" (sin acento) | Encuentra Losartán y Cozaar por nombre y principio activo, y muestra sus existencias por Entidad. Hyzaar, que lleva losartán en su combinación, no sale aquí porque no tiene existencias; sí sale en el catálogo (`/api/v1/medicamentos?q=losartan`) |
 | 2 | Buscar "paracetamol" con "Incluir sin saldo" marcada | Aparece Tempra (jarabe) por su principio activo, aunque el nombre no coincida. Sin la casilla no aparece: su saldo es 0, y la pantalla muestra por omisión solo lo que tiene saldo |
 | 3 | Entrar como `consulta.demo` e intentar registrar una baja | Solo lectura: responde `403` |
 | 4 | Ver el historial de María | La entrada errónea de 600, su corrección y la entrada correcta: los movimientos son inmutables |
 | 5 | Ver las existencias de José Luis | El préstamo de losartán genérico del Hogar |
 | 6 | Entrar como `operador.demo`, abrir el conteo 2 del Hogar y terminarlo: contar 20 Losartán y 0 Tempra, y "Cerrar conteo" | Conteo en proceso, diferencia calculada y cierre. Capturar y cerrar piden *Lectura y escritura*: `consulta.demo` ve el conteo, pero sin campos ni botones |
 | 7 | Todavía como `operador.demo`, en `/admin/` > Medicamentos, abrir Tempra, desmarcar "Activo" y guardar; después, lo mismo con "Paracetamol 500 mg" | Es la baja lógica del catálogo, no una Baja de existencias. La de Tempra (saldo 0) se permite; la de Paracetamol (saldo > 0) se rechaza en el formulario con "No se puede dar de baja: hay existencias de este medicamento." |
-| 8 | Volver al conteo 2, ya cerrado, y elegir "Imprimir" | La hoja carta del conteo: lo contado, lo registrado, la diferencia de Omeprazol (−1) y las firmas "Contó" y "Dirección". Un Medicamento que nadie contó saldría como "No se realizó el conteo", con lo registrado al cerrar (HU-05) |
-| 9 | Abrir el reporte mensual de octubre de 2026 e imprimirlo | Saldos y movimientos del mes por Entidad: el préstamo de losartán del Hogar a José Luis, y la corrección de los 600 de María, marcada "Incluye correcciones" (HU-04) |
-| 10 | Con la sesión abierta, abrir `/api/v1/existencias?q=losartan` | La API de solo lectura da en JSON las mismas existencias que la pantalla; sin sesión responde `401` (HU-02) |
+| 8 | Volver al conteo 2, ya cerrado, y elegir "Imprimir" | La hoja carta del conteo: lo contado, lo registrado, la diferencia de Omeprazol (−1) y las firmas "Contó" y "Dirección" (HU-05). Con el paso 6 tal cual no queda nada sin contar; si en el paso 6 se cierra sin contar Tempra, la hoja lo marca "No se realizó el conteo", con lo registrado al cerrar |
+| 9 | Abrir "Reporte", elegir octubre de 2026 (abre en el mes anterior) e imprimirlo | Saldos y movimientos del mes por Entidad: el préstamo de losartán del Hogar a José Luis, y la corrección de los 600 de María, marcada "Incluye correcciones" (HU-04) |
+| 10 | Con la sesión abierta, abrir `/api/v1/existencias?q=losartan` | La API de solo lectura da en JSON las mismas existencias que la pantalla; sin sesión (por ejemplo, en una ventana privada) responde `401` (HU-02) |
 
 Las pautas de Carmen (una "en caso necesario", PRN) están en el mock, pero no se muestran: en el MVP, `Pauta` no tiene pantallas ni está en `/admin/` (HB-07); sus pantallas son de la historia de Pautas (EP-05).
 
@@ -4614,7 +4614,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - [ ] El Hogar tiene el nombre real, nunca el de la demo (`grep -c '^HOGAR_NOMBRE=Hogar Gerontológico Demo$' .env` da 0 antes del primer `make migrate`). No hay datos del mock, y cada usuario real tiene exactamente un grupo.
 - [ ] El cron dejó un respaldo en el disco externo, y el ensayo desde la PC del Administrador (guía, paso 12.6) lo restaura y cuadra.
 - [ ] Una actualización con `make backup`, `git pull`, `make actualizar` y `docker compose restart nginx` deja la aplicación funcionando. La vuelta atrás, que decide con `showmigrations` antes y después, se probó en el equipo de desarrollo.
-- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida.
+- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo.
 - [ ] Hay un respaldo en el disco que se guarda fuera del hogar, y el mensaje de entrada por SSH avisa si el último respaldo tiene más de 26 horas.
 
 **Definición de hecho**

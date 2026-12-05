@@ -38,5 +38,5 @@ Parte C de HB-10: configuración de un equipo, sin rojo de pytest (CLAUDE.md, "E
 
 ## Workflow follow-up
 
-- `/openspec-verify-change hb-10-parte-c-demo` y, con el visto bueno del usuario, `/openspec-archive-change hb-10-parte-c-demo` con la sincronización de las specs.
-- Commit y push solo cuando el usuario los pida (`/commit` y `/push`).
+- Hecho el 5 de diciembre de 2026: `/openspec-verify-change` sin hallazgos críticos, y archivado con el visto bueno del usuario, con la sincronización de las specs (`infraestructura` suma "Demo en una máquina local").
+- Hecho: commit `f5320fc` y push al PR #3, a pedido del usuario. Su revisión adversarial (aprobable, 2 mayores y 3 menores) se atendió después en la documentación y en la spec viva, que ya no repite los Scenarios del candado ni de los puertos; este delta queda como registro.
