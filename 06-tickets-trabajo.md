@@ -5604,6 +5604,96 @@ Quedó en la memoria del proyecto. Después del próximo push, abro la guía de 
 
 ---
 
+## Prompt 267 — Usuario
+
+También necesitamos indicar en la descripción del PR qué hacer para correr la demo, es decir, referirlos a `HB-10-despliegue-hogar.md`.
+
+---
+
+## Respuesta 267 — Claude
+
+Agregué a la descripción del PR #3 la sección "Cómo correr la demo", antes de "Cómo probarlo". Remite al paso 15 de la guía de HB-10 y resume sus 6 puntos:
+
+1. Instalar con la sección 1.4 solo hasta "Comprueba Docker".
+2. Clonar, cambiar a la rama y emitir el certificado, con la CA en Windows si es WSL.
+3. El `.env` del paso 15.3.
+4. `make reset && make mock`.
+5. El guion de 10 pasos.
+6. Los comandos con resultado esperado y la tabla "Si te bloqueas".
+
+Los enlaces apuntan a la rama: al unir el PR a `main` hay que cambiarlos.
+
+---
+
+## Prompt 268 — Usuario
+
+Hice un pequeño cambio: quité de la descripción del PR las contraseñas de los usuarios `operador.demo` y `consulta.demo`. Actualiza los tickets e historias y haz el push de todos los cambios que tenemos.
+
+---
+
+## Respuesta 268 — Claude
+
+La descripción que devolvió GitHub todavía tenía las 2 contraseñas, así que las quité en la misma actualización: el punto 5 remite a la sección 1.4 del readme. La tabla de tickets suma 3 filas:
+
+- TK-11, cerrado;
+- HB-10, parte C, hecha;
+- HB-10, parte B, pendiente en el servidor real.
+
+"Bloquea a" ya no nombra TK-11, y se sumaron sus cambios de OpenSpec. Subí `ac5eb8c` y lo comenté en el PR. Los anclajes del paso 15 funcionan en GitHub: el readme renderizado genera exactamente esos identificadores.
+
+---
+
+## Prompt 269 — Usuario
+
+El código bash que agregaste funciona, y la guía funciona para un revisor humano paso a paso. No creamos ningún archivo de documentación nuevo ni alteramos código en ningún lado: no veo por qué correr la revisión adversarial.
+
+---
+
+## Respuesta 269 — Claude
+
+De acuerdo: el ensayo ya probó lo que una revisión en papel solo podría suponer. Lo guardé como criterio. Para commits que solo cambian documentación existente y que el usuario ya ensayó a mano, sin archivos nuevos ni código, después del push no se lanza esa revisión: se comenta el commit y se revisa el CI.
+
+---
+
+## Prompt 270 — Usuario
+
+¿Cómo y con qué comandos `make` correríamos los tests por tipo? Por ejemplo, lento, e2e, etc.
+
+---
+
+## Respuesta 270 — Claude
+
+`make test` acepta `T=` con más argumentos de pytest, y cuando hay 2 `-m`, gana el último. Lo comprobé en el contenedor de desarrollo:
+
+| Comando | Tests |
+|---|---|
+| `make test` | 1447 |
+| `make test-ci` | 1424 |
+| `make test T="-m lento"` | 23 |
+| `make test T="-m http"` | 641 |
+| `make test T="-m integracion"` | 14 |
+| `make test T="-m infra"` | 48 |
+| `make e2e` | 78 |
+
+Los marcadores se combinan con comillas. `make test` no corre los e2e ni con `T="-m e2e"`, `make e2e` no acepta `T`, y los tests necesitan la instalación de desarrollo, no la demo.
+
+---
+
+## Prompt 271 — Usuario
+
+Para la sección 1.4, sí, agrégalos. Agrega también la tabla de tests que pusiste arriba en la sección 2.6 del readme.
+
+---
+
+## Respuesta 271 — Claude
+
+- **Sección 1.4, "Pruebas":** suma las variantes por marcador (`-m lento`, `http`, `integracion`, `infra`), la combinación con comillas y la carpeta. Explica cómo correr un solo e2e y que los tests piden la instalación de desarrollo. `make -n` confirmó que `T` con comillas llega bien a pytest.
+- **Sección 2.6:** suma "Cómo correr cada tipo", con la tabla de comandos y el número de tests al 5 de diciembre de 2026: 1447, 1424, 23, 641, 14, 48 y 78.
+
+Apliqué el mismo cambio al anexo de `02-arquitectura.md`.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo

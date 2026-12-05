@@ -212,6 +212,14 @@ Las 2 copias no pueden correr a la vez, porque usan los puertos 80 y 443. Antes 
 make test            # toda la suite salvo los e2e (un solo test: make test T=ruta::nombre_del_test)
 make test-ci         # lo mismo que corre el CI en cada PR, con cobertura
 make e2e             # pruebas de extremo a extremo con Playwright (Chromium, en la imagen de desarrollo)
+
+# Por tipo (marcador): T pasa más argumentos a pytest, y el último -m reemplaza al "not e2e" de make test
+make test T="-m lento"                       # planes EXPLAIN y el año de datos del reporte (CI nocturno)
+make test T="-m http"                        # URL + vista + plantilla
+make test T="-m integracion"                 # flujo completo (test_integracion.py)
+make test T="-m infra"                       # proxy y conexión
+make test T='-m "http or integracion"'       # se combinan con comillas
+make test T=apps/conteos/                    # o una carpeta
 make lint            # ruff (Python) y djLint (plantillas), sin modificar archivos
 make format          # formatea Python y plantillas
 
@@ -223,7 +231,9 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
     -e DJANGO_ALLOW_ASYNC_UNSAFE=true web pytest -m e2e e2e/ -q
 ```
 
-Los e2e corren aparte, como en el CI: Playwright necesita `DJANGO_ALLOW_ASYNC_UNSAFE`, y dentro de sus tests Django usa otra conexión a la que pytest-django no le repone los datos semilla cuando antes corrieron otros tests de base de datos (TK-03).
+Los e2e corren aparte, como en el CI: Playwright necesita `DJANGO_ALLOW_ASYNC_UNSAFE`, y dentro de sus tests Django usa otra conexión a la que pytest-django no le repone los datos semilla cuando antes corrieron otros tests de base de datos (TK-03). Por eso `make test T="-m e2e"` no los corre (`make test` no recoge `app/e2e/`), y `make e2e` no acepta `T`: un solo e2e se corre con el comando directo de arriba, cambiando `-m e2e e2e/ -q` por su ruta (por ejemplo, `e2e/test_conteos.py::test_guion_de_demo_paso_6`).
+
+Los tests corren en la instalación de desarrollo, no en la demo ni en el servidor: necesitan `INSTALAR_DEV=true` (pytest y Playwright en la imagen) y `DB_OWNER_CREATEDB=true` (la base de tests). La sección 2.6 resume qué prueba cada tipo y cuántos tests tiene.
 
 **Al traer cambios** (`git pull`): `make actualizar` reconstruye `web`, aplica las migraciones y ejecuta `collectstatic` (equivale a `docker compose up -d --build`, `./scripts/migrate.sh` y `collectstatic --noinput`).
 
@@ -821,6 +831,21 @@ C4Container
 | Extremo a extremo (Playwright) | `app/e2e/` | `e2e` |
 
 Todas las capas corren contra PostgreSQL real, incluida la de servicio y base de datos, que por eso no se llama "unitaria". Toda prueba E2E es funcional, porque verifica un criterio de aceptación tal como lo vive el usuario; lo contrario no es cierto: las de `test_views_*`, `test_admin*`, `test_integracion.py` y las de contrato de la API también son funcionales y no usan navegador. `-m http` corre solo la capa HTTP y `-m infra`, solo la de infraestructura y configuración, que no lleva `http` porque prueba configuración y no las vistas de una app. Las verificaciones de HB-01 y HB-02 y los `curl` de HB-04 son comandos con resultado esperado que van en el PR: no son tests de pytest y no llevan marcador.
+
+**Cómo correr cada tipo** (en la instalación de desarrollo, sección 1.4; conteos al 5 de diciembre de 2026):
+
+| Tipo de test | Comando `make` | Tests |
+|---|---|---|
+| Toda la suite sin los e2e | `make test` | 1447 |
+| Lo que corre el CI en cada PR (sin e2e ni lentos, con cobertura ≥ 80 %) | `make test-ci` | 1424 |
+| Lentos (planes `EXPLAIN` y el año de datos del reporte; CI nocturno) | `make test T="-m lento"` | 23 |
+| HTTP (URL + vista + plantilla) | `make test T="-m http"` | 641 |
+| Integración (`test_integracion.py`) | `make test T="-m integracion"` | 14 |
+| Infraestructura y configuración | `make test T="-m infra"` | 48 |
+| Extremo a extremo (Playwright) | `make e2e` | 78 |
+| Un solo test | `make test T=ruta::nombre_del_test` | 1 |
+
+`T` pasa más argumentos a pytest, y el último `-m` reemplaza al `-m "not e2e"` de `make test`. Los marcadores se combinan con comillas (`make test T='-m "http or integracion"'`), y `T` también acepta una carpeta (`make test T=apps/conteos/`). Los e2e solo corren con `make e2e`, porque `make test` no recoge `app/e2e/`. Los tests de servicio y base de datos no llevan marcador propio: son los de `make test-ci` que no son `http`, `integracion` ni `infra`.
 
 **Permisos reales también en pantalla:** el *fixture* `como_app_user` hace `SET LOCAL ROLE app_user` y falla si el test no tiene transacción envolvente (con `transaction=True`, cada hilo hace `SET ROLE app_user`). En los e2e, el servidor de pruebas corre como `app_user` y Django envía la misma CSP que nginx, así un script o un estilo en línea falla también en `live_server`.
 

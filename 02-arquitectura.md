@@ -1015,6 +1015,21 @@ C4Container
 
 Todas las capas corren contra PostgreSQL real, incluida la de servicio y base de datos, que por eso no se llama "unitaria". Toda prueba E2E es funcional, porque verifica un criterio de aceptación tal como lo vive el usuario; lo contrario no es cierto: las de `test_views_*`, `test_admin*`, `test_integracion.py` y las de contrato de la API también son funcionales y no usan navegador. `-m http` corre solo la capa HTTP y `-m infra`, solo la de infraestructura y configuración, que no lleva `http` porque prueba configuración y no las vistas de una app. Las verificaciones de HB-01 y HB-02 y los `curl` de HB-04 son comandos con resultado esperado que van en el PR: no son tests de pytest y no llevan marcador.
 
+**Cómo correr cada tipo** (en la instalación de desarrollo, sección 1.4; conteos al 5 de diciembre de 2026):
+
+| Tipo de test | Comando `make` | Tests |
+|---|---|---|
+| Toda la suite sin los e2e | `make test` | 1447 |
+| Lo que corre el CI en cada PR (sin e2e ni lentos, con cobertura ≥ 80 %) | `make test-ci` | 1424 |
+| Lentos (planes `EXPLAIN` y el año de datos del reporte; CI nocturno) | `make test T="-m lento"` | 23 |
+| HTTP (URL + vista + plantilla) | `make test T="-m http"` | 641 |
+| Integración (`test_integracion.py`) | `make test T="-m integracion"` | 14 |
+| Infraestructura y configuración | `make test T="-m infra"` | 48 |
+| Extremo a extremo (Playwright) | `make e2e` | 78 |
+| Un solo test | `make test T=ruta::nombre_del_test` | 1 |
+
+`T` pasa más argumentos a pytest, y el último `-m` reemplaza al `-m "not e2e"` de `make test`. Los marcadores se combinan con comillas (`make test T='-m "http or integracion"'`), y `T` también acepta una carpeta (`make test T=apps/conteos/`). Los e2e solo corren con `make e2e`, porque `make test` no recoge `app/e2e/`. Los tests de servicio y base de datos no llevan marcador propio: son los de `make test-ci` que no son `http`, `integracion` ni `infra`.
+
 **Permisos reales también en pantalla:** el *fixture* `como_app_user` hace `SET LOCAL ROLE app_user` y falla si el test no tiene transacción envolvente (con `transaction=True`, cada hilo hace `SET ROLE app_user`). En los e2e, el servidor de pruebas corre como `app_user` y Django envía la misma CSP que nginx, así un script o un estilo en línea falla también en `live_server`.
 
 **Aislamiento:** `pytest-django` crea una base aparte (`test_<POSTGRES_DB>`) en el mismo PostgreSQL, le aplica las migraciones y la borra al terminar; la base de desarrollo no se toca (por eso `app_owner` tiene `CREATEDB` en desarrollo y CI). Cada test corre dentro de una transacción que se revierte, así que empieza con el mock recién cargado. Los de concurrencia y Playwright (`transaction=True`) confirman sus datos y al final se vacían las tablas; `serialized_rollback=True` restaura los datos semilla de las migraciones. En CI, además, el servidor de PostgreSQL es un contenedor nuevo en cada *job*.
