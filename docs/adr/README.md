@@ -35,10 +35,11 @@ Esta carpeta formaliza las decisiones de arquitectura significativas que ya est�
 | [ADR-0023](0023-pruebas-contra-postgresql-real.md) | Pruebas contra PostgreSQL real, con el dataset mock y los permisos de la aplicación | Aceptado | 2026-11-16 | Todas |
 | [ADR-0024](0024-calidad-estatica-con-verificador-unico.md) | Calidad estática con ruff, djLint y un verificador único | Aceptado | 2026-11-16 | Todas |
 | [ADR-0025](0025-despliegue-docker-compose-nginx-version-fija.md) | Despliegue con Docker Compose: `nginx`, `web` y `db`, con `nginx` en versión fija | Supersedido por ADR-0026 | 2026-11-20 | Todas |
-| [ADR-0026](0026-despliegue-servidor-del-hogar-y-demo-local.md) | Despliegue solo en el servidor del hogar, con demo en una máquina local | Aceptado | 2026-11-26 | Todas |
+| [ADR-0026](0026-despliegue-servidor-del-hogar-y-demo-local.md) | Despliegue solo en el servidor del hogar, con demo en una máquina local | Aceptado; supersedido en parte por ADR-0030 | 2026-11-26 | Todas |
 | [ADR-0027](0027-claves-foraneas-protect-diferidas.md) | Claves foráneas: `PROTECT` en Django y FK diferidas de PostgreSQL | Aceptado | 2026-11-27 | `accounts`, `catalogo`, `entidades`, `pautas`, `inventario`, `conteos` |
 | [ADR-0028](0028-captura-del-conteo-en-linea.md) | Captura del conteo en línea: cuadrícula por renglón y guardado sin PRG | Aceptado | 2026-11-30 | `conteos` |
 | [ADR-0029](0029-boton-imprimir-con-javascript-propio.md) | Botón "Imprimir" con JavaScript propio | Aceptado | 2026-12-03 | `reportes`, `conteos` |
+| [ADR-0030](0030-demo-como-instalacion-de-desarrollo.md) | La demo es la instalación de desarrollo, con el mock | Aceptado | 2026-12-05 | `infraestructura` (la máquina de la demo) |
 
 **Todas** = `accounts`, `catalogo`, `entidades`, `pautas`, `inventario`, `conteos`, `reportes` y `api`: las 8 *capabilities* previstas, una por app de Django (§2.2).
 

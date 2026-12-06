@@ -100,7 +100,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(24).replace('-', 'a').replace('_', 'b'))"
 ```
 
-> En el servidor del hogar y en la demo local, `DB_OWNER_CREATEDB=false`: en producción nadie crea bases nuevas.
+> En el servidor del hogar, `DB_OWNER_CREATEDB=false`: en producción nadie crea bases nuevas. La demo local es una instalación de desarrollo y lo deja en `true`, para correr las pruebas ([ADR-0030](../adr/0030-demo-como-instalacion-de-desarrollo.md)).
 
 ### Paso 2. Script de inicio: los 2 usuarios (≈ 30 min)
 

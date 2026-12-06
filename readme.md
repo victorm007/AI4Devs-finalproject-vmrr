@@ -141,11 +141,13 @@ ps -p 1 -o comm=                     # debe responder: systemd
 cat /etc/wsl.conf                    # debe tener [boot] y systemd=true
 ```
 
-Si `/etc/wsl.conf` no existe o no trae esas 2 líneas, agrégalas y reinicia la distribución desde PowerShell con `wsl --shutdown`:
+Si `ps` no responde `systemd`, agrega esas 2 líneas y reinicia la distribución desde PowerShell con `wsl --shutdown`. El comando solo las agrega si faltan: las distribuciones recientes de Ubuntu ya las traen, y una clave repetida hace que WSL avise `Duplicated config key 'boot.systemd'` al arrancar:
 
 ```bash
-printf '[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf
+grep -q '^systemd=true' /etc/wsl.conf 2>/dev/null || printf '[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf
 ```
+
+Si ya ves ese aviso, deja una sola sección `[boot]` con `systemd=true` en `/etc/wsl.conf` (`sudo nano /etc/wsl.conf`) y reinicia la distribución con `wsl --terminate <distribución>`.
 
 En esa distribución no actives la integración de Docker Desktop (*Settings > Resources > WSL Integration*): habría 2 Docker detrás del mismo comando `docker`.
 
@@ -156,19 +158,27 @@ docker run --rm hello-world
 docker compose version               # v2 o posterior
 ```
 
-> **¿Vas a preparar la demo?** Aquí termina lo que comparte con la instalación de desarrollo. Después de comprobar Docker, sigue el paso 15 de la [guía de HB-10](docs/tickets/HB-10-despliegue-hogar.md) (desde el punto 2), no el bloque de abajo: la demo usa `config.settings.prod` y su propio `.env`.
+> **¿Vas a preparar la demo?** La demo es esta misma instalación, con el mock (ADR-0030): sirve para el guion de la sección 3.4 y, si quieres revisar el proyecto por dentro, para las pruebas automatizadas, que son opcionales ("Pruebas", más abajo). Sigue el bloque de abajo completo, sin saltarte, en su paso 1, la línea de `NGINX_IP`, que es solo para la demo. El paso 15 de la [guía de HB-10](docs/tickets/HB-10-despliegue-hogar.md) dice cómo comprobar la demo y dejarla como nueva antes de presentar.
 
 - **El `Makefile`** de la raíz (TK-01) tiene atajos legibles para todo lo de abajo; `make help` los lista. Cada paso muestra también el comando que ejecuta, por si no tienes `make`.
+- **Ejecuta el bloque paso por paso, una línea a la vez; no lo pegues entero.** El paso 1 genera las contraseñas de `.env`, y tienen que estar antes de `make up`. `make superuser` pregunta usuario, correo y contraseña: si pegas el bloque, toma como respuestas las líneas que vienen después, y `make static` y `make mock` no se ejecutan.
 
 ```bash
 # 1. Código y configuración
 git clone https://github.com/victorm007/AI4Devs-finalproject-vmrr.git && cd AI4Devs-finalproject-vmrr
 git checkout final-project-vmrr      # main aún no tiene el Makefile; sobra cuando el PR #3 se una a main
 cp .env.example .env
-#    Edita .env: POSTGRES_PASSWORD, DB_OWNER_PASSWORD, DB_APP_PASSWORD y la clave secreta de Django.
-#    Sin $, # ni comillas en los valores: make lee .env y los interpreta distinto que el shell.
+chmod 600 .env
+#    Genera las 3 contraseñas de la base y la clave secreta de Django, y las escribe en .env sin mostrarlas.
+#    Hazlo ANTES de make up: la base fija sus contraseñas al crearse (si las cambias después, make reset).
+#    Solo letras y números: make lee .env y no admite $, # ni comillas en los valores.
+r() { openssl rand -hex "$1"; }
+sed -i -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r 24)|" -e "s|^DB_OWNER_PASSWORD=.*|DB_OWNER_PASSWORD=$(r 24)|" -e "s|^DB_APP_PASSWORD=.*|DB_APP_PASSWORD=$(r 24)|" -e "s|^SECRET_KEY=.*|SECRET_KEY=$(r 40)|" .env
+grep -c cambia-esto .env             # debe responder 0
+#    Solo si es la demo (ADR-0030): nginx publica los puertos solo en esta máquina, no en la red.
+sed -i 's|^# NGINX_IP=127.0.0.1|NGINX_IP=127.0.0.1|' .env
 #    Los espacios sí valen sin comillas (HOGAR_NOMBRE=Hogar Gerontológico Demo).
-#    DB_OWNER_CREATEDB=true solo en desarrollo (permite que pytest cree la base de tests).
+#    DB_OWNER_CREATEDB=true solo en desarrollo y en la demo (permite que pytest cree la base de tests).
 #    ¿Ya tienes otra copia del proyecto en este equipo? Lee antes "Dos copias en el mismo equipo".
 
 # 2. Certificado HTTPS local (los nombres deben coincidir con nginx/default.conf)
@@ -182,7 +192,7 @@ make up              # docker compose up -d --build
 make migrate         # ./scripts/migrate.sh
 
 # 5. Administrador y archivos estáticos
-make superuser       # docker compose exec web python manage.py createsuperuser
+make superuser       # docker compose exec web python manage.py createsuperuser (interactivo: córrelo solo)
 make static          # docker compose exec web python manage.py collectstatic --noinput
 
 # 6. (Opcional, solo desarrollo y demo) Dataset mock de la sección 3.4
@@ -233,7 +243,7 @@ docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
 
 Los e2e corren aparte, como en el CI: Playwright necesita `DJANGO_ALLOW_ASYNC_UNSAFE`, y dentro de sus tests Django usa otra conexión a la que pytest-django no le repone los datos semilla cuando antes corrieron otros tests de base de datos (TK-03). Por eso `make test T="-m e2e"` no los corre (`make test` no recoge `app/e2e/`), y `make e2e` no acepta `T`: un solo e2e se corre con el comando directo de arriba, cambiando `-m e2e e2e/ -q` por su ruta (por ejemplo, `e2e/test_conteos.py::test_guion_de_demo_paso_6`).
 
-Los tests corren en la instalación de desarrollo, no en la demo ni en el servidor: necesitan `INSTALAR_DEV=true` (pytest y Playwright en la imagen) y `DB_OWNER_CREATEDB=true` (la base de tests). La sección 2.6 resume qué prueba cada tipo y cuántos tests tiene.
+Los tests corren en la instalación de desarrollo, que también es la de la demo (ADR-0030), y nunca en el servidor: necesitan `INSTALAR_DEV=true` (pytest y Playwright en la imagen) y `DB_OWNER_CREATEDB=true` (la base de tests). La sección 2.6 resume qué prueba cada tipo y cuántos tests tiene.
 
 **Al traer cambios** (`git pull`): `make actualizar` reconstruye `web`, aplica las migraciones y ejecuta `collectstatic` (equivale a `docker compose up -d --build`, `./scripts/migrate.sh` y `collectstatic --noinput`).
 
@@ -711,7 +721,7 @@ flowchart TB
 |---|---|---|---|---|
 | **Desarrollo** | Equipo del desarrollador | `localhost` | `mkcert` (`localhost`) | Semillas y mock |
 | **Producción** | Servidor Ubuntu con Docker en el hogar, con IP fija y el disco cifrado con LUKS | Solo la red del hogar | `mkcert`, con la IP del servidor (la CA se instala en cada PC y celular) | Reales |
-| **Demo** | Una máquina local: una laptop o el equipo de desarrollo (para quien evalúe a distancia, un video grabado) | `localhost` | `mkcert` (`localhost`) | Mock (sección 3.4), ficticio |
+| **Demo** | Una máquina local: una laptop o el equipo de desarrollo (quien evalúe a distancia la instala desde el repositorio, sección 1.4; ADR-0030) | `localhost` | `mkcert` (`localhost`) | Mock (sección 3.4), ficticio |
 
 > **Sin VPS por ahora** ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)): no hay fondos para un hosting. Docker Compose y la configuración por variables permiten mover la aplicación a uno sin cambiar la arquitectura; si se hace, un ADR nuevo decide el proveedor, el dominio y Let's Encrypt.
 
@@ -789,7 +799,7 @@ C4Container
 
    Al crear el volumen `pgdata`, el contenedor `db` ejecuta `db/init/01_roles.sh`, que crea `app_owner` y `app_user` (sección 6, HB-01). Después, en la PC del Administrador y con la CA propia del hogar, se genera el certificado de `mkcert` para la IP fija del servidor. Al servidor solo van el certificado y su llave, nunca la llave de la CA, y la CA se instala en cada PC y celular del hogar. Por último se crea el superusuario con `createsuperuser` (guía de HB-10). El mock nunca se carga en el servidor del hogar. Los grupos de permisos, el Hogar y los catálogos semilla no se cargan aparte: los crean las migraciones de datos (sección 3.1).
 4. **Respaldos:** un cron diario ejecuta `scripts/backup_db.sh` (HB-10), que genera un `pg_dump` comprimido y cifrado con la llave pública GPG del Administrador (la privada no queda en el servidor), sin los datos de `axes` ni de sesiones, que no salen del servidor (ADR-0022), con retención de 14 días y copia a un disco externo. Una vez al mes, el Administrador copia el último respaldo a un segundo disco que se guarda fuera del hogar, y `scripts/restore_db.sh --ensayo` restaura un respaldo recién hecho en una base aparte y compara las tablas de negocio, sin detener la aplicación. Si el último respaldo completo tiene más de 26 horas, el mensaje de entrada por SSH lo avisa. El cron también ejecuta cada día `clearsessions`, y cada semana la limpieza de `axes`: los registros de acceso y de fallos de más de 30 días y los intentos fallidos ([ADR-0022](docs/adr/0022-autenticacion-sesion-argon2-axes.md)).
-5. **Demo en una máquina local:** la misma imagen y `config.settings.prod`, con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida, el cron de los respaldos o un `.env` que no se puede leer), para que `make` nunca borre la base ni cargue el mock allí (HB-10). Con `NGINX_IP=127.0.0.1` en su `.env`, nginx publica los puertos solo en la propia máquina, y no en la red donde se presenta.
+5. **Demo en una máquina local:** la instalación de desarrollo de la sección 1.4 (`config.settings.local`, con pytest, Playwright y la base de tests), con el `HOGAR_NOMBRE` de la demo y el mock (sección 3.4). Así, quien revisa sigue el guion y corre las pruebas en la misma instalación ([ADR-0030](docs/adr/0030-demo-como-instalacion-de-desarrollo.md)). La configuración de producción se comprueba en el servidor del hogar. `make reset` y `make mock` la dejan como nueva antes de cada presentación. `make reset` y `make mock` se niegan si ven una señal del servidor del hogar (un `HOGAR_NOMBRE` distinto del de la demo, `RESPALDO_DESTINATARIO` definida, el cron de los respaldos o un `.env` que no se puede leer), para que `make` nunca borre la base ni cargue el mock allí (HB-10). Con `NGINX_IP=127.0.0.1` en su `.env`, nginx publica los puertos solo en la propia máquina, y no en la red donde se presenta.
 6. **Hosting a futuro:** fuera de alcance mientras no haya fondos ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)). Bastaría aprovisionar un servidor con Docker, clonar el repositorio, restaurar el último respaldo y cambiar las variables de entorno, más el certificado público que decida ese ADR nuevo.
 
 ### **2.5. Seguridad**
@@ -832,7 +842,7 @@ C4Container
 
 Todas las capas corren contra PostgreSQL real, incluida la de servicio y base de datos, que por eso no se llama "unitaria". Toda prueba E2E es funcional, porque verifica un criterio de aceptación tal como lo vive el usuario; lo contrario no es cierto: las de `test_views_*`, `test_admin*`, `test_integracion.py` y las de contrato de la API también son funcionales y no usan navegador. `-m http` corre solo la capa HTTP y `-m infra`, solo la de infraestructura y configuración, que no lleva `http` porque prueba configuración y no las vistas de una app. Las verificaciones de HB-01 y HB-02 y los `curl` de HB-04 son comandos con resultado esperado que van en el PR: no son tests de pytest y no llevan marcador.
 
-**Cómo correr cada tipo** (en la instalación de desarrollo, sección 1.4; conteos al 5 de diciembre de 2026):
+**Cómo correr cada tipo** (en la instalación de desarrollo de la sección 1.4, que también es la demo; conteos al 5 de diciembre de 2026):
 
 | Tipo de test | Comando `make` | Tests |
 |---|---|---|
@@ -4621,7 +4631,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 | Depende de | TK-01 (`Makefile` y lectura de `.env` con espacios); para instalar en el hogar, el MVP integrado |
 | Guía | [`docs/tickets/HB-10-despliegue-hogar.md`](docs/tickets/HB-10-despliegue-hogar.md) |
 
-**Descripción técnica.** Lleva el sistema al servidor del hogar y prepara la demo en una máquina local ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)), en 3 partes:
+**Descripción técnica.** Lleva el sistema al servidor del hogar y prepara la demo en una máquina local ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md) y, para la demo, [ADR-0030](docs/adr/0030-demo-como-instalacion-de-desarrollo.md)), en 3 partes:
 
 - **A, en el repositorio:**
   - `scripts/backup_db.sh` hace un `pg_dump -Fc` como `app_owner`, sin los datos de `axes` ni de sesiones (ADR-0022), cifrado con la llave pública GPG del Administrador, con retención de 14 días y copia a un disco externo montado. Sin llave o sin disco falla con un mensaje, y nunca deja un respaldo sin cifrar.
@@ -4637,7 +4647,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
   - El certificado de `mkcert` con la IP, emitido en la PC del Administrador con la CA del hogar, que no va al servidor. La CA se instala en cada PC y celular, y su carpeta se resguarda cifrada en una memoria USB.
   - La primera instalación sin mock, los usuarios reales con su grupo, el cron, el aviso de respaldo al entrar por SSH y la primera restauración de ensayo.
   - La copia mensual de los respaldos a un segundo disco que se guarda fuera del hogar.
-- **C, la demo:** una máquina local con la misma imagen y la misma configuración, el Hogar de la demo y el mock.
+- **C, la demo:** una máquina local con la instalación de desarrollo de la sección 1.4, el Hogar de la demo y el mock, para seguir el guion y correr las pruebas en la misma instalación. Hasta el 5 de diciembre de 2026 usaba la imagen y la configuración de producción; [ADR-0030](docs/adr/0030-demo-como-instalacion-de-desarrollo.md) lo cambió.
 
 **Criterios de aceptación**
 - [x] `tests/test_respaldos.py` pasa. Comprueba que:
@@ -4656,7 +4666,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - [ ] El Hogar tiene el nombre real, nunca el de la demo (`grep -c '^HOGAR_NOMBRE=Hogar Gerontológico Demo$' .env` da 0 antes del primer `make migrate`). No hay datos del mock, y cada usuario real tiene exactamente un grupo.
 - [ ] El cron dejó un respaldo en el disco externo, y el ensayo desde la PC del Administrador (guía, paso 12.6) lo restaura y cuadra.
 - [ ] Una actualización con `make backup`, `git pull`, `make actualizar` y `docker compose restart nginx` deja la aplicación funcionando. La vuelta atrás, que decide con `showmigrations` antes y después, se probó en el equipo de desarrollo.
-- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo.
+- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo. Desde ADR-0030, en la demo también pasan `make test` y `make e2e`.
 - [ ] Hay un respaldo en el disco que se guarda fuera del hogar, y el mensaje de entrada por SSH avisa si el último respaldo tiene más de 26 horas.
 
 **Definición de hecho**

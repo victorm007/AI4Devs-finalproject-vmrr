@@ -5694,6 +5694,243 @@ Apliqué el mismo cambio al anexo de `02-arquitectura.md`.
 
 ---
 
+## Prompt 272 — Usuario
+
+Necesitamos habilitar los tests para la demo, porque es una demo para revisores.
+
+---
+
+## Respuesta 272 — Claude
+
+Hoy la demo no puede correrlos: ADR-0026 la define como la imagen de producción, sin herramientas de desarrollo (`INSTALAR_DEV=false`, sin pytest ni Playwright), con `DB_OWNER_CREATEDB=false`, y en su contenedor `DJANGO_SETTINGS_MODULE=config.settings.prod` gana sobre el `config.settings.local` de `pyproject.toml`. Hay 2 opciones:
+
+- **A:** un ADR nuevo (ADR-0030) que permita en la demo `INSTALAR_DEV=true` y `DB_OWNER_CREATEDB=true`, con pytest forzado a `--ds=config.settings.local`. Cambia configuración, así que va con `implementar-ticket` (2 a 3 horas).
+- **B:** solo documentación. Quien revise usa la instalación de desarrollo de la sección 1.4 para los tests, el mock y el guion, y la demo solo si quiere ver la configuración de producción.
+
+---
+
+## Prompt 273 — Usuario
+
+Elabora un poco más la opción B: ¿qué cambiaría, y podrían correr los tests además de ver los datos del mock?
+
+---
+
+## Respuesta 273 — Claude
+
+Sí: la instalación de desarrollo corre los 1447 tests (y los 78 e2e), carga el mock con `make mock` y sirve para los 10 pasos del guion; lo único que no muestra es la configuración de producción. La B cambia 3 textos:
+
+1. La descripción del PR suma "Cómo revisar", con los 2 caminos.
+2. El aviso de la sección 1.4 del readme dice que, para correr los tests, se sigue el bloque de desarrollo.
+3. El paso 15 de la guía de HB-10 dice que la demo no corre tests, por qué y cómo tener las 2 instalaciones en el mismo equipo (`COMPOSE_PROJECT_NAME`, y apagar una antes de encender la otra).
+
+---
+
+## Prompt 274 — Usuario
+
+Primero haz commit y push. […] Vamos por la opción B: es la menos dolorosa.
+
+---
+
+## Respuesta 274 — Claude
+
+Subí `fa5df89` y apliqué la opción B, sin tocar código ni configuración:
+
+- **Readme, sección 1.4:** después de "¿Vas a preparar la demo?", el aviso "¿Vas a correr los tests?" remite al bloque de desarrollo y a "Dos copias en el mismo equipo".
+- **Guía de HB-10, paso 15:** "La demo no corre los tests", con sus razones (`INSTALAR_DEV=false`, `DB_OWNER_CREATEDB=false`), los 2 caminos de quien revise y el punto 6 para tener las 2 juntas.
+- **Descripción del PR #3:** "Cómo revisar", antes de "Cómo correr la demo", con una tabla de los 2 caminos. Sus enlaces apuntan a la rama, como los de la demo: al unir el PR a `main` hay que cambiarlos.
+
+---
+
+## Prompt 275 — Usuario
+
+¿No sería más sencillo, para la demo, cambiar `DB_OWNER_CREATEDB=true` e `INSTALAR_DEV=true` y ajustar el ADR, de tal manera que la demo sea como el entorno de desarrollo y pueda correr las pruebas, además de tener todo el mock cargado? […] Hagamos "Demo = desarrollo": realmente importa que el revisor pueda tener acceso al mock y a las pruebas. A un usuario común al que se le dé la demo no le importarían las pruebas, o si las corre no haría daño. El demostrador podría obviarlas.
+
+---
+
+## Respuesta 275 — Claude
+
+Sí, siempre que la demo cambie también `DJANGO_SETTINGS_MODULE` a `config.settings.local`. Si solo se encienden las 2 variables, en el contenedor `config.settings.prod` le gana al `config.settings.local` de `pyproject.toml`, y los tests correrían con la configuración de producción, lo que obliga a cambiar el `Makefile`. Con "Demo = desarrollo" no cambia el código: `.env.example` ya trae los valores de desarrollo, y el candado ya deja pasar `config.settings.local` con el Hogar de la demo.
+
+Lo que se hizo, en lugar de la opción B:
+
+- **ADR-0030:** la demo es la instalación de desarrollo de la sección 1.4, con el Hogar de la demo, el mock y `NGINX_IP=127.0.0.1`. Supersede en parte a ADR-0026; `config.settings.prod` y `check --deploy` quedan para el servidor (parte B).
+- **readme:** secciones 1.4, 2.4 (punto 5), 2.6 y la ficha de HB-10. **Guía de HB-10:** el paso 15 sigue la sección 1.4 completa, y el `.env` solo cambia las contraseñas, `SECRET_KEY` y `NGINX_IP`. Las pruebas son opcionales para quien solo presenta.
+- **Spec:** el cambio de OpenSpec `hb-10-demo-desarrollo` modifica "Demo en una máquina local" y suma el escenario "Las pruebas corren en la demo sin tocar el mock".
+- **Verificación en `Ubuntu-prueba`:** `make test` dio 1446 *passed* y 1 *skipped* (el de `nginx/default.conf`, que comprueba el CI), y `make e2e`, 78 *passed*. El mock siguió intacto después de las pruebas, nginx publica solo en `127.0.0.1` y el login respondió `200` desde Windows. El primer `make reset` falló porque la demo de `Ubuntu-prueba-2` ocupaba el puerto 80: todas las WSL comparten la red. La guía ya lo advierte.
+
+---
+
+## Prompt 276 — Usuario
+
+1. Sí quiero [ensayar el paso 15 nuevo como revisor]. 2. Sí, hazla [la revisión acotada antes del commit]. Regreso en un rato, para hacer el ensayo manual.
+
+---
+
+## Respuesta 276 — Claude
+
+La revisión acotada del cambio `hb-10-demo-desarrollo` es **aprobable**: no encontró bloqueantes ni mayores, y confirmó que ADR-0030 sigue la regla de supersedencia, que el delta reemplaza el único requisito vivo que decía `config.settings.prod` para la demo y que sus afirmaciones coinciden con `base.py`, `prod.py`, `.env.example` y el `Makefile`. Atendí sus hallazgos:
+
+- **Menor 1:** con `config.settings.local`, `DEBUG` sale de `.env`, y `prod.py` ya no lo fija en `False`. La comprobación del paso 15.3 incluye ahora `DEBUG`, y la tabla dice que nunca va en `True`.
+- **Menor 2:** las copias de `prod.py` y `.env.example` en las guías de HB-02 y HB-10 (paso 5) decían "demo" con producción. Ahora coinciden con los archivos.
+- **Menor 3:** `tests/test_candado.py` no tiene el caso "Hogar de la demo con `config.settings.local`". Quedó en `pendientes.md` (HB-10), para un commit aparte de herramientas. Se comprobó a mano con `make candado`.
+- **Nits:** el 15.2 dice que va después del punto 3; ADR-0030 atribuye a la guía, y no a ADR-0026, los valores `INSTALAR_DEV=false` y `DB_OWNER_CREATEDB=false`; la descripción técnica de HB-10 cita ADR-0030; y `design.md` cuenta igual que el readme los cambios del `.env`.
+
+---
+
+## Prompt 277 — Usuario
+
+El paso 8 es innecesario. El paso 5, el de los tests automatizados, es realmente opcional.
+
+---
+
+## Respuesta 277 — Claude
+
+- **Paso 15.8** (grabar el guion para quien evalúe a distancia): salió de la guía. Quien evalúa a distancia instala la demo desde el repositorio. La tabla de entornos del readme (sección 2.4, y su anexo en `02`) ya no habla del video. ADR-0030 suma ese punto a lo que supersede de ADR-0026, que dejaba el video como respaldo, y el Estado de ADR-0026 lo dice.
+- **Las pruebas del paso 15.5:** ahora dicen "Opcional: las pruebas automatizadas". La demo no las necesita; son para quien quiera revisar el proyecto por dentro. Lo mismo dicen el aviso de la sección 1.4 del readme, los comentarios de la sección 5 de la guía y el escenario de la spec ("Las pruebas opcionales corren en la demo sin tocar el mock").
+
+---
+
+## Prompt 278 — Usuario
+
+El ensayo con `Ubuntu-prueba-2`, que es una prueba parcial, funcionó. Voy a ensayar uno desde cero, con un entorno WSL de Ubuntu limpio.
+
+---
+
+## Respuesta 278 — Claude
+
+Anoté el ensayo parcial en el Estado de la guía de HB-10: en `Ubuntu-prueba-2` se pasó la demo de producción al `.env` de desarrollo con el apartado del punto 15.3. Para el ensayo desde cero:
+
+- **Sigue la guía de tu copia local**, porque estos cambios aún no están en GitHub. El clon de la rama `final-project-vmrr` tiene el mismo código; solo cambia el comentario de `.env.example`.
+- **Deja libres los puertos 80 y 443:** detén `Ubuntu-prueba` y `Ubuntu-prueba-2` con `docker compose stop`.
+- **La CA de `mkcert` de la WSL nueva** va a Windows con el `certutil.exe` del punto 15.2.
+
+---
+
+## Prompt 279 — Usuario
+
+Instalé Docker siguiendo el camino C, pero al desconectarme y volverme a conectar (después de `sudo usermod -aG docker "$USER"`) tengo este error:
+
+```
+wsl: Duplicated config key 'boot.systemd' in /etc/wsl.conf:7 (Conflicting key: 'boot.systemd' in /etc/wsl.conf:2)
+```
+
+`/etc/wsl.conf` tiene 2 veces `[boot]` con `systemd=true`.
+
+---
+
+## Respuesta 279 — Claude
+
+El `printf ... | sudo tee -a /etc/wsl.conf` de la sección 1.4 agrega las líneas sin mirar si ya están, y la Ubuntu nueva ya traía `systemd=true`. El readme pedía correrlo solo si faltaban, pero quien pega el bloque completo duplica la clave.
+
+- **Para arreglar la WSL:** reescribir `/etc/wsl.conf` con una sola sección `[boot]` y su `[user]`, y reiniciarla con `wsl --terminate`.
+- **En el readme:** el comando ahora es `grep -q '^systemd=true' /etc/wsl.conf || printf ... | sudo tee -a /etc/wsl.conf`, que solo agrega las líneas si faltan. Además, la condición para correrlo pasa a ser que `ps -p 1 -o comm=` no responda `systemd`, y se explica qué hacer si el aviso ya aparece.
+
+---
+
+## Prompt 280 — Usuario
+
+En el bloque de comandos de bash que está bajo "El `Makefile` de la raíz (TK-01) tiene atajos legibles para todo lo de abajo…" debemos indicar que se ejecuta línea por línea: copié todo el bloque, lo ejecuté y falló en el `make superuser`.
+
+---
+
+## Respuesta 280 — Claude
+
+`make superuser` es interactivo (usuario, correo y contraseña). Al pegar el bloque entero, toma como respuestas las líneas siguientes, y `make static` y `make mock` no corren. Para seguir: `make superuser`, `make static` y `make mock`, uno por uno (si el mock ya estaba, `make reset && make mock` y después `make superuser`).
+
+En la sección 1.4 del readme:
+
+- Antes del bloque, una indicación: ejecutarlo paso por paso, una línea a la vez, porque el paso 1 pide editar `.env` y `make superuser` pregunta datos.
+- La línea de `make superuser` dice "interactivo: córrelo solo".
+- El comentario de `DB_OWNER_CREATEDB=true` dice "en desarrollo y en la demo" (ADR-0030).
+
+---
+
+## Prompt 281 — Usuario
+
+Paso 4: debería mejorar la instrucción y decir que es opcional si ya tenías la demo instalada. Esa instrucción está en el paso 3 y podría no leerse, y hacer el paso 4 si estás instalando todo desde limpio.
+
+---
+
+## Respuesta 281 — Claude
+
+El punto 15.4 de la guía de HB-10 ahora se llama "Antes de cada demo, si la máquina ya tenía una". Empieza diciendo que, si acabas de instalar desde cero con el punto 1, te lo saltas, porque el bloque de la 1.4 ya dejó la base migrada y con el mock. Es para una demo que ya existía: la que se ensayó o se usó antes, o la que se migró de producción en el punto 3.
+
+---
+
+## Prompt 282 — Usuario
+
+Quité "¿Ya tenías la demo con la configuración de producción (antes de ADR-0030)?", porque ese escenario no va a suceder cuando el proyecto esté entregado a revisión: solo nos sucedió a nosotros.
+
+---
+
+## Respuesta 282 — Claude
+
+De acuerdo. Quité lo que aún lo mencionaba:
+
+- El punto 15.4 ya no habla de "la que migraste de producción en el punto 3".
+- El Estado de la guía registra el ensayo de `Ubuntu-prueba-2` como historia y dice que la guía no incluye esa migración, porque quien revisa instala desde cero.
+- La decisión 5 de `design.md` la acota a las 2 demos del proyecto.
+
+---
+
+## Prompt 283 — Usuario
+
+El ensayo desde cero funcionó, excepto por las pruebas, por ejemplo `make test`. El ambiente de WSL es `Ubuntu-prueba-3`, con errores como este:
+
+```
+django.db.utils.OperationalError: connection failed: connection to server at "172.22.0.2", port 5432 failed: FATAL:  password authentication failed for user "app_owner"
+```
+
+---
+
+## Respuesta 283 — Claude
+
+Lo diagnostiqué en `Ubuntu-prueba-3` comparando hashes, sin imprimir las contraseñas. El volumen de la base se creó a las 19:54, con el primer `make up`, cuando el `.env` aún no tenía las contraseñas generadas (pegar el bloque de la 1.4 completo ejecuta `make up` sin esperar). El bloque del paso 15.3 cambió el `.env` a las 20:02. La `SECRET_KEY` del `.env` ya no coincide con la del contenedor `web`. PostgreSQL fija las contraseñas solo al crear el volumen, y `web` conserva las variables de cuando arrancó: la aplicación funciona, pero `make test` lee la contraseña nueva del `.env` y la base la rechaza. No es un error del código.
+
+- **Para arreglarlo:** `make reset && make mock` (y `make superuser`, si se usa), y después `make test`.
+- **Guía de HB-10:** el paso 15.3 dice que su bloque va antes del primer `make up`, y qué hacer si ya se ejecutó. La sección 7 suma la fila del síntoma.
+- **Readme, sección 1.4:** el aviso de la demo dice "antes de `make up`", y que cambiar las contraseñas después exige `make reset`.
+
+---
+
+## Prompt 284 — Usuario
+
+Excelente análisis. El error sucede porque la guía manda hacer TODO el setup de la sección 1.4 del readme. Al volver a `HB-10-despliegue-hogar.md` pasa exactamente lo que indicas: en el punto C.3 ya es demasiado tarde cuando lees que va antes del `make up`, porque ya lo hiciste, y siempre tendrás que hacer `make reset && make mock`.
+
+---
+
+## Respuesta 284 — Claude
+
+Moví el generador al lugar donde se necesita: el paso 1 del bloque de la sección 1.4 del readme, justo después de `cp .env.example .env`. Así corre antes de `make up` para todos, también en desarrollo.
+
+- **Readme, sección 1.4, paso 1:**
+  - `chmod 600 .env` y un `sed` de una línea que genera las 3 contraseñas y `SECRET_KEY` sin mostrarlas;
+  - `grep -c cambia-esto .env` (debe dar 0);
+  - la línea que descomenta `NGINX_IP=127.0.0.1`, marcada "solo si es la demo".
+
+  Reemplaza al "Edita `.env`" a mano. Lo probé sobre una copia de `.env.example`: deja 0 `cambia-esto`, `NGINX_IP` activa y el resto sin cambios.
+- **Guía de HB-10:**
+  - el 15.1 remite al paso 1 de la 1.4 y pide no saltarse la línea de `NGINX_IP`;
+  - el 15.3 pasa a ser "Comprueba el `.env` de la demo": la tabla, los `grep` y `make candado`, más qué hacer si las contraseñas se generaron después de `make up`;
+  - la fila de la sección 7 apunta al paso 1 de la 1.4.
+- **`design.md`**, decisión 1, y el texto preparado del PR reflejan el cambio.
+
+---
+
+## Prompt 285 — Usuario
+
+Sí vale la pena: voy por una instalación limpia y regreso contigo; voy a borrar `Ubuntu-prueba-3`. […] Estoy corriendo `make test`: puedo seguir las pruebas del guion al mismo tiempo sin conflicto, ¿correcto? […] `make test`, `make test-ci` y `make e2e` pasaron.
+
+---
+
+## Respuesta 285 — Claude
+
+Sí: pytest usa su propia base de tests, así que el guion y las pruebas no se tocan. Lo que no conviene es `make reset` o `make mock` mientras corren (recrean los contenedores), ni `make test` y `make e2e` a la vez (las 2 usan la misma base de tests).
+
+Con la instalación limpia, el generador de contraseñas en el paso 1 de la sección 1.4 queda comprobado: `make test`, `make test-ci` y `make e2e` pasaron. Lo anoté en el Estado de la guía de HB-10, junto con el primer ensayo desde cero y lo que cambió en la 1.4.
+
+---
+
 ## Anexo — Texto final escrito en `readme.md` (sección 6)
 
 ## 6. Tickets de Trabajo
@@ -7549,7 +7786,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 | Depende de | TK-01 (`Makefile` y lectura de `.env` con espacios); para instalar en el hogar, el MVP integrado |
 | Guía | [`docs/tickets/HB-10-despliegue-hogar.md`](docs/tickets/HB-10-despliegue-hogar.md) |
 
-**Descripción técnica.** Lleva el sistema al servidor del hogar y prepara la demo en una máquina local ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md)), en 3 partes:
+**Descripción técnica.** Lleva el sistema al servidor del hogar y prepara la demo en una máquina local ([ADR-0026](docs/adr/0026-despliegue-servidor-del-hogar-y-demo-local.md) y, para la demo, [ADR-0030](docs/adr/0030-demo-como-instalacion-de-desarrollo.md)), en 3 partes:
 
 - **A, en el repositorio:**
   - `scripts/backup_db.sh` hace un `pg_dump -Fc` como `app_owner`, sin los datos de `axes` ni de sesiones (ADR-0022), cifrado con la llave pública GPG del Administrador, con retención de 14 días y copia a un disco externo montado. Sin llave o sin disco falla con un mensaje, y nunca deja un respaldo sin cifrar.
@@ -7565,7 +7802,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
   - El certificado de `mkcert` con la IP, emitido en la PC del Administrador con la CA del hogar, que no va al servidor. La CA se instala en cada PC y celular, y su carpeta se resguarda cifrada en una memoria USB.
   - La primera instalación sin mock, los usuarios reales con su grupo, el cron, el aviso de respaldo al entrar por SSH y la primera restauración de ensayo.
   - La copia mensual de los respaldos a un segundo disco que se guarda fuera del hogar.
-- **C, la demo:** una máquina local con la misma imagen y la misma configuración, el Hogar de la demo y el mock.
+- **C, la demo:** una máquina local con la instalación de desarrollo de la sección 1.4, el Hogar de la demo y el mock, para seguir el guion y correr las pruebas en la misma instalación. Hasta el 5 de diciembre de 2026 usaba la imagen y la configuración de producción; [ADR-0030](docs/adr/0030-demo-como-instalacion-de-desarrollo.md) lo cambió.
 
 **Criterios de aceptación**
 - [x] `tests/test_respaldos.py` pasa. Comprueba que:
@@ -7584,7 +7821,7 @@ Dejan lista la base sobre la que se construyen TK-01 a TK-11: contenedores, cone
 - [ ] El Hogar tiene el nombre real, nunca el de la demo (`grep -c '^HOGAR_NOMBRE=Hogar Gerontológico Demo$' .env` da 0 antes del primer `make migrate`). No hay datos del mock, y cada usuario real tiene exactamente un grupo.
 - [ ] El cron dejó un respaldo en el disco externo, y el ensayo desde la PC del Administrador (guía, paso 12.6) lo restaura y cuadra.
 - [ ] Una actualización con `make backup`, `git pull`, `make actualizar` y `docker compose restart nginx` deja la aplicación funcionando. La vuelta atrás, que decide con `showmigrations` antes y después, se probó en el equipo de desarrollo.
-- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo.
+- [x] En la máquina de demo, `make reset` y `make mock` dejan listo el guion de la sección 3.4, y los 2 se niegan con otro nombre de Hogar o con `RESPALDO_DESTINATARIO` definida. La negativa se comprobó con `make candado`, que es lo primero de los 2 (`tests/test_candado.py`), sin arriesgar la base de la demo. Desde ADR-0030, en la demo también pasan `make test` y `make e2e`.
 - [ ] Hay un respaldo en el disco que se guarda fuera del hogar, y el mensaje de entrada por SSH avisa si el último respaldo tiene más de 26 horas.
 
 **Definición de hecho**

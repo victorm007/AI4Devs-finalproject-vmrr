@@ -1,6 +1,6 @@
 # ADR-0026 · Despliegue solo en el servidor del hogar, con demo en una máquina local
 
-- **Estado:** Aceptado
+- **Estado:** Aceptado. Supersedido en parte por [ADR-0030](0030-demo-como-instalacion-de-desarrollo.md): la demo es la instalación de desarrollo (`config.settings.local`, con las herramientas de desarrollo y la base de tests), con el Hogar de la demo y el mock, y ya no la configuración de producción; quien evalúa a distancia la instala desde el repositorio, en lugar de ver un video
 - **Fecha:** 2026-11-26
 - **Actualización:** 2026-11-30, HB-10 parte A y sus revisiones: el candado de `make reset` y `make mock` tiene una 4.ª señal, un `.env` que existe y no se puede leer, y busca las señales en `.env` y en el entorno. No cambia la decisión
 - **Supersede a:** [ADR-0025](0025-despliegue-docker-compose-nginx-version-fija.md), y en parte a:

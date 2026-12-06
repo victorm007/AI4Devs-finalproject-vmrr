@@ -28,6 +28,24 @@
 > **Parte B ensayada el 2026-12-03** en una máquina virtual de Hyper-V con Ubuntu Server 24.04.5, 2 discos virtuales y la red de prueba de Hyper-V: pasos 7 a 13, la restauración desde los 2 discos y un reinicio. Todo funcionó. El ensayo agregó 4 cosas a esta guía: usar todo el disco (paso 7.1), qué hacer si SSH rechaza la llave (paso 7.4), la rama mientras `main` no tenga el `Makefile` (paso 8) y la partición de un disco nuevo (pasos 12.2 y 12.7). Sin probar: el celular, el desbloqueo por SSH y un `POST` directo de un usuario de *Solo lectura*. **El cron de la noche se comprobó el 2026-12-04:** a las 02:30 dejó `hogar-20261204-023001.dump.gpg` en los 2 discos, cifrado y legible solo por `hogar`, y `.ultimo-ok` con esa hora en `/var/backups/hogar`, sin errores en `/var/log/hogar/respaldo.log`. El borrado de los de más de 14 días no se pudo ver: el más viejo tenía un día. Tras el reinicio, la red de prueba cambió la IP y el sitio dejó de responder, como advierte el paso 9: la reserva del paso 7.2 es obligatoria.
 >
 > **Parte C ejecutada el 2026-12-05** (cambio de OpenSpec `hb-10-parte-c-demo`) en la distribución WSL `Ubuntu-prueba` del equipo de desarrollo, con su propio Docker Engine (camino C de la sección 1.4 del readme): sus volúmenes no son los de Docker Desktop, así que `make reset` no alcanza la base de desarrollo. Una copia recién clonada, en la rama `final-project-vmrr`, con el `.env` del paso 15.3. Dieron lo esperado: `make candado` (deja pasar, y se niega con otro `HOGAR_NOMBRE` y con `RESPALDO_DESTINATARIO` en el entorno), `make reset && make mock` (28 movimientos y 13 existencias), `check --deploy` (`no issues (3 silenced)`), nginx solo en `127.0.0.1:80` y `127.0.0.1:443`, y el login en `200` sin `-k`, desde la WSL y desde Windows. El usuario ensayó el guion de la sección 3.4 del readme en el navegador de Windows. El ensayo cambió el guion: el paso de las pautas salió (no tienen pantallas en el MVP), los pasos 2, 6 y 7 dicen la casilla "Incluir sin saldo", el cambio a `operador.demo` y que la baja del panel es desmarcar "Activo", y se sumaron la hoja del conteo, el reporte y la API. A esta guía le agregó la rama del paso 15.2 y las notas de WSL del paso 15.
+>
+> **La demo pasó a ser la instalación de desarrollo el 2026-12-05** ([ADR-0030](../adr/0030-demo-como-instalacion-de-desarrollo.md), cambio de OpenSpec `hb-10-demo-desarrollo`). Es para revisores, que necesitan el mock y las pruebas. El paso 15 se reescribió: sigue la sección 1.4 del readme completa, y el `.env` solo cambia las contraseñas y `NGINX_IP`. En `Ubuntu-prueba`, con el `.env` de desarrollo:
+> - `make candado` deja pasar;
+> - `make reset && make mock` termina bien (28 movimientos y 13 existencias);
+> - `make test` da 1446 *passed* y 1 *skipped*, el de `nginx/default.conf` (`test_proxy.py`), que comprueba el CI; tarda 7 min 35 s;
+> - `make e2e` da 78 *passed* en 2 min 17 s;
+> - después de las pruebas, la base de la demo sigue con el mock: el Hogar de la demo y `v_conciliacion_existencia` vacía;
+> - nginx publica solo en `127.0.0.1`, y el login responde `200` desde la WSL y desde Windows.
+>
+> `check --deploy` sale de la parte C y queda en la B.
+>
+> El usuario ensayó a mano, en una segunda WSL (`Ubuntu-prueba-2`), cómo pasar una demo de producción al `.env` de desarrollo: cambiar 4 variables y ejecutar `make reset && make mock`. Funcionó. La guía no incluye ese paso, porque solo le hizo falta a este proyecto: quien revisa instala desde cero.
+>
+> **El usuario ensayó desde cero 2 veces el mismo 2026-12-05**, en WSL limpias, como lo haría un revisor:
+> - **Primera vez:** la aplicación funcionó, pero `make test` falló con `password authentication failed for user "app_owner"`. Las contraseñas se generaron en el paso 15.3, cuando ya se había ejecutado `make up` con la sección 1.4 completa. Por eso el generador pasó al paso 1 del bloque de la 1.4, y el 15.3 quedó solo para comprobar.
+> - **Segunda vez,** con ese cambio: `make test`, `make test-ci` y `make e2e` pasaron. El guion se pudo seguir mientras corrían las pruebas, que usan su propia base.
+>
+> Los 2 ensayos también agregaron a la 1.4 la indicación de ejecutar su bloque paso por paso (`make superuser` es interactivo) y el `grep` que evita duplicar `[boot]` en `/etc/wsl.conf`.
 
 ---
 
@@ -628,10 +646,10 @@ ADR-0026 deja fuera el VPS y amplía los usos de `app_owner` y del superusuario.
 
 | Archivo | Antes | Después |
 |---|---|---|
-| `app/config/settings/prod.py`, línea 1 | `"""Producción: servidor del hogar y VPS (readme, sección 2.4).` | `"""Producción: servidor del hogar y demo local (readme, sección 2.4; ADR-0026).` |
+| `app/config/settings/prod.py`, línea 1 | `"""Producción: servidor del hogar y VPS (readme, sección 2.4).` | `"""Producción: servidor del hogar y demo local (readme, sección 2.4; ADR-0026).`; desde ADR-0030, `"""Producción: servidor del hogar (readme, sección 2.4; ADR-0026). La demo usa local.py (ADR-0030).` |
 | `.env.example`, comentario de `POSTGRES_*` | `superusuario, solo para la inicialización del contenedor db` | `superusuario: su contraseña solo sirve para la inicialización del contenedor db; la operación lo usa por el socket del contenedor, sin contraseña (ADR-0026)` |
 | `.env.example`, comentario de `DB_OWNER_PASSWORD` | `solo para migraciones, la carga del mock y los tests` | `solo para migraciones, la carga del mock, los tests y los respaldos (ADR-0026)` |
-| `.env.example`, comentario de `DJANGO_SETTINGS_MODULE` | `config.settings.prod en el servidor del hogar y el VPS` | `config.settings.prod en el servidor del hogar y en la demo` |
+| `.env.example`, comentario de `DJANGO_SETTINGS_MODULE` | `config.settings.prod en el servidor del hogar y el VPS` | `config.settings.prod en el servidor del hogar y en la demo`; desde ADR-0030, `config.settings.local en desarrollo y en la demo (ADR-0030); config.settings.prod en el servidor del hogar` |
 | `.env.example`, comentario de `CSRF_TRUSTED_ORIGINS` | `En el VPS: https://<dominio>` | `En el servidor del hogar: https://<IP del servidor>` |
 | `docker-compose.yml`, comentario de la imagen de `nginx` | `# versión fija (ADR-0025)` | `# versión fija (ADR-0026)` |
 | `docs/tickets/HB-02-imagen-web.md` (secciones 1 y 2.4, y la copia de `.env.example`) | Las mismas frases | Las mismas correcciones |
@@ -1112,20 +1130,10 @@ El PR lleva solo lo que no es secreto: la salida de `docker compose ps`, la de `
 
 #### Paso 15. Prepara la máquina de la demo (≈ 45 min la primera vez, 3 min antes de cada demo)
 
-La demo es la misma aplicación que producción, con la misma imagen y la misma configuración, pero con el Hogar de la demo y el mock (ADR-0026).
+La demo es la instalación de desarrollo de la sección 1.4 del readme, con el Hogar de la demo y el mock ([ADR-0030](../adr/0030-demo-como-instalacion-de-desarrollo.md), que en esto supersede a ADR-0026). Así, quien revisa sigue el guion y corre las pruebas en la misma instalación. Quien solo presenta puede saltarse las pruebas: corren en una base de tests aparte y no tocan el mock. La configuración de producción (`config.settings.prod`, `check --deploy`) se comprueba en el servidor (parte B), no aquí.
 
-1. **Instala** Docker (Docker Desktop o Docker Engine), `make` y `mkcert`, como un equipo de desarrollo, por cualquiera de los 3 caminos de la [sección 1.4 del readme](../../readme.md#14-instrucciones-de-instalación). **Sigue la sección 1.4 solo hasta "Comprueba Docker", incluido.** El bloque que viene después ("El `Makefile` de la raíz…", con los pasos 1 a 6) es la instalación de desarrollo, con `config.settings.local`. No lo sigas: la demo continúa aquí, en el punto 2, que trae su propio clon, su certificado y su `.env`.
-2. **El código y el certificado.** Aquí basta la CA de desarrollo de `mkcert`, no la del hogar:
-
-   ```bash
-   git clone https://github.com/victorm007/AI4Devs-finalproject-vmrr.git && cd AI4Devs-finalproject-vmrr
-   git checkout final-project-vmrr      # main aún no tiene el Makefile; sobra cuando el PR #3 se una a main
-   cp .env.example .env
-   mkcert -install
-   mkcert -cert-file nginx/certs/local.pem -key-file nginx/certs/local-key.pem localhost 127.0.0.1
-   ```
-
-   **Si la demo corre en una WSL** (caminos B y C), `mkcert -install` instala la CA solo dentro de Linux, y cada distribución tiene la suya. Sin este paso, el navegador de Windows responde `NET::ERR_CERT_AUTHORITY_INVALID` ("Your connection is not private"). En la misma terminal de Ubuntu, instala la CA en Windows y acepta la confirmación:
+1. **Instala** la [sección 1.4 del readme](../../readme.md#14-instrucciones-de-instalación) **completa**, por cualquiera de sus 3 caminos: Docker (Docker Desktop o Docker Engine), `make`, `mkcert` y después su bloque de 6 pasos, una línea a la vez. Su paso 1 genera las contraseñas del `.env` antes de `make up`. También trae la línea de `NGINX_IP=127.0.0.1`, que es solo para la demo: no te la saltes. Luego vienen el certificado, `make up`, `make migrate`, `make static` y `make mock`. `make superuser` es opcional: solo hace falta para mostrar `/admin/` como Administrador, porque el paso 7 del guion entra como `operador.demo`.
+2. **El certificado, si la demo corre en una WSL** (caminos B y C), después de `mkcert -install` del bloque de la 1.4. Basta la CA de desarrollo de `mkcert`, no la del hogar, pero `mkcert -install` la instala solo dentro de Linux, y cada distribución tiene la suya. Sin este paso, el navegador de Windows responde `NET::ERR_CERT_AUTHORITY_INVALID` ("Your connection is not private"). En la misma terminal de Ubuntu, instala la CA en Windows y acepta la confirmación:
 
    ```bash
    certutil.exe -addstore -user Root "$(wslpath -w "$(mkcert -CAROOT)/rootCA.pem")"
@@ -1133,70 +1141,59 @@ La demo es la misma aplicación que producción, con la misma imagen y la misma 
 
    Después refresca la pestaña de <https://localhost>. En el ensayo del 2026-12-05 bastó con eso, y una ventana privada lo confirmó antes. Si el aviso sigue, reinicia el navegador por completo (en Chrome, `chrome://restart`). Si ya instalaste la CA de otra distribución, no sirve para esta: repite el comando. Copia solo `rootCA.pem`; nunca compartas `rootCA-key.pem`.
 
-3. **El `.env` de la demo**, como el de producción salvo lo que la hace demo:
+3. **Comprueba el `.env` de la demo.** El paso 1 de la 1.4 ya lo dejó como el de `.env.example`, salvo lo que protege la demo:
 
    | Variable | Valor en la demo |
    |---|---|
-   | Las 3 contraseñas y `SECRET_KEY` | Generadas, como en el paso 8 (la demo también debe pasar `check --deploy`) |
-   | `DB_OWNER_CREATEDB` | `false` |
-   | `DJANGO_SETTINGS_MODULE` | `config.settings.prod` |
-   | `HOGAR_NOMBRE` | `Hogar Gerontológico Demo` (el único que deja pasar `make reset` y `make mock`) |
-   | `INSTALAR_DEV` | `false` |
-   | `GUNICORN_CMD_ARGS` | Vacía |
-   | `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` | Los de `.env.example` (`localhost`) |
-   | `RESPALDO_*` | Sin definir: la demo no tiene respaldos ni cron |
-   | `NGINX_IP` | `127.0.0.1`: nginx publica los puertos solo en la propia máquina (sección 0.5). Después de cambiarla, `docker compose up -d nginx` |
-   | `APP_UID` | Solo si `id -u` no da `1000` (el valor por omisión de `docker-compose.yml`): agrega la línea con ese número, como en el paso 8. En una WSL nueva, el primer usuario suele ser `1000` |
+   | Las 3 contraseñas y `SECRET_KEY` | Generadas en el paso 1 de la 1.4. Los usuarios y las contraseñas del mock son públicos; las de la base no tienen por qué serlo |
+   | `NGINX_IP` | `127.0.0.1`: nginx publica los puertos solo en la propia máquina (sección 0.5). Si la cambias con los contenedores arriba, ejecuta `docker compose up -d nginx` |
+   | `APP_UID` | Solo si `id -u` no da `1000` (el valor por omisión de `docker-compose.yml`): agrega la línea con ese número antes de `make up`, como en el paso 8. En una WSL nueva, el primer usuario suele ser `1000` |
+   | Lo demás | Como viene: `DEBUG=False` (nunca `True`: con `config.settings.local`, `DEBUG` sale de `.env`), `config.settings.local`, `INSTALAR_DEV=true` (pytest y Playwright), `DB_OWNER_CREATEDB=true` (la base de tests), `HOGAR_NOMBRE=Hogar Gerontológico Demo` (el único nombre que deja pasar `make reset` y `make mock`), `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` con `localhost`, y las líneas `RESPALDO_*` comentadas, porque la demo no tiene respaldos ni cron |
 
-   Este bloque hace todos esos cambios desde la carpeta del repositorio. Genera los secretos solo con letras y números (`.env` no admite `$`, `#` ni comillas) y los escribe sin mostrarlos. `HOGAR_NOMBRE`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` y `DEBUG` se quedan como vienen en `.env.example`, y las líneas `RESPALDO_*` se quedan comentadas:
-
-   ```bash
-   chmod 600 .env
-   r() { openssl rand -hex "$1"; }
-   sed -i \
-     -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r 24)|" \
-     -e "s|^DB_OWNER_PASSWORD=.*|DB_OWNER_PASSWORD=$(r 24)|" \
-     -e "s|^DB_APP_PASSWORD=.*|DB_APP_PASSWORD=$(r 24)|" \
-     -e "s|^SECRET_KEY=.*|SECRET_KEY=$(r 40)|" \
-     -e "s|^DB_OWNER_CREATEDB=.*|DB_OWNER_CREATEDB=false|" \
-     -e "s|^DJANGO_SETTINGS_MODULE=.*|DJANGO_SETTINGS_MODULE=config.settings.prod|" \
-     -e "s|^INSTALAR_DEV=.*|INSTALAR_DEV=false|" \
-     -e "s|^GUNICORN_CMD_ARGS=.*|GUNICORN_CMD_ARGS=|" \
-     -e "s|^# NGINX_IP=127.0.0.1|NGINX_IP=127.0.0.1|" \
-     .env
-   ```
-
-   Comprueba el resultado sin mostrar los secretos:
+   Compruébalo sin mostrar los secretos:
 
    ```bash
    grep -c cambia-esto .env          # 0
    grep -c '^RESPALDO_' .env         # 0: con alguna, make reset y make mock se niegan
-   grep -E '^(DJANGO_SETTINGS_MODULE|HOGAR_NOMBRE|INSTALAR_DEV|DB_OWNER_CREATEDB|NGINX_IP)=' .env
+   grep -E '^(DEBUG|DJANGO_SETTINGS_MODULE|HOGAR_NOMBRE|INSTALAR_DEV|DB_OWNER_CREATEDB|NGINX_IP)=' .env
+   # DEBUG=False (con config.settings.local, DEBUG sale de .env: nunca True en la demo),
+   # DJANGO_SETTINGS_MODULE=config.settings.local, HOGAR_NOMBRE=Hogar Gerontológico Demo,
+   # INSTALAR_DEV=true, DB_OWNER_CREATEDB=true y NGINX_IP=127.0.0.1
    make candado                      # candado: deja pasar (desarrollo o demo)
    ```
 
-   En Git Bash (camino A), `sed -i` también funciona. Si `make candado` se niega, revisa la tabla de la sección 7.
+   Si `make candado` se niega, revisa la tabla de la sección 7.
 
-4. **Antes de cada demo**, déjala como nueva:
+   **Si las contraseñas se generaron después de `make up`** (por ejemplo, porque pegaste el bloque de la 1.4 completo), ejecuta `make reset && make mock`. PostgreSQL fija las contraseñas de `app_owner` y `app_user` solo al crear su volumen, y `web` toma las variables al arrancar. Sin eso, la aplicación sigue funcionando con las contraseñas viejas, pero `make test` falla con `password authentication failed for user "app_owner"`. Lo mismo si agregas `NGINX_IP` después: `docker compose up -d nginx`.
+
+4. **Antes de cada demo, si la máquina ya tenía una.** Si acabas de instalar desde cero con el punto 1, sáltate este punto: el bloque de la 1.4 ya dejó la base recién migrada y con el mock. Es para una demo que ya existía, la que ensayaste o usaste antes. Así la dejas como nueva:
 
    ```bash
    make reset && make mock          # base desde cero, con los datos del mock (sección 3.4)
    make superuser                   # solo si vas a mostrar /admin/ como Administrador: el paso 7 del guion entra como operador.demo
    ```
 
-5. **Ensaya el guion** de la [sección 3.4 del readme](../../readme.md#34-datos-de-prueba-mock-para-demo-y-desarrollo) ("Guion sugerido para la demo", 10 pasos) en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`. Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación.
+5. **Ensaya el guion** de la [sección 3.4 del readme](../../readme.md#34-datos-de-prueba-mock-para-demo-y-desarrollo) ("Guion sugerido para la demo", 10 pasos) en <https://localhost>, con `consulta.demo` / `DemoLectura2026!` y `operador.demo` / `DemoEscritura2026!`.
+
+   **Opcional: las pruebas automatizadas.** La demo no las necesita. Son para quien quiera revisar el proyecto por dentro, y quien solo presenta o recorre el guion se las salta. Los comandos por tipo están en la sección 1.4 del readme ("Pruebas"), y qué prueba cada tipo, en la 2.6:
+
+   ```bash
+   make test                        # toda la suite salvo los e2e
+   make e2e                         # Playwright
+   make test-ci                     # lo que corre el CI en cada PR, con cobertura >= 80 %
+   ```
+
+   Después del ensayo, repite el punto 4: lo que registraste no debe llegar a la presentación. Las pruebas no lo necesitan, porque usan su propia base.
 
    **Si la demo corre en una WSL con su propio Docker Engine** (como la del 2026-12-05):
    - Deja abierta una terminal de esa distribución mientras presentas: WSL la apaga cuando nadie la usa, y Docker con ella. Los datos sobreviven, pero el sitio deja de responder hasta que vuelve a arrancar.
    - El navegador de Windows no confía en la CA de `mkcert` de la WSL hasta que la instalas con el `certutil.exe` del paso 15.2 y refrescas la pestaña.
-   - No levantes a la vez la copia de Docker Desktop: las 2 usan los puertos 80 y 443.
+   - No levantes a la vez la copia de Docker Desktop ni la demo de otra distribución WSL: todas las distribuciones comparten la red, así que usan los mismos puertos 80 y 443. Si `make reset` falla con `failed to bind host port 127.0.0.1:80/tcp: address already in use`, detén la otra con `docker compose stop` en su carpeta. Así pasó el 2026-12-05 con una segunda WSL de ensayo.
    - Con `NGINX_IP=127.0.0.1`, WSL pasa esos puertos al `localhost` de Windows. Para probarlo con el `curl` de Windows, agrega `--ssl-no-revoke`: su `schannel` intenta comprobar la revocación, y los certificados de `mkcert` no dicen dónde.
 
-6. **Si la demo es tu equipo de desarrollo:** las 2 son la misma instalación de Compose, porque `docker-compose.yml` fija `name: hogar`. Tienen los mismos volúmenes, y `make reset` borra tu base de desarrollo. Para tenerlas aparte, clona el repositorio en otra carpeta y agrega `COMPOSE_PROJECT_NAME=hogar-demo` a su `.env`: Compose le da prioridad sobre `name:`. Las 2 no pueden correr a la vez, porque usan los puertos 80 y 443.
+6. **Si la demo es tu equipo de desarrollo:** tu instalación ya sirve como demo, pero `make reset` borra tu base de desarrollo: `docker-compose.yml` fija `name: hogar`, así que las 2 serían la misma instalación de Compose, con los mismos volúmenes. Para tenerlas aparte, clona el repositorio en otra carpeta y agrega `COMPOSE_PROJECT_NAME=hogar-demo` a su `.env`: Compose le da prioridad sobre `name:`. Las 2 no pueden correr a la vez, porque usan los puertos 80 y 443.
 7. **Sin internet en el lugar de la demo:** el primer `make up` descarga imágenes. Hazlo antes, con conexión. Después, `make reset` y `make mock` ya no necesitan red.
    **No la presentes conectada a una red ajena.** `docker-compose.yml` publica los puertos 80 y 443 de nginx en todas las interfaces, y los usuarios del mock y sus contraseñas son públicos: están en el readme. Un navegador que entre por la IP de tu máquina recibe un `400`, porque `ALLOWED_HOSTS` solo trae `localhost` y `127.0.0.1`. Pero quien comparta la red y mande la cabecera `Host: localhost` a mano (por ejemplo, con `curl`) llega a la aplicación y puede entrar como `operador.demo`. Como la demo no necesita red, desconecta la máquina antes de presentar o usa una red tuya, como el punto de acceso de tu celular. El firewall del sistema puede no bastar: Docker Desktop agrega su propia regla al instalarse. Con `NGINX_IP=127.0.0.1` en el `.env` (punto 3), nginx solo publica en la propia máquina: `docker compose ps` muestra `127.0.0.1:443->443/tcp`. Desconectarla sigue siendo lo más seguro.
-
-8. **Para quien evalúe a distancia:** graba el guion completo con la herramienta de grabación de pantalla del sistema. Muestra el candado de HTTPS y una pantalla a 390 px (las herramientas de desarrollo del navegador la simulan).
 
 ---
 
@@ -1785,7 +1782,8 @@ find ~ /opt/hogar -name 'rootCA-key.pem' 2>/dev/null     # nada: la llave de la 
 # 8. La demo
 make candado                                             # candado: deja pasar (desarrollo o demo)
 make reset && make mock                                  # el resumen del mock: 28 movimientos, 13 existencias...
-docker compose exec web python manage.py check --deploy  # System check identified no issues (3 silenced).
+make test                                                # opcional: sin fallas
+make e2e                                                 # opcional: sin fallas
 ```
 
 ---
@@ -1814,6 +1812,7 @@ docker compose exec web python manage.py check --deploy  # System check identifi
 | `403 CSRF verification failed` en el login | `CSRF_TRUSTED_ORIGINS` sin `https://192.168.1.50` exacto | Paso 8 |
 | El navegador dice que la conexión no es privada | Falta la CA en ese dispositivo, o el certificado no incluye esa IP | Paso 9. Revisa la IP con `openssl x509 -noout -text -in nginx/certs/local.pem \| grep -A1 "Alternative Name"` |
 | La demo en una WSL responde `NET::ERR_CERT_AUTHORITY_INVALID` en el navegador de Windows | La CA de `mkcert` de esa distribución no está en Windows: `mkcert -install` solo la instala en Linux, y la CA de otra distribución no sirve | Paso 15.2: el `certutil.exe` desde esa distribución, y refrescar la pestaña (una ventana privada sirve para comprobarlo). Si el aviso sigue, reiniciar el navegador (`chrome://restart`) |
+| En la demo, `make test` falla con `password authentication failed for user "app_owner"`, aunque la aplicación funciona | Las contraseñas del `.env` se generaron (paso 1 de la sección 1.4 del readme) después del primer `make up`. La base conserva las del `.env` de ejemplo, porque solo las fija al crear su volumen, y `web` sigue con las variables de cuando arrancó | `make reset && make mock` (y `make superuser`, si lo usabas): recrea la base y `web` con el `.env` actual. Le pasó al ensayo desde cero del 2026-12-05 |
 | La PC del Administrador confía en `localhost` pero no en la IP del hogar | `mkcert` usó la CA de desarrollo: faltó `export CAROOT="$HOME/ca-hogar"` | Paso 9, con la línea de `CAROOT` |
 | Android instaló el certificado, pero Chrome no confía | Se instaló como certificado "de VPN y aplicaciones" o "de usuario" | Paso 9: debe ser "Certificado de CA" |
 | El iPhone sigue sin confiar | Falta activar la confianza total | Paso 9, segundo menú |
