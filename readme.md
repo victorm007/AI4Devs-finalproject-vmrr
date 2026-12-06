@@ -10,7 +10,7 @@
 7. [Pull requests](#7-pull-requests)
 
 ---
-
+>**NOTA:** Ver seccion [0.6](#06-como-instalar-el-demo-en-tu-maquina-local) para montar y probar el Demo y la [0.7](#07-cómo-revisar) para correr test automatizados.
 ## 0. Ficha del proyecto
 
 ### **0.1. Tu nombre completo:**
@@ -26,8 +26,27 @@ Gestion Medicamentos Hogar Gerontologico
 
 ### 0.5. URL o archivo comprimido del repositorio
 
-> Puedes tenerlo alojado en público o en privado, en cuyo caso deberás compartir los accesos de manera segura. Puedes enviarlos a [alvaro@lidr.co](mailto:alvaro@lidr.co) usando algún servicio como [onetimesecret](https://onetimesecret.com/). También puedes compartir por correo un archivo zip con el contenido
-> TBD
+> https://github.com/victorm007/AI4Devs-finalproject-vmrr
+
+### 0.6. Como instalar el DEMO en tu maquina local
+
+La demo es la misma aplicación que producción (`config.settings.prod`), con el Hogar de la demo y el dataset mock. Sus pasos están en la **[guía de HB-10, paso 15 ("Parte C · La demo en una máquina local")](https://github.com/victorm007/AI4Devs-finalproject-vmrr/blob/final-project-vmrr/docs/tickets/HB-10-despliegue-hogar.md)**. Como lo haría un revisor:
+
+1. **Instalar Docker, `make` y `mkcert`** por uno de los caminos de la [sección 1.4](https://github.com/victorm007/AI4Devs-finalproject-vmrr/blob/final-project-vmrr/readme.md#14-instrucciones-de-instalación), **solo hasta "Comprueba Docker"**. El bloque que sigue en el readme es la instalación de desarrollo, no la demo.
+2. **Clonar, cambiar a la rama `final-project-vmrr` y emitir el certificado** (paso 15.2). En WSL, instalar la CA en Windows con `certutil.exe`. Sin ese paso, el navegador responde `NET::ERR_CERT_AUTHORITY_INVALID`.
+3. **El `.env` de la demo** (paso 15.3): un bloque genera los secretos y cambia las variables sin mostrarlos.
+4. **`make reset && make mock`** (paso 15.4).
+5. **El guion de 10 pasos** en <https://localhost> (paso 15.5, readme sección 3.4), con `consulta.demo` y `operador.demo`, consulta los passwords en la guia.
+6. **Los comandos con su resultado esperado** están en la sección 5, punto 8, de la guía. Si algo falla, la tabla de la sección 7 ("Si te bloqueas") tiene los síntomas conocidos. 
+
+### 0.7. Cómo revisar
+ Una sola instalación sirve para todo: la demo es la instalación de desarrollo, con el mock (ADR-0030). En ella se sigue el guion de la demo con los datos del
+ mock y se corren las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. Para resetear el mock corre `make reset && make mock`  
+ 
+Las pruebas crean su propia base de tests distinta de la aplicacion, evita correr `make test` y `make e2e` a la vez: las dos crean y borran la misma base de tests, así que chocarían. Córrelas una después de la otra.
+
+La [sección 2.6](#26-tests) dice qué prueba cada tipo y cuántos tests tiene.
+
 ---
 
 ## 1. Descripción general del producto
