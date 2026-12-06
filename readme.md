@@ -10,7 +10,8 @@
 7. [Pull requests](#7-pull-requests)
 
 ---
->**NOTA:** Ver seccion [0.6](#06-como-instalar-el-demo-en-tu-maquina-local) para montar y probar el Demo y la [0.7](#07-cómo-revisar) para correr test automatizados.
+> **NOTA:** la sección [0.6](#06-cómo-instalar-la-demo-en-tu-máquina-local) explica cómo instalar y probar la demo, y la [0.7](#07-cómo-revisar), cómo correr las pruebas automatizadas.
+
 ## 0. Ficha del proyecto
 
 ### **0.1. Tu nombre completo:**
@@ -28,22 +29,22 @@ Gestion Medicamentos Hogar Gerontologico
 
 > https://github.com/victorm007/AI4Devs-finalproject-vmrr
 
-### 0.6. Como instalar el DEMO en tu maquina local
+### 0.6. Cómo instalar la demo en tu máquina local
 
-La demo es la misma aplicación que producción (`config.settings.prod`), con el Hogar de la demo y el dataset mock. Sus pasos están en la **[guía de HB-10, paso 15 ("Parte C · La demo en una máquina local")](https://github.com/victorm007/AI4Devs-finalproject-vmrr/blob/final-project-vmrr/docs/tickets/HB-10-despliegue-hogar.md)**. Como lo haría un revisor:
+La demo es la instalación de desarrollo de la [sección 1.4](#14-instrucciones-de-instalación), con el Hogar de la demo y el dataset mock (ADR-0030). Sus pasos están en la **[guía de HB-10, paso 15 ("Prepara la máquina de la demo")](https://github.com/victorm007/AI4Devs-finalproject-vmrr/blob/final-project-vmrr/docs/tickets/HB-10-despliegue-hogar.md)**. Como lo haría quien revisa:
 
-1. **Instalar Docker, `make` y `mkcert`** por uno de los caminos de la [sección 1.4](https://github.com/victorm007/AI4Devs-finalproject-vmrr/blob/final-project-vmrr/readme.md#14-instrucciones-de-instalación), **solo hasta "Comprueba Docker"**. El bloque que sigue en el readme es la instalación de desarrollo, no la demo.
-2. **Clonar, cambiar a la rama `final-project-vmrr` y emitir el certificado** (paso 15.2). En WSL, instalar la CA en Windows con `certutil.exe`. Sin ese paso, el navegador responde `NET::ERR_CERT_AUTHORITY_INVALID`.
-3. **El `.env` de la demo** (paso 15.3): un bloque genera los secretos y cambia las variables sin mostrarlos.
-4. **`make reset && make mock`** (paso 15.4).
-5. **El guion de 10 pasos** en <https://localhost> (paso 15.5, readme sección 3.4), con `consulta.demo` y `operador.demo`, consulta los passwords en la guia.
-6. **Los comandos con su resultado esperado** están en la sección 5, punto 8, de la guía. Si algo falla, la tabla de la sección 7 ("Si te bloqueas") tiene los síntomas conocidos. 
+1. **Instalar la [sección 1.4](#14-instrucciones-de-instalación) completa** por uno de sus 3 caminos: Docker, `make`, `mkcert` y su bloque de 6 pasos, una línea a la vez. Ese bloque genera las contraseñas del `.env` (con `NGINX_IP=127.0.0.1`, que es para la demo), emite el certificado, levanta los contenedores, migra y carga el mock.
+2. **Si la demo corre en una WSL**, instalar la CA de `mkcert` en Windows con `certutil.exe` (paso 15.2). Sin ese paso, el navegador responde `NET::ERR_CERT_AUTHORITY_INVALID`.
+3. **Comprobar el `.env` de la demo** sin mostrar los secretos (paso 15.3), con `make candado` al final.
+4. **Seguir el guion de 10 pasos** en <https://localhost> (paso 15.5 y [sección 3.4](#34-datos-de-prueba-mock-para-demo-y-desarrollo)), con `consulta.demo` y `operador.demo`. Sus contraseñas están en la sección 3.4.
+5. **Antes de presentar una demo que ya se usó**, dejarla como nueva con `make reset && make mock` (paso 15.4).
+6. **Los comandos con su resultado esperado** están en la sección 5, punto 8, de la guía. Si algo falla, la tabla de la sección 7 ("Si te bloqueas") tiene los síntomas conocidos.
 
 ### 0.7. Cómo revisar
- Una sola instalación sirve para todo: la demo es la instalación de desarrollo, con el mock (ADR-0030). En ella se sigue el guion de la demo con los datos del
- mock y se corren las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. Para resetear el mock corre `make reset && make mock`  
- 
-Las pruebas crean su propia base de tests distinta de la aplicacion, evita correr `make test` y `make e2e` a la vez: las dos crean y borran la misma base de tests, así que chocarían. Córrelas una después de la otra.
+
+Una sola instalación sirve para todo: la demo es la instalación de desarrollo, con el mock (ADR-0030). En ella se sigue el guion de la demo con los datos del mock y se corren las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. Para dejar el mock como nuevo, corre `make reset && make mock`.
+
+Las pruebas crean su propia base de tests, aparte de la de la aplicación. No corras `make test` y `make e2e` a la vez: las 2 crean y borran la misma base de tests y chocarían. Córrelas una después de la otra.
 
 La [sección 2.6](#26-tests) dice qué prueba cada tipo y cuántos tests tiene.
 
