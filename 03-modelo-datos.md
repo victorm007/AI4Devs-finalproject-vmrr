@@ -1040,7 +1040,7 @@ CREATE TRIGGER tg_detalle_conteo_cerrado BEFORE INSERT OR UPDATE OR DELETE ON de
 
 **Escenario:** septiembre y la primera quincena de octubre de 2026 en un hogar con 3 residentes. El consumo se registra al corte de cada mes. Las horas están en `America/Mexico_City` (UTC−06:00).
 
-**Usuarios** (el Administrador se crea aparte con `createsuperuser`):
+<a id="usuarios-demo"></a>**Usuarios** (el Administrador se crea aparte con `createsuperuser`):
 
 | Usuario | Nombre | Grupo | Contraseña demo |
 |---|---|---|---|
@@ -1115,7 +1115,7 @@ Para volver a empezar: `docker compose down -v`, `docker compose up -d`, `migrat
 - Reajusta las secuencias de identidad tras insertar ids explícitos.
 - Todos los `CHECK` y *triggers* de las secciones 3.1 y 3.3 siguen activos durante la carga.
 
-**Guion sugerido para la demo:**
+<a id="guion-demo"></a>**Guion sugerido para la demo:**
 
 | # | Acción | Qué demuestra |
 |---|---|---|

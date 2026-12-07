@@ -56,7 +56,7 @@ La demo es la instalación de desarrollo de la [sección 1.4](#14-instrucciones-
 1. **Instalar la [sección 1.4](#14-instrucciones-de-instalación) completa** por uno de sus 3 caminos: Docker, `make`, `mkcert` y su bloque de 6 pasos, una línea a la vez. Ese bloque genera las contraseñas del `.env` (con `NGINX_IP=127.0.0.1`, que es para la demo), emite el certificado, levanta los contenedores, migra y carga el mock.
 2. **Si la demo corre en una WSL**, instalar la CA de `mkcert` en Windows con `certutil.exe` (paso 15.2). Sin ese paso, el navegador responde `NET::ERR_CERT_AUTHORITY_INVALID`.
 3. **Comprobar el `.env` de la demo** sin mostrar los secretos (paso 15.3), con `make candado` al final.
-4. **Seguir el guion de 10 pasos** en <https://localhost> (paso 15.5 y [sección 3.4](#34-datos-de-prueba-mock-para-demo-y-desarrollo)), con `consulta.demo` y `operador.demo`. Sus contraseñas están en la sección 3.4.
+4. **Seguir el [guion de 10 pasos](#guion-demo)** en <https://localhost>, con `consulta.demo` y `operador.demo`. Sus contraseñas están en la [tabla de usuarios de la sección 3.4](#usuarios-demo).
 5. **Antes de presentar una demo que ya se usó**, dejarla como nueva con `make reset && make mock` (paso 15.4).
 6. **Los comandos con su resultado esperado** están en la sección 5, punto 8, de la guía. Si algo falla, la tabla de la sección 7 ("Si te bloqueas") tiene los síntomas conocidos.
 
@@ -1753,7 +1753,7 @@ CREATE TRIGGER tg_detalle_conteo_cerrado BEFORE INSERT OR UPDATE OR DELETE ON de
 
 **Escenario:** septiembre y la primera quincena de octubre de 2026 en un hogar con 3 residentes. El consumo se registra al corte de cada mes. Las horas están en `America/Mexico_City` (UTC−06:00).
 
-**Usuarios** (el Administrador se crea aparte con `createsuperuser`):
+<a id="usuarios-demo"></a>**Usuarios** (el Administrador se crea aparte con `createsuperuser`):
 
 | Usuario | Nombre | Grupo | Contraseña demo |
 |---|---|---|---|
@@ -1828,7 +1828,7 @@ Para volver a empezar: `docker compose down -v`, `docker compose up -d`, `migrat
 - Reajusta las secuencias de identidad tras insertar ids explícitos.
 - Todos los `CHECK` y *triggers* de las secciones 3.1 y 3.3 siguen activos durante la carga.
 
-**Guion sugerido para la demo:**
+<a id="guion-demo"></a>**Guion sugerido para la demo:**
 
 | # | Acción | Qué demuestra |
 |---|---|---|
