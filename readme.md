@@ -30,7 +30,7 @@ Gestion Medicamentos Hogar Gerontologico
 1. **Aplicación**: la aplicación se despliega dentro de las instalaciones del hogar, en una PC dedicada; se canceló el despliegue en un VPS (ADR-0026). No hay una URL pública: la demo se instala en local siguiendo [0.6](#06-cómo-instalar-la-demo-en-tu-máquina-local), y el despliegue está descrito en [2.4](#24-infraestructura-y-despliegue).
 2. **Vídeo:** El Demo aqui $\Rightarrow$[![Demo](/images/yt_icon_red_digital_icon_resized_32_yt_format.png)](https://youtu.be/cii4HtRCWlU)
 3. **CI:** En cada pull request corren el lint (ruff y djLint), los tests con PostgreSQL 17 (servicios, vistas, integración y contratos de la API, con cobertura ≥ 80 %), los E2E con Playwright (si el PR toca el frontend), el build de la imagen, el lint del contrato OpenAPI, las herramientas del repositorio y los tests de los respaldos.
-4. **Tests:** qué se prueba en cada nivel y las cifras actuales, en [2.6](#26-tests). Correr las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. No corras `make tests` y `make e2e` al mismo tiempo porque crean y borran la misma BD y chocan. 
+4. **Tests:** qué se prueba en cada nivel y las cifras actuales, en [2.6](#26-tests). Correr las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. No corras `make test` y `make e2e` al mismo tiempo porque crean y borran la misma BD y chocan. 
 5. **Resetear mock:** Para dejar el mock como nuevo, corre `make reset && make mock`. No tiene que ver con las de prueba.
 6. **Uso de la IA:** [`prompts.md`](prompts.md) (los prompts principales de cada fase y los mas relevantes), los changes de OpenSpec en [`openspec/changes/archive/`](openspec/changes/archive/) y las instrucciones del agente en [`CLAUDE.md`](CLAUDE.md).
 
