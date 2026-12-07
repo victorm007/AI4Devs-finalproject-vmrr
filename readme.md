@@ -46,7 +46,8 @@ Gestion Medicamentos Hogar Gerontologico
 
 ### 0.5. URL o archivo comprimido del repositorio
 
-> https://github.com/victorm007/AI4Devs-finalproject-vmrr
+> - Rama entrega: https://github.com/victorm007/AI4Devs-finalproject-vmrr
+> - PR: https://github.com/victorm007/AI4Devs-finalproject-vmrr/pull/3
 
 ### 0.6. Cómo instalar la demo en tu máquina local
 
