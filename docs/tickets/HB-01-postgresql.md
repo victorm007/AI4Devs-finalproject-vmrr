@@ -100,7 +100,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(24).replace('-', 'a').replace('_', 'b'))"
 ```
 
-> En el servidor del hogar y en la demo local, `DB_OWNER_CREATEDB=false`: en producción nadie crea bases nuevas.
+> En el servidor del hogar, `DB_OWNER_CREATEDB=false`: en producción nadie crea bases nuevas. La demo local es una instalación de desarrollo y lo deja en `true`, para correr las pruebas ([ADR-0030](../adr/0030-demo-como-instalacion-de-desarrollo.md)).
 
 ### Paso 2. Script de inicio: los 2 usuarios (≈ 30 min)
 
@@ -254,7 +254,7 @@ Este ticket no tiene código Python, así que no hay tests de `pytest` (el *job*
 Ejecútalos en orden desde la raíz. Copia la salida de los pasos 2 a 5 en la descripción del PR.
 
 ```bash
-set -a && . ./.env && set +a            # carga las variables de .env en tu terminal
+while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env            # carga las variables de .env en tu terminal
 
 # 1. Arranque desde cero
 docker compose down -v                  # ⚠️ borra el volumen local (solo desarrollo)

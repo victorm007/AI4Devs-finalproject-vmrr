@@ -47,19 +47,25 @@ Una contraseña DEBE (MUST) tener al menos 10 caracteres.
 
 ### Requirement: Inicio y cierre de sesión
 
-El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/accounts/login/`, llevar a ella desde la raíz y cerrar la sesión solo con `POST`. Con credenciales correctas se entra al panel, y con incorrectas se ve "Usuario o contraseña incorrectos".
+El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/accounts/login/`, llevar a ella desde la raíz cuando no hay sesión y cerrar la sesión solo con `POST`. Con credenciales correctas se entra a la consulta de Existencias (`/existencias/`, la página de inicio desde TK-03), y con incorrectas se ve "Usuario o contraseña incorrectos".
 
 #### Scenario: La raíz lleva al login (HB-08, criterio 1)
 
 - **GIVEN** un visitante sin sesión
 - **WHEN** abre `/`
-- **THEN** es redirigido a `/accounts/login/`
+- **THEN** pasa por `/existencias/` y termina en `/accounts/login/` (TK-03, descripción técnica 6)
+
+#### Scenario: La raíz lleva a la consulta de Existencias (TK-03, descripción técnica 6)
+
+- **GIVEN** "consulta.demo" con sesión iniciada
+- **WHEN** abre `/`
+- **THEN** es redirigido a `/existencias/`
 
 #### Scenario: Credenciales correctas (HB-08, criterio 1)
 
 - **GIVEN** un usuario de *Lectura y escritura*
 - **WHEN** inicia sesión con su usuario y su contraseña
-- **THEN** es redirigido al panel `/admin/`
+- **THEN** es redirigido a la consulta de Existencias, `/existencias/` (TK-03, descripción técnica 6)
 
 #### Scenario: Credenciales incorrectas (HB-08, criterio 1)
 
@@ -86,6 +92,7 @@ El sistema DEBE (MUST) ofrecer una página de inicio de sesión propia en `/acco
 - **WHEN** se dibuja una página que hereda `base.html`
 - **THEN** la barra muestra su nombre y un formulario `POST` a `/accounts/logout/` con el token CSRF y el botón "Cerrar sesión"
 - **AND** muestra el enlace "Administración" al panel, porque tiene `is_staff`
+- **AND** muestra la entrada "Existencias", que lleva a `/existencias/`, porque tiene el permiso `inventario.view_existencia`
 - **AND** no tiene `<script>` en línea ni atributos `style`
 
 ### Requirement: Página de login accesible y compatible con la CSP
@@ -110,7 +117,7 @@ La página de login DEBE (MUST) tener un `<label>` en cada campo, usar solo recu
 
 ### Requirement: Los 2 grupos y sus permisos
 
-DEBEN (MUST) existir exactamente los grupos *Solo lectura*, con `view_*`, y *Lectura y escritura*, con `view_*`, `add_*` y `change_*`, sobre los modelos del catálogo (presentación, principio activo, medicamento y su tabla puente) y de residentes. Ningún grupo recibe `delete_*` ni permisos sobre usuarios o grupos.
+DEBEN (MUST) existir exactamente los grupos *Solo lectura*, con `view_*`, y *Lectura y escritura*, con `view_*`, `add_*` y `change_*`, sobre los modelos del catálogo (presentación, principio activo, medicamento y su tabla puente) y de residentes. Además, los 2 grupos ven inventario (TK-01) y conteos (TK-06), y *Lectura y escritura* agrega `add_movimiento` y los `add_` y `change_` de los conteos. Ningún grupo recibe `delete_*` ni permisos sobre usuarios o grupos.
 
 #### Scenario: Exactamente 2 grupos (HB-08, criterio 2)
 
@@ -122,14 +129,15 @@ DEBEN (MUST) existir exactamente los grupos *Solo lectura*, con `view_*`, y *Lec
 
 - **GIVEN** la base migrada
 - **WHEN** se listan los permisos de "Solo lectura"
-- **THEN** son exactamente los 5 `view_*` de `presentacion`, `principioactivo`, `medicamento`, `medicamentoprincipioactivo` y `residente`
+- **THEN** son exactamente los 10 `view_*`: los de `presentacion`, `principioactivo`, `medicamento`, `medicamentoprincipioactivo` y `residente`, los de `existencia`, `movimiento` y `motivobaja` (TK-01), y los de `conteofisico` y `detalleconteo` (TK-06)
 
 #### Scenario: Permisos de Lectura y escritura (HB-08, criterio 2)
 
 - **GIVEN** la base migrada
 - **WHEN** se listan los permisos de "Lectura y escritura"
-- **THEN** son exactamente los 15 `view_*`, `add_*` y `change_*` de esos 5 modelos
-- **AND** ninguno es `delete_*` ni se refiere a usuarios o grupos
+- **THEN** son exactamente 25: los 15 `view_*`, `add_*` y `change_*` de esos 5 modelos, `view_existencia`, `view_movimiento`, `view_motivobaja` y `add_movimiento` (TK-01), y `view_`, `add_` y `change_` de `conteofisico` y `detalleconteo` (TK-06)
+- **AND** ninguno es `delete_*` ni `change_movimiento`, ni se refiere a usuarios o grupos
+- **AND** son de las apps `catalogo`, `conteos`, `entidades` e `inventario`
 
 ### Requirement: Un solo grupo por usuario
 
@@ -206,7 +214,7 @@ Solo el Administrador (superusuario) DEBE (MUST) ver y gestionar "Usuarios" y ve
 
 - **GIVEN** el Administrador con sesión en el panel
 - **WHEN** envía el formulario de "Solo lectura" con otro nombre
-- **THEN** la respuesta es `403` y el grupo conserva su nombre y sus 5 permisos
+- **THEN** la respuesta es `403` y el grupo conserva su nombre y sus 10 permisos (5 de HB-08, 3 de TK-01 y 2 de TK-06)
 - **AND** la página del grupo se puede consultar (`200`) en modo de solo lectura
 
 ### Requirement: Bloqueo por intentos fallidos y expiración de la sesión
@@ -231,13 +239,13 @@ Tras 5 contraseñas incorrectas de un usuario, la cuenta DEBE (MUST) quedar bloq
 
 - **GIVEN** 2 usuarios que entran desde la misma IP
 - **WHEN** el primero falla 5 veces y el segundo inicia sesión con su contraseña
-- **THEN** el segundo entra al panel
+- **THEN** el segundo entra a la consulta de Existencias
 
 #### Scenario: El bloqueo termina a los 15 minutos (revisión de HB-08, hallazgo 2)
 
 - **GIVEN** un usuario bloqueado por 5 intentos fallidos
 - **WHEN** pasan más de 15 minutos desde el último intento e inicia sesión con su contraseña
-- **THEN** entra al panel
+- **THEN** entra a la consulta de Existencias
 
 #### Scenario: La sesión dura 30 minutos (revisión de HB-08, hallazgo 2)
 

@@ -1,0 +1,16 @@
+# Tareas programadas del servidor del hogar (HB-10). Se instala como /etc/cron.d/hogar, sin punto en
+# el nombre: cron ignora los archivos de /etc/cron.d que lo tienen. Supone el usuario "hogar" y el
+# repositorio en /opt/hogar (guía de HB-10, paso 8): cámbialos si tu instalación usa otros.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Respaldo cifrado, todos los días a las 02:30
+30 2 * * * hogar cd /opt/hogar && ./scripts/backup_db.sh >> /var/log/hogar/respaldo.log 2>&1
+
+# Sesiones vencidas de Django, todos los días a las 03:15 (nada más las borra)
+15 3 * * * hogar cd /opt/hogar && docker compose exec -T web python manage.py clearsessions >> /var/log/hogar/sesiones.log 2>&1
+
+# Datos de axes (ADR-0022), los domingos a las 03:00: registros de acceso y de fallos de más de 30 días,
+# y los intentos fallidos, donde puede quedar una contraseña escrita en el campo de usuario. axes_reset
+# también desbloquea a quien estuviera bloqueado en ese momento: a esa hora, es aceptable.
+0 3 * * 0 hogar cd /opt/hogar && docker compose exec -T web sh -c 'python manage.py axes_reset_logs --age 30 && python manage.py axes_reset_failure_logs --age 30 && python manage.py axes_reset' >> /var/log/hogar/axes.log 2>&1

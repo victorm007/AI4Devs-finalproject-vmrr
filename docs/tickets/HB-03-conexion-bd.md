@@ -37,7 +37,7 @@ git switch -c feature/HB-03-conexion-bd
 Pega estos atajos en tu terminal (Git Bash o Linux) cada vez que la abras. Son los mismos que usan todas las guías:
 
 ```bash
-set -a && . ./.env && set +a      # carga las variables de .env
+while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env      # carga las variables de .env
 dj()    { docker compose exec web python manage.py "$@"; }                       # manage.py como app_user
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
 dpsql() { docker compose exec db psql -U app_owner -d "$POSTGRES_DB" "$@"; }    # psql como app_owner
@@ -111,7 +111,7 @@ docker compose up -d --build web   # instala Argon2 y psycopg en la imagen
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.local"
 pythonpath = ["."]  # para que los tests puedan hacer "from pruebas import ejecutar_sql"
-testpaths = ["apps", "config", "e2e"]
+testpaths = ["apps", "config"]  # los e2e de app/e2e/ corren aparte (make e2e), desde TK-03
 # Un marcador mal escrito (@pytest.mark.lent) es un error, no un test que corre sin filtro
 addopts = "--strict-markers"
 markers = [
@@ -252,6 +252,8 @@ set -a; . ./.env; set +a
 docker compose run --rm -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" \
     web python manage.py migrate "$@"
 ```
+
+> Desde TK-01, `migrate.sh` lee `.env` línea por línea en lugar de `. ./.env`, que rompe con valores con espacios como `HOGAR_NOMBRE` (guía de TK-01, paso 1).
 
 ```bash
 git add scripts/migrate.sh
@@ -641,7 +643,7 @@ La ventana existe, pero el fallo no se reprodujo en ninguna de las 15 corridas: 
 **Comprobaciones pendientes**
 
 - [ ] En el primer PR de HB-03, el paso `Crear app_owner y app_user` del *job* `tests` termina sin `connection refused`.
-- [ ] En TK-03, el paso `Crear app_owner y app_user` del *job* `e2e` termina sin `connection refused`.
+- [x] En TK-03, el paso `Crear app_owner y app_user` del *job* `e2e` termina sin `connection refused`. Comprobado en la primera ejecución del *job* (PR #3, commit `19ac6cb`): el script terminó con sus `GRANT` y los 8 e2e pasaron.
 - [ ] Si alguno falla, confirma que el error es `connection refused`. Un `password authentication failed` u otro error tiene otra causa y estas soluciones no aplican.
 
 **Soluciones**

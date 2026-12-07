@@ -1,0 +1,29 @@
+{% load inventario_extras %}
+{# Un renglón del conteo (TK-07). Un pendiente no muestra lo registrado: el Renglon no lo trae #}
+{# (conteo a ciegas, HU-03). Cuadrícula: tarjeta en el celular y columnas desde 768 px (ADR-0028). #}
+{# Sin fila.form (la parte 1 no lo tiene, y en la parte 2 sin permiso o con el conteo cerrado), #}
+{# se dibuja la rama de solo lectura: lo contado, si ya se capturó #}
+{% with r=fila.renglon m=fila.renglon.medicamento %}
+  <li class="list-group-item renglon-conteo"
+      id="renglon-{{ m.pk }}"
+      data-test="renglon"
+      data-medicamento="{{ m.pk }}">
+    <div class="row g-2 align-items-center">
+      <div class="col-12 col-md-4 text-break">
+        <span class="fw-semibold">{{ m }}</span> <span class="text-body-secondary">{{ m.presentacion }}</span>
+        {% if not m.activo %}
+          <span class="badge text-bg-secondary" data-test="dado-de-baja">Dado de baja</span>
+        {% endif %}
+      </div>
+      <div class="col-12 col-md-3">
+        {% if fila.form %}
+          {% include "conteos/_captura_form.html" %}
+        {% elif r.cantidad_fisica is not None %}
+          <span class="etiqueta">Contadas: </span><span data-test="contadas">{{ r.cantidad_fisica|dosis }}</span>
+        {% endif %}
+      </div>
+      {% include "conteos/_resultado.html" %}
+    </div>
+    <div id="movimientos-{{ m.pk }}" aria-live="polite"></div>
+  </li>
+{% endwith %}

@@ -1,0 +1,20 @@
+{% load conteos_extras reportes_extras %}
+{# El encabezado del reporte: en pantalla, una vez; impreso, en cada hoja #}
+{% with periodo=reporte.desde|mes_y_anio nombre=entidad|con_estado %}
+  {% include "impresion/_encabezado.html" with titulo="Reporte mensual · "|add:periodo subtitulo=nombre generado_en=reporte.generado_en %}
+{% endwith %}
+{% if reporte.en_curso %}
+  <div data-test="en-curso">
+    <strong>Saldo a la fecha:</strong> el mes no ha terminado. Cifras al {{ reporte.generado_en|fecha_hora_larga }}.
+  </div>
+{% endif %}
+{% if reporte.incluye_correcciones %}
+  <div data-test="encabezado-incluye">
+    <strong>Incluye correcciones:</strong> las cifras ya las toman en cuenta.
+  </div>
+{% endif %}
+{% if reporte.correcciones_posteriores %}
+  <div data-test="encabezado-posteriores">
+    <strong>Corregido en un mes posterior:</strong> las cifras son las de antes de esa corrección.
+  </div>
+{% endif %}

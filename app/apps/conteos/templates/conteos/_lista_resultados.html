@@ -1,0 +1,94 @@
+{% load conteos_extras %}
+{# Lo que reemplaza HTMX al cambiar un filtro (también lo incluye la página completa): la #}
+{# tabla en escritorio, las tarjetas en el celular y la paginación, como el historial (TK-04) #}
+{# "Iniciar conteo" va aquí, con la Entidad del filtro (?entidad=101): así sigue al filtro en #}
+{# vivo. Solo con el permiso; la vista de iniciar lo vuelve a exigir #}
+{% if perms.conteos.add_conteofisico %}
+  <div class="acciones-conteo d-flex flex-wrap gap-2 mb-3">
+    <a class="btn btn-primary"
+       href="{% url 'conteos:iniciar' %}{% if form.cleaned_data.entidad %}?entidad={{ form.cleaned_data.entidad.pk }}{% endif %}">Iniciar conteo</a>
+  </div>
+{% endif %}
+{% if not conteos %}
+  <p class="text-body-secondary" data-test="sin-conteos">No hay conteos con estos filtros.</p>
+{% else %}
+  <p class="small text-body-secondary mb-2">{{ paginator.count }} conteo{{ paginator.count|pluralize }}</p>
+  {# Escritorio (desde 768 px): tabla #}
+  <table class="table table-sm align-middle d-none d-md-table">
+    <thead>
+      <tr>
+        <th scope="col">Conteo</th>
+        <th scope="col">Residente u Hogar</th>
+        <th scope="col">Período</th>
+        <th scope="col">Estado</th>
+        <th scope="col" class="text-end">Capturados</th>
+        <th scope="col" class="text-end">Con diferencia</th>
+        <th scope="col">Contó</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in conteos %}
+        <tr data-test="conteo" data-conteo="{{ c.pk }}">
+          <td>
+            <a href="{% url 'conteos:detalle' c.pk %}">#{{ c.pk }}</a>
+          </td>
+          <td class="text-break">{{ c.entidad }}</td>
+          <td>{{ c|periodo }}</td>
+          <td>{{ c.get_estado_display }}</td>
+          <td class="text-end" data-test="capturados">{{ c.renglones }}</td>
+          <td class="text-end" data-test="con-diferencia">{{ c.con_diferencia }}</td>
+          <td>{{ c.usuario.get_full_name|default:c.usuario.username }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# Celular (menos de 768 px): una tarjeta por conteo, sin desplazamiento horizontal #}
+  <ul class="list-group d-md-none mb-3">
+    {% for c in conteos %}
+      <li class="list-group-item" data-test="conteo" data-conteo="{{ c.pk }}">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div class="text-break">
+            <a class="fw-semibold" href="{% url 'conteos:detalle' c.pk %}">#{{ c.pk }}</a> {{ c.entidad }}
+            <div>Período: {{ c|periodo }}</div>
+          </div>
+          <span class="text-nowrap">{{ c.get_estado_display }}</span>
+        </div>
+        <div class="small text-body-secondary">
+          <span data-test="capturados">{{ c.renglones }}</span> capturado{{ c.renglones|pluralize }} ·
+          <span data-test="con-diferencia">{{ c.con_diferencia }}</span> con diferencia ·
+          {{ c.usuario.get_full_name|default:c.usuario.username }}
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if is_paginated %}
+    {# Al cambiar de página, la vista vuelve al inicio de los resultados, como en el historial #}
+    <nav aria-label="Páginas de los conteos">
+      <ul class="pagination">
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'conteos:lista' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-get="{% url 'conteos:lista' %}{% querystring page=page_obj.previous_page_number %}"
+               hx-target="#resultados-conteos"
+               hx-swap="innerHTML show:#resultados-conteos:top"
+               hx-push-url="true">Anterior</a>
+          </li>
+        {% endif %}
+        <li class="page-item disabled">
+          <span class="page-link">{{ page_obj.number }} de {{ paginator.num_pages }}</span>
+        </li>
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link"
+               href="{% url 'conteos:lista' %}{% querystring page=page_obj.next_page_number %}"
+               hx-get="{% url 'conteos:lista' %}{% querystring page=page_obj.next_page_number %}"
+               hx-target="#resultados-conteos"
+               hx-swap="innerHTML show:#resultados-conteos:top"
+               hx-push-url="true">Siguiente</a>
+          </li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% endif %}

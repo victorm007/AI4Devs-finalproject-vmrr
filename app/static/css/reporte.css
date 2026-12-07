@@ -1,0 +1,8 @@
+/* Hoja impresa del reporte mensual (TK-09): lo que solo usa el reporte. Lo común a las hojas
+   está en impresion.css (punto de integración 14). */
+@media print {
+  /* El nombre de la Entidad no se queda solo al final de una hoja. */
+  .tabla-impresa .fila-entidad {
+    break-after: avoid;
+  }
+}

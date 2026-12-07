@@ -1,0 +1,34 @@
+{# El campo de un renglón (TK-07). HTMX no lo reemplaza al guardar: el foco y la cola siguen #}
+{# aquí (ADR-0028). Con un error, la vista lo devuelve con HX-Retarget: #captura-N. Su input #}
+{# y su botón tienen id, para que HTMX les devuelva el foco cuando sí se reemplaza. El action #}
+{# es la ruta de la captura, sin query (design, decisión 8) #}
+{% with r=fila.renglon m=fila.renglon.medicamento f=fila.form %}
+  <form id="captura-{{ m.pk }}"
+        class="captura d-flex flex-wrap align-items-center gap-2"
+        data-medicamento="{{ m }}"
+        method="post"
+        action="{% url 'conteos:captura' conteo.pk %}"
+        hx-post="{% url 'conteos:captura' conteo.pk %}"
+        hx-target="#resultado-{{ m.pk }}"
+        hx-swap="outerHTML"
+        hx-trigger="change, submit"
+        hx-sync="this:queue last"
+        novalidate>
+    {% csrf_token %}
+    {{ f.medicamento }}
+    {% if f.errors %}<input type="hidden" name="habia_error" value="1">{% endif %}
+    <label class="etiqueta"
+           for="{{ f.cantidad_fisica.auto_id }}">Contadas<span class="visually-hidden"> de {{ m }}</span></label>
+    {{ f.cantidad_fisica }}
+    <button type="submit"
+            id="renglon-{{ m.pk }}-guardar"
+            class="btn btn-outline-primary">Guardar</button>
+    {% if f.cantidad_fisica.errors %}
+      <div id="error-{{ f.cantidad_fisica.auto_id }}" class="w-100" role="alert">
+        {% for error in f.cantidad_fisica.errors %}
+          <div class="invalid-feedback d-block" data-test="error-cantidad_fisica">{{ error }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </form>
+{% endwith %}

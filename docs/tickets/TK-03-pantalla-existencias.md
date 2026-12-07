@@ -29,7 +29,7 @@
 
 ```bash
 git switch main && git pull
-set -a && . ./.env && set +a
+while IFS= read -r linea || [ -n "$linea" ]; do case $linea in ''|'#'*) ;; *) export "$linea" ;; esac; done < .env
 dj()    { docker compose exec web python manage.py "$@"; }
 dtest() { docker compose exec -e DB_USER=app_owner -e DB_PASSWORD="$DB_OWNER_PASSWORD" web pytest "$@"; }
 
@@ -57,6 +57,15 @@ ExistenciasView ── valida FiltroExistenciasForm ── buscar_existencias(..
 
 - La **misma vista** sirve la página completa y el fragmento. Así la URL con filtros siempre funciona sola, aunque se abra en otra pestaña.
 - Toda la lógica de búsqueda vive en **`selectors.py`**, no en la vista: TK-05 (`GET /api/v1/existencias`) la reutilizará.
+
+### 0.4 Pendientes que retoma este ticket
+
+Vienen de tickets anteriores ([`pendientes.md`](pendientes.md)). Cada uno entra en el plan: se atiende, o se explica por qué sigue esperando.
+
+| Pendiente | Origen | Qué hacer |
+|---|---|---|
+| EXPLAIN de la consulta 1 de la sección 3.3: que la búsqueda por medicamento use `ix_existencia_med_entidad`, además de los índices trigram | Revisión de TK-01 (PR #3), hallazgo 8 | Un test `lento` con el selector `buscar_existencias`. **Hecho:** 2 tests `lento` en `test_selectors.py` |
+| En el *job* `e2e`, el paso `Crear app_owner y app_user` debe terminar sin `connection refused` | HB-03, sección 7.1 | Revisarlo en el primer PR de este ticket. **Hecho:** la primera ejecución del *job* (PR #3, `19ac6cb`) terminó el paso sin errores y los 8 e2e pasaron |
 
 ---
 
@@ -420,14 +429,17 @@ def dosis(valor) -> str:
 {% block title %}Existencias{% endblock %}
 {% block content %}
   <h1 class="h3 mb-3">Existencias</h1>
+  {# Enter (submit): HTMX cancela el envío nativo. novalidate: el servidor valida y responde el aviso #}
   <form id="filtros"
         method="get"
+        novalidate
         action="{% url 'inventario:existencias' %}"
         class="row g-2 align-items-end mb-2"
         hx-get="{% url 'inventario:existencias' %}"
         hx-target="#resultados"
         hx-push-url="true"
-        hx-trigger="input changed delay:300ms from:#id_q, change"
+        hx-sync="this:replace"
+        hx-trigger="input changed delay:300ms from:#id_q, change, submit"
         hx-indicator="#cargando">
     <div class="col-12 col-md-4">
       <label for="{{ form.q.id_for_label }}" class="form-label">{{ form.q.label }}</label>
@@ -459,17 +471,15 @@ def dosis(valor) -> str:
   <div id="cargando"
        class="htmx-indicator text-body-secondary small mb-2"
        role="status">Buscando…</div>
-  <div id="resultados" aria-live="polite">{% include "inventario/_resultados.html" %}</div>
+  <div id="resultados" aria-live="polite">{% include "inventario/_resultados.html" with pagina_completa=True %}</div>
 {% endblock %}
 ```
 
-`templates/inventario/_aviso.html` (se usa en la página y, con `oob`, en la respuesta HTMX):
+`templates/inventario/_aviso.html` (se usa en la página y, con `oob`, en la respuesta HTMX). En la página dibuja una vez el contenedor `#aviso`; con `oob` solo manda su contenido, y el contenedor `role="status"` permanece:
 
 ```django
-<div id="aviso" role="status" {% if oob %}hx-swap-oob="true"{% endif %}>
-  {% if form.q.errors %}
-    <div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>
-  {% endif %}
+<div {% if oob %}hx-swap-oob="innerHTML:#aviso"{% else %}id="aviso" role="status"{% endif %}>
+  {% if form.q.errors %}<div class="alert alert-warning py-2">{{ form.q.errors.0 }}</div>{% endif %}
 </div>
 ```
 
@@ -477,8 +487,8 @@ def dosis(valor) -> str:
 
 ```django
 {% load inventario_extras %}
-{# En una respuesta HTMX válida, borra el aviso que pudiera haber quedado #}
-{% if request.htmx %}<div id="aviso" role="status" hx-swap-oob="true"></div>{% endif %}
+{# En el fragmento HTMX, vacía el aviso que pudiera haber quedado; el contenedor #aviso permanece #}
+{% if not pagina_completa %}<div hx-swap-oob="innerHTML:#aviso"></div>{% endif %}
 {% if existencias %}
   <p class="small text-body-secondary mb-2">{{ paginator.count }} resultado{{ paginator.count|pluralize }}</p>
   {# Escritorio (≥ 768 px): tabla #}
@@ -679,7 +689,7 @@ def test_peticion_htmx_devuelve_solo_el_fragmento(cliente_consulta):
     respuesta = cliente_consulta.get(URL, {"q": "losartan"}, headers=HTMX)
     html = respuesta.content.decode()
     assert "<html" not in html
-    assert 'id="aviso"' in html and 'hx-swap-oob="true"' in html   # limpia el aviso anterior
+    assert 'hx-swap-oob="innerHTML:#aviso"' in html   # vacía el aviso anterior
 
 
 def test_busqueda_corta_no_cambia_la_lista(cliente_consulta):
@@ -904,6 +914,55 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 3. Lighthouse (F12 → Lighthouse → *Accessibility*): puntuación ≥ 90.
 4. Consola del navegador: sin errores ni avisos de CSP.
 
+> **Lo implementado difiere de esta guía en estos puntos** (cambio de OpenSpec `tk-03-pantalla-existencias`). Mandan el readme, los ADR y los tests:
+>
+> | Guía | Repositorio | Por qué |
+> |---|---|---|
+> | `Q(medicamento__in=A) \| Q(medicamento__in=B)` y una `_sin_acentos` local | `medicamento_id__in=A.union(B)`, con `sin_acentos()` de `apps/expresiones.py` | ADR-0017: `UNION` y no `OR`; la expresión común vive en un solo lugar |
+> | Orden por `entidad__residente__primer_apellido` y `nombre_comercial` crudos, sin desempate | Por `sin_acentos(...)` de apellido, nombre y nombre comercial, y al final el `id` | En `postgres:17-alpine` la intercalación ordena por bytes y pondría "Álvarez" después de "Torres"; el `id` hace estable la paginación |
+> | Con `q` corto, solo `HX-Reswap: none` | También `HX-Push-Url: false`, sin evaluar la consulta | La lista y la URL no cambian, y no se consulta `existencia` (criterio 5) |
+> | El fragmento siempre que `request.htmx` | Solo si no es una restauración del historial (`HX-History-Restore-Request`), y todas las respuestas con `Vary: HX-Request` | Con el botón Atrás, HTMX pide la página completa, y el navegador no debe confundir la página con el fragmento |
+> | `f"{settings.LOGIN_URL}?next={...}"` | `resolve_url(LOGIN_URL)` y `next` codificado con `QueryDict` | `LOGIN_URL` es el nombre `"login"`, y un `&` en la consulta cortaba `next` |
+> | `<script>` de HTMX sin más | `<meta name="htmx-config" content='{"includeIndicatorStyles": false}'>` y las reglas del indicador en `static/css/app.css` | HTMX 2 inserta un `<style>` que la CSP bloquea |
+> | `minlength` en el `<input>` y el formulario validado por el navegador | `novalidate` en `<form id="filtros">` | HTMX 2 no envía un formulario inválido para el navegador, y el aviso de "lo" nunca llegaba |
+> | `href="?{% querystring ... %}"` | `href="{% url 'inventario:existencias' %}{% querystring ... %}"` | En Django 5.2, `{% querystring %}` ya escribe el `?` |
+> | El aviso oob vacío de `_resultados.html` con `request.htmx` | Con `not pagina_completa` | Una restauración del historial trae la página completa y no debe duplicar `id="aviso"` |
+> | Controles con la altura de Bootstrap (38 px) | `min-height: 44px` en `static/css/app.css` | Controles táctiles de al menos 44 px (ficha de TK-03) |
+> | El menú "Existencias" para todos | Solo con `perms.inventario.view_existencia` | La autorización sigue en la vista; quien no puede consultar no ve el enlace |
+> | `RUN playwright install --with-deps chromium` en una etapa de desarrollo | La imagen tiene una sola etapa: con `INSTALAR_DEV=true`, `libatomic1` y `python -m playwright install --with-deps chromium` en `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`; `playwright==1.65.2` fijado aparte | El usuario `django` encuentra el navegador, y la de producción no lo lleva |
+> | HTMX 2.0.4 | HTMX 2.0.11 | La última 2.0.x al implementar |
+> | `dtest -q` corre toda la suite | `make test` y `dtest -q -m "not e2e"`; los e2e, con `make e2e` | Con el resto de la suite, dentro de Playwright Django usa otra conexión, y desde el segundo e2e falta el Hogar (`docs/tickets/pendientes.md`) |
+> | EXPLAIN solo con `enable_seqscan = off` | El test de los índices trigram apaga también `enable_indexscan` | Con 15 filas, PostgreSQL prefiere recorrer la clave primaria; los GIN solo se leen con *Bitmap Index Scan* |
+>
+> Además se agregaron tests de los 2 EXPLAIN (`lento`, pendiente de TK-01), del orden con un apellido con acento, de filtros inexistentes, de `next` tras el login, del `403` sin grupo, del historial y `Vary`, de la CSP en el HTML y en el navegador, del menú, de los 44 px y de que el servidor de pruebas corre como `app_user`, y la prueba de integración de `integracion.md`.
+>
+> **Ajustes de la revisión adversarial de `19ac6cb`** (cambio de OpenSpec `tk-03-ajustes-revision`):
+>
+> | Antes | Ahora | Por qué |
+> |---|---|---|
+> | Orden por primer apellido y primer nombre | También por segundo apellido, segundo nombre y `entidad_id`, en el selector y en la lista "Residente u Hogar" | 2 residentes homónimos intercalaban sus renglones (M1) |
+> | `ListView` respondía `404` con una página fuera de rango | `Paginator.get_page()`: `?page=99` da la última y `?page=abc`, la primera; "Anterior" y "Siguiente" con `hx-swap="innerHTML show:#resultados:top"` | HTMX no muestra un `404`, y la vista se quedaba abajo (M2) |
+> | La etiqueta de "Incluir sin saldo" medía 24 px | `min-height: 44px` en `#filtros .form-check-label`, y el e2e mide la etiqueta | Es la zona táctil (m1) |
+> | Respuestas que el navegador podía guardar | `never_cache`, `Vary` con `HX-Request` y `HX-History-Restore-Request`, y `historyCacheSize: 0` en `htmx-config` | Con la sesión cerrada en otra pestaña o vencida, "Atrás" restauraba Existencias desde `sessionStorage` (m2, ADR-0021) |
+> | El filtro de Medicamento no se veía | "Medicamento: <nombre, presentación y concentración>" y el enlace "Quitar" en los resultados | Quedaba activo sin aviso (m3) |
+> | El aviso se reemplazaba entero (`hx-swap-oob="true"`) | `hx-swap-oob="innerHTML:#aviso"`: el contenedor `role="status"` permanece | Los lectores de pantalla anuncian mejor un cambio de contenido (m10) |
+> | Enter en "Buscar" recargaba la página | `submit` en `hx-trigger` | HTMX cancela el envío nativo (*nit*) |
+> | N+1 con `CaptureQueriesContext` | `django_assert_num_queries` | La herramienta que fijan CLAUDE.md y la ficha (m5) |
+> | `testpaths` incluía `e2e` | `testpaths = ["apps", "config"]`; los e2e solo con `make e2e` o `pytest -m e2e e2e/` | Un `pytest` sin rutas arrastraba los e2e (m6) |
+> | El *fixture* `pagina` de los e2e esperaba solo la URL | También `wait_for_load_state("load")` | Escribir o pulsar Enter enseguida le ganaba a HTMX: fallo intermitente (disputa aceptada) |
+>
+> Además hay tests de la fecha en hora de Ciudad de México (m8) y de `make test` sin los e2e en `tests/test_makefile.py` (m6). m9, la huella de los estáticos, va a HB-10.
+>
+> **Ajustes de la revisión acotada de `d987654`** (cambio de OpenSpec `tk-03-ajustes-revision-2`):
+>
+> | Antes | Ahora | Por qué |
+> |---|---|---|
+> | Con `historyCacheSize: 0`, HTMX pedía la página con `HX-History-Restore-Request`, y sin sesión la vista respondía `HX-Redirect` | `"refreshOnHistoryMiss": true` en `htmx-config`: "Atrás" recarga la página completa, que sin sesión pasa por el `302` al login. `HX-Redirect` queda solo para las búsquedas en vivo, y una restauración del historial sin sesión recibe el `302` | HTMX 2.0.11 no sigue `HX-Redirect` al restaurar el historial y dejaba la página en blanco (mayor) |
+> | El e2e de "Atrás con la sesión cerrada" aceptaba una página en blanco | Exige el login, con la búsqueda de "losartan" en `next` | El test pasaba con el fallo (mayor) |
+> | "Atrás" con la sesión activa sin e2e | `test_atras_con_la_sesion_activa`: "losartan", sus 3 renglones y la página recargada | Ahora siempre pasa por el servidor (menor 1) |
+>
+> El código de este documento (plantillas, `hx-trigger` y el test del fragmento) se actualizó a lo implementado (menor 3). Pasan a `pendientes.md`: el *mixin* `never_cache` común (TK-04 y TK-07), `?page=0`, `?page=-1` y `?page=last`, y `llevar_a_25_existencias` repetida.
+
 ---
 
 ## 6. Lista para el *pull request*
@@ -922,7 +981,8 @@ $CURL -b "$JAR" -H "HX-Request: true" -o /dev/null -w "%{time_total}\n" "$BASE/e
 | `'WSGIRequest' object has no attribute 'htmx'` | Falta el middleware de `django-htmx` | Paso 1 |
 | Al escribir no pasa nada | HTMX no cargó (404 en `htmx.min.js`) o la CSP lo bloqueó | Consola del navegador; ejecuta `collectstatic` y revisa la ruta del `<script>` |
 | La página completa aparece dentro de la tabla | La vista no distingue la petición HTMX | `get_template_names` y la cabecera `HX-Request` |
-| El aviso "al menos 3 caracteres" no desaparece | Falta el `<div id="aviso" hx-swap-oob="true">` en `_resultados.html` | Paso 7 |
+| El aviso "al menos 3 caracteres" no desaparece | Falta el `<div hx-swap-oob="innerHTML:#aviso">` en `_resultados.html` | Paso 7 |
+| "Atrás" deja la página en blanco | Falta `"refreshOnHistoryMiss": true` en `htmx-config`, o la vista responde `HX-Redirect` a una restauración del historial sin sesión | `base.html` y `handle_no_permission` (segunda revisión, abajo) |
 | La búsqueda "losartan" no encuentra "Losartán" | La expresión del ORM no es `f_unaccent(lower(...))` o no se normalizó `q` | Paso 3: `_sin_acentos` y `normalizar` |
 | `TemplateSyntaxError: Invalid block tag 'querystring'` | Django menor a 5.1 | El proyecto usa Django 5.2 LTS |
 | `SynchronousOnlyOperation` en los tests de Playwright | Falta `DJANGO_ALLOW_ASYNC_UNSAFE=true` | Comando 2 de la sección 5 |

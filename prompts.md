@@ -588,3 +588,66 @@ No escribas nada , solo propon. No registres este prompt.
 **Impacto en el proyecto:**
 > Poder ejecutar facil y rapidamente el ciclo orientado TDD: propose  → human gate →  implementar-ticket  →  /commit  →  sync  →  verify  →  archive con solo pedirle que implemente el ticket. El solo hace todo el ciclo y para aprobaciones, correciones hasta el verde y el commit.
 
+## Crear historias y tickets faltantes para ver el reporte:
+
+**Prompt 1:**
+```
+Como Product Owner (PO o PDO) especialista en sector Salud -  Hogar Gerontologico, modifiquemos un requerimiento funcional y su coherencia en el documento maestro del proyecto (readme.md)
+El requrimiento funcional a modificar es el 6, relativo en lo relativo a los reportes, ahora el reporte mensual de movimientos y existencias para la direccion debe de poder imprimirse(html es preferido), ademas de mostrarse en pantalla.
+```
+**Respuesta clave de Claude Code Opus 5.5 High:**
+> Fijo el cambio en los requisitos funcionales del readme.md y en toda la doc que afectaba.
+
+**Impacto en el proyecto:**
+> Pude agregar facilmente nuevos reqs funcional,es ver aun analizis del impacto y su viabilidad.
+
+**Prompt 2:**
+```
+Como Product Owner (PO o PDO) especialista en sector Salud -  Hogar Gerontologico, modifiquemos un requerimiento funcional y su coherencia en el documento maestro del proyecto (readme.md)
+
+El requrimiento funcional a modificar es el 6, relativo en lo relativo a los reportes, ahora el reporte mensual de movimientos y existencias para la direccion debe de poder imprimirse(html es preferido), ademas de mostrarse en pantalla.
+```
+
+**Respuesta clave de Claude Code Opus 5.5 High:**
+> Miro las Historias planeadas , pregunto detalles y me ayudo a definirlas junto con sus tickets(sin detalles)
+
+
+**Impacto en el proyecto:**
+> Facilito enormemente la creacion de HU y Tickets propuestos y la planeacion. Propuso crear un ticket detallado a la vez porque dependen de las implementaciones anteriores, para que encajen.
+
+
+**Prompt 3:**
+```
+Como Tech Lead Experimentado, a partir de las historias de usuario que justo creaste, crea el ticket TK-04, de la EP-02-HU-01,clasificalo segun su tipo (backend,frontend,etc.)
+
+Toma encuenta el estado actual del proyecto como las actualizaciones del readme.md y tickets ya trabajados. Da todo el detalle requerido para desarrollar la tarea de inicio a fin teniendo en cuenta las buenas prácticas al respecto. 
+Incluye en cada ticket:
+- Descripcion tecnica
+- Criterios de aceptacion
+- Definicion de hecho (definition of done)
+- Estimacion en story points
+
+Para que un desarrollador junior pueda hacer el ticket sin bloqueos, detalla cada ticket con:
+- Tareas especificas paso a paso
+- Archivos y estructura de codigo a crear
+- Test requeridos con ejemplos
+- Criterios de calidad
+- Comandos/pasos especificos para la verificacion
+
+Define(si no lo esta ya):
+- Tecnologias y librerias a utilizar en el apartado de Descripcion Tecnica
+- Dependencias entre tickets y orden de ejecución
+- Puntos de integración entre frontend/backend/database
+- Criterios de revisión de código
+
+Asegúrate de que se integre perfectamente al final.
+
+```
+
+**Respuesta clave de Claude Code Opus 5.5 High:**
+> Reviso documentacion, tickets relacionados ya impementados, codigo y creo el TK-04 para que encaje
+
+
+**Impacto en el proyecto:**
+> Facilmente creo con gran detalle para implementarlo paso a paso, cuidando dependencias y respetando documentacion viva y decisiones anteriores. 
+

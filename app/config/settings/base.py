@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+import django
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent  # la carpeta app/
@@ -31,11 +32,17 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.postgres",  # índices GIN/BRIN y restricciones de exclusión (HB-05 y HB-07)
     "axes",  # bloqueo por intentos fallidos (readme, sección 2.5; HB-08)
+    "django_htmx",  # request.htmx y respuestas HTMX (TK-03)
+    "rest_framework",  # API REST de solo lectura (TK-05, ADR-0019)
     # Apps del proyecto (readme, sección 2.3)
     "apps.accounts",
     "apps.catalogo",
     "apps.entidades",
     "apps.pautas",
+    "apps.inventario",
+    "apps.conteos",
+    "apps.reportes",
+    "apps.api",
 ]
 
 AUTH_USER_MODEL = "accounts.Usuario"
@@ -94,9 +101,26 @@ SESSION_COOKIE_AGE = 1800
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
+# Mensajes de éxito en la sesión, no en una cookie: llevan el nombre del Residente y del
+# Medicamento, que no deben viajar en el navegador (revisión adversarial de TK-04, M8)
+MESSAGE_STORAGE = "django.contrib.messages.storage.session.SessionStorage"
+
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "admin:index"  # TK-03 lo cambia a la pantalla de existencias
+LOGIN_REDIRECT_URL = "inventario:existencias"  # la página de inicio tras el login (TK-03)
 LOGOUT_REDIRECT_URL = "login"
+
+# API REST (readme, sección 4.7; ADR-0019; TK-05). La misma sesión que las pantallas; solo JSON;
+# errores en Problem Details. Las 5 trampas que evita están en la guía de TK-05, sección 0.3.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["apps.api.drf.SesionDjango"],  # 401, no 403
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],  # sin API navegable
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_CONTENT_NEGOTIATION_CLASS": "apps.api.drf.SoloJson",
+    "EXCEPTION_HANDLER": "apps.api.errores.manejador_de_errores",
+    "URL_FORMAT_OVERRIDE": None,  # ?format= no cambia nada
+    "COERCE_DECIMAL_TO_STRING": False,  # las cantidades, números JSON (Saldo de openapi.yaml)
+}
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -106,6 +130,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # request.htmx (TK-03): después de los de Django y antes de los de CSP y axes, que se
+    # agregan al final más abajo
+    "django_htmx.middleware.HtmxMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -144,6 +171,10 @@ DATABASES = {
 LANGUAGE_CODE = "es-mx"
 TIME_ZONE = "America/Mexico_City"
 USE_I18N = True
+# Las traducciones de Django, por encima de las de las apps instaladas. Sin esto, rest_framework
+# (TK-05) cambia 5 textos de Django en todas las pantallas: "Este campo es obligatorio." pasaría a
+# "Este campo es requerido.". Los textos propios de rest_framework siguen en español.
+LOCALE_PATHS = [Path(django.__file__).parent / "conf" / "locale"]
 USE_TZ = True  # fechas con hora en timestamptz (readme, sección 3)
 
 STATIC_URL = "static/"
@@ -151,6 +182,79 @@ STATIC_ROOT = BASE_DIR / "staticfiles"  # collectstatic escribe aquí; nginx (HB
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Registro (revisión de TK-02, m2; de fc747a9, menor 3, y revisión acotada de 80a0702, menor 1,
+# en HB-10): la salida de los contenedores no debe llevar datos de Residentes (LFPDPPP).
+# - Los INFO de las apps del proyecto (por ejemplo, "movimiento_registrado" de
+#   apps.inventario.services) van a la salida estándar, que es la salida del contenedor (docker
+#   compose logs web), por el manejador "consola" del logger "apps". FormatoConDatos
+#   (config/registro.py) agrega los extra del registro como clave=valor: los identificadores del
+#   evento, nunca nombres de Residentes.
+# - "apps" sigue propagando: caplog, que cuelga de la raíz, ve sus registros en los tests.
+#   FormatoConDatos escribe las excepciones sin su mensaje, como FormatoSinDatos (revisión
+#   acotada de 9dbf793, m1).
+# - La raíz, en WARNING, tiene el manejador "avisos_sin_datos": los avisos de las bibliotecas
+#   sin configuración propia salen en la salida de errores con FormatoSinDatos, sin el mensaje de
+#   sus excepciones ni los datos de extra (revisión acotada de 9dbf793, m4; antes salían por
+#   logging.lastResort de Python, con la traza completa). Su filtro SinAppsNiDjango deja fuera
+#   los registros de apps y de django: apps y django.request ya tienen sus manejadores y
+#   propagan (sin el filtro saldrían 2 veces), y los demás de Django no deben salir en
+#   producción. Antes de HB-10, "consola" colgaba de la raíz, y por ahí salían en producción los
+#   errores de Django con su traza completa (con DEBUG, 2 veces).
+# - En producción, django.request escribe sus errores (los 500) en la salida de errores con
+#   FormatoSinDatos: la ruta, el tipo de cada excepción y su pila, sin el mensaje de las
+#   excepciones (el DETAIL de psycopg trae los valores de la fila) ni el objeto request de extra
+#   (su repr lleva la query string). Sus WARNING (los 4xx) no llegan a ese manejador, en ERROR.
+# - Con DEBUG, el filtro sin_debug apaga ese manejador: django.request propaga al logger
+#   "django", cuyo manejador "console" (solo con DEBUG) escribe el error completo una sola vez.
+#   Sin DEBUG, los demás registros de Django (django.security, por ejemplo) no salen: "django"
+#   solo tiene "console" y mail_admins, que sin ADMINS no envía nada.
+# Los loggers de Django conservan su configuración (disable_existing_loggers=False). local.py
+# y prod.py lo heredan.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "sin_debug": {"()": "django.utils.log.RequireDebugFalse"},
+        "sin_apps_ni_django": {"()": "config.registro.SinAppsNiDjango"},
+    },
+    "formatters": {
+        "con_datos": {
+            "()": "config.registro.FormatoConDatos",
+            "format": "%(levelname)s %(name)s %(message)s",
+        },
+        "sin_datos": {
+            "()": "config.registro.FormatoSinDatos",
+            "format": "%(levelname)s %(name)s %(message)s",
+        },
+    },
+    "handlers": {
+        "consola": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stdout",
+            "formatter": "con_datos",
+        },
+        "errores_sin_datos": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stderr",
+            "level": "ERROR",
+            "filters": ["sin_debug"],
+            "formatter": "sin_datos",
+        },
+        "avisos_sin_datos": {
+            "class": "logging.StreamHandler",
+            "stream": "ext://sys.stderr",
+            "level": "WARNING",
+            "filters": ["sin_apps_ni_django"],
+            "formatter": "sin_datos",
+        },
+    },
+    "root": {"handlers": ["avisos_sin_datos"], "level": "WARNING"},
+    "loggers": {
+        "apps": {"handlers": ["consola"], "level": "INFO", "propagate": True},
+        "django.request": {"handlers": ["errores_sin_datos"]},
+    },
+}
 
 # Detrás de nginx (readme, sección 2.4.1). web no publica puertos: solo nginx puede
 # poner X-Forwarded-Proto, así que es seguro confiar en esa cabecera.

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load static conteos_extras %}
+{% block title %}Conteo #{{ conteo.pk }}{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/impresion.css' %}">
+{% endblock %}
+{% block content %}
+  <div class="d-print-none">
+    <h1 class="h3 mb-1">Conteo #{{ conteo.pk }} · {{ conteo.entidad }}</h1>
+    <p class="mb-1">
+      Período: {{ conteo|periodo }}
+      {% if cerrado %}
+        <span class="badge text-bg-secondary">{{ conteo.get_estado_display }}</span>
+      {% else %}
+        <span class="badge text-bg-primary">{{ conteo.get_estado_display }}</span>
+      {% endif %}
+    </p>
+    <p class="small text-body-secondary mb-2">
+      Contó {{ conteo.usuario.get_full_name|default:conteo.usuario.username }}
+      {% if conteo.cerrado_en %}· cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}{% endif %}
+    </p>
+    {% if conteo.nota %}<p class="text-break" data-test="nota">{{ conteo.nota }}</p>{% endif %}
+    {% if puede_capturar %}
+      <p class="text-body-secondary" data-test="ayuda">
+        Escribe cuántas dosis hay en el anaquel. Cada renglón se guarda al salir del campo, y lo registrado aparece después de capturarlo.
+      </p>
+    {% endif %}
+    {% if filas %}
+      {# Encabezados de la cuadrícula, solo desde 768 px y solo si hay renglones; en el celular #}
+      {# cada celda lleva su etiqueta #}
+      <div class="row g-2 px-3 fw-semibold small text-body-secondary d-none d-md-flex"
+           data-test="encabezados"
+           aria-hidden="true">
+        <div class="col-md-4">Medicamento</div>
+        <div class="col-md-3">Contadas</div>
+        <div class="col-md-5">Registradas y diferencia</div>
+      </div>
+      <ul class="list-group mb-3" id="renglones">
+        {% for fila in filas %}
+          {% include "conteos/_renglon.html" %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-body-secondary" data-test="sin-renglones">
+        No hay medicamentos registrados de esta entidad.
+        {% if form_agregar %}Agrega los que encuentres en el anaquel.{% endif %}
+      </p>
+    {% endif %}
+    {# Con el permiso y el conteo EN_PROCESO (parte 2): agregar lo que no está registrado #}
+    {% if form_agregar %}
+      <h2 class="h5">¿Encontraste un medicamento que no está en la lista?</h2>
+      <div class="mb-3">{% include "conteos/_agregar_form.html" with form=form_agregar %}</div>
+    {% endif %}
+    {# Un conteo cerrado no tiene campos, ni "Agregar", ni "Cerrar conteo"; sus renglones con #}
+    {# diferencia sí conservan "Registrar baja/entrada" (HU-03, paso 5: cerrar no exige resolver) #}
+    <div class="acciones-conteo d-flex flex-wrap gap-2">
+      {% if cerrado %}
+        <button type="button" class="btn btn-primary" id="imprimir" data-imprimir>Imprimir</button>
+      {% endif %}
+      {% if not cerrado and perms.conteos.change_conteofisico %}
+        <a class="btn btn-danger" href="{% url 'conteos:cierre' conteo.pk %}">Cerrar conteo</a>
+      {% endif %}
+      <a class="btn btn-outline-secondary" href="{% url 'conteos:lista' %}">Volver a la lista</a>
+    </div>
+  </div>
+  {# Lo único que se imprime: la hoja de un conteo cerrado, o el aviso de uno en proceso (HU-05). #}
+  {# El aviso se ve solo en papel; la hoja de un conteo en proceso ni siquiera se dibuja #}
+  {% if cerrado %}
+    {% include "conteos/_hoja.html" %}
+  {% else %}
+    <p class="d-none d-print-block" data-test="no-se-imprime">Este conteo no está cerrado: no se puede imprimir.</p>
+  {% endif %}
+{% endblock %}
+{% block scripts %}
+  <script src="{% static 'js/impresion.js' %}" defer></script>
+{% endblock %}

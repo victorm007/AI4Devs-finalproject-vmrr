@@ -1,0 +1,9 @@
+{% load conteos_extras %}
+{# Encabezado de una hoja impresa (punto de integración 14; lo reutiliza TK-11). Recibe hogar, #}
+{# titulo, subtitulo y generado_en #}
+<div class="fw-semibold text-break">{{ hogar }}</div>
+<div class="h5 mb-1" data-test="titulo">{{ titulo }}</div>
+<div class="text-break" data-test="subtitulo">{{ subtitulo }}</div>
+<div class="small text-body-secondary text-break" data-test="generado">
+  Generado el {{ generado_en|fecha_hora_larga }} por {{ user.get_full_name|default:user.username }}
+</div>

@@ -229,7 +229,7 @@ Se validó con **Redocly CLI** (`npx @redocly/cli lint docs/api/openapi.yaml`): 
 | Doble envío | Cabecera `Idempotency-Key` en los `POST` de movimientos (requiere la tabla `clave_idempotencia`) | V2 |
 | Respuesta de movimientos | `201` con el movimiento y los saldos resultantes de las entidades afectadas | V2 |
 
-> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo.
+> **Doble envío en el MVP:** las pantallas web lo resuelven sin tabla nueva. Después de guardar se redirige (patrón *Post/Redirect/Get*) y el botón de enviar se desactiva al pulsarlo. La excepción es la captura de cada renglón del conteo (TK-07): se guarda en su lugar, sin redirigir, porque sobrescribe el renglón y un doble envío deja el mismo resultado ([ADR-0028](docs/adr/0028-captura-del-conteo-en-linea.md)).
 
 #### 4.2. Autenticación y niveles de acceso
 
@@ -286,13 +286,13 @@ Todos los errores usan **Problem Details (RFC 9457)**, con el tipo `application/
 
 | HTTP | `code` | Cuándo ocurre |
 |---|---|---|
-| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
+| 400 | `VALIDACION` | Un parámetro no es válido. `errores[].codigo`: `LONGITUD_INVALIDA` (`q` con menos de 3 caracteres), `TIPO_INVALIDO` (`entidad_id=abc`), `VALOR_FUERA_DE_RANGO` (`mes=13`, un mes del reporte que aún no comienza, `por_pagina=500`), `OPCION_INVALIDA` (`tipo=OTRO`) |
 | 401 | `NO_AUTENTICADO` | No hay sesión o la sesión expiró |
 | 404 | `NO_ENCONTRADO` | `entidad_id` inexistente en el reporte mensual |
 | 405 | `METODO_NO_PERMITIDO` | Cualquier método distinto de `GET` |
 | 500 | `ERROR_INTERNO` | Error inesperado; el detalle no expone información interna |
 
-El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
+El contrato define además los códigos de las operaciones `V2`: `CREDENCIALES_INVALIDAS`, `SIN_PERMISO`, `CSRF_INVALIDO`, `ESTADO_INVALIDO`, `MEDICAMENTO_DUPLICADO`, `PRINCIPIO_ACTIVO_DUPLICADO`, `MEDICAMENTO_CON_EXISTENCIAS`, `MOVIMIENTO_YA_CORREGIDO`, `MOVIMIENTO_ES_CORRECCION`, `CONTEO_CERRADO`, `CONTEO_EN_PROCESO`, `IDEMPOTENCIA_CONFLICTO`, `EXISTENCIA_INSUFICIENTE`, `ENTIDAD_INACTIVA`, `MEDICAMENTO_INACTIVO`, `MISMA_ENTIDAD`, `MOTIVO_RESERVADO`, `REFERENCIA_INVALIDA`, `CONTEO_SIN_RENGLONES` y `DEMASIADOS_INTENTOS`. El criterio es `409` cuando la operación choca con el estado del recurso y `422` cuando viola una regla de negocio.
 
 En el MVP, esas mismas reglas de negocio las valida `services.py` y las pantallas web las muestran como mensajes en el formulario.
 
@@ -412,7 +412,7 @@ Tempra aparece aunque su nombre no coincida, porque su principio activo es parac
     tags: [Reportes]
     operationId: obtenerReporteMensual
     summary: Movimientos y saldos de un mes
-    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha.
+    description: Se calcula al momento a partir de movimiento; un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde 400.
     x-alcance: MVP
     x-nivel-acceso: SOLO_LECTURA
     parameters:
@@ -421,7 +421,7 @@ Tempra aparece aunque su nombre no coincida, porque su principio activo es parac
       - { name: entidad_id, in: query, description: Si se omite incluye todas las entidades, schema: { type: integer, format: int64, minimum: 1 } }
     responses:
       '200':
-        description: Por entidad y medicamento, saldo_inicial, entradas, transferencias, bajas (total y por motivo) y saldo_final.
+        description: Por entidad y medicamento, saldo_inicial, entradas, transferencias, bajas (total y por motivo), saldo_final, incluye_correcciones y correcciones_posteriores.
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ReporteMensual' }
@@ -445,16 +445,24 @@ Cookie: sessionid=<sesión>
       "medicamentos": [
         { "medicamento": { "id": 9, "nombre_comercial": "Atorvastatina", "presentacion": "tableta", "concentracion": "20 mg" },
           "saldo_inicial": 1, "entradas": 0, "transferencias_recibidas": 0, "transferencias_enviadas": 0,
-          "bajas": 0, "bajas_por_motivo": {}, "saldo_final": 1 },
+          "bajas": 0, "bajas_por_motivo": {}, "saldo_final": 1,
+          "incluye_correcciones": false, "correcciones_posteriores": false },
         { "medicamento": { "id": 1, "nombre_comercial": "Metformina", "presentacion": "tableta", "concentracion": "850 mg" },
           "saldo_inicial": 2, "entradas": 660, "transferencias_recibidas": 0, "transferencias_enviadas": 0,
-          "bajas": 600, "bajas_por_motivo": { "CORRECCION": 600 }, "saldo_final": 62 }
+          "bajas": 600, "bajas_por_motivo": { "CORRECCION": 600 }, "saldo_final": 62,
+          "incluye_correcciones": true, "correcciones_posteriores": false }
       ] }
   ]
 }
 ```
 
+Las sumas del mes (entradas, transferencias, bajas y cada motivo) usan el esquema `TotalDelMes`, sin máximo, porque la suma puede pasar del máximo de un Movimiento. Los 2 saldos usan `Saldo`.
+
 El reporte de octubre de María muestra la corrección: 660 de entradas (600 capturadas por error y 60 correctas) y 600 de baja `CORRECCION`. El saldo final cuadra: 2 + 660 − 600 = 62.
+
+`incluye_correcciones` es `true` si algún movimiento del renglón en el mes es una corrección (`corrige_a_id`). Cubre las 3 formas de corregir (sección 3.2): la baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que marca los renglones de las 2 entidades. Sin ese campo, las 2 últimas no se distinguirían de una entrada o una transferencia normales.
+
+`correcciones_posteriores` es `true` si algún movimiento del renglón en el mes tiene una corrección registrada después del fin del mes, es decir, desde las 00:00 del día 1 del mes siguiente en la hora del hogar (`America/Mexico_City`), no en UTC. Las cifras todavía lo incluyen sin corregir, y la corrección aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`). En un mes en curso siempre es `false`: el reporte no busca correcciones posteriores, porque el mes no ha terminado. Un renglón puede llevar los 2 campos en `true`, por ejemplo Metformina de María en octubre si en noviembre se corrige su entrada correcta de 60 (movimiento 24). El ejemplo `carmenSeptiembreCorregidoDespues` de `openapi.yaml` muestra `correcciones_posteriores` en `true` (con `incluye_correcciones` en `false`): el reporte de septiembre de Carmen, generado el 10 de noviembre después de corregir esa mañana su baja de 27 Eutirox del 30 de septiembre.
 
 #### 4.6. Casos de prueba de la API del MVP (sobre el dataset mock)
 
@@ -473,21 +481,22 @@ Con el mock de la sección 3.4 recién cargado. La sesión es la de `operador.de
 | 9 | `GET /medicamentos?q=ACIDO` | `200`: Aspirina Protect, por "Ácido acetilsalicílico" (sin mayúsculas ni acentos) |
 | 10 | `GET /medicamentos?tipo=ORIGINAL` | `200`, `total: 7` |
 | 11 | `GET /medicamentos?por_pagina=500` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
-| 12 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=101` | Metformina 0 + 60 − 58 = 2; Atorvastatina 0 + 30 − 29 = 1 |
-| 13 | `GET /reportes/mensual?anio=2026&mes=10&entidad_id=101` | Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }` |
+| 12 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=101` | Metformina 0 + 60 − 58 = 2; Atorvastatina 0 + 30 − 29 = 1; los 2, `incluye_correcciones` y `correcciones_posteriores` en `false` |
+| 13 | `GET /reportes/mensual?anio=2026&mes=10&entidad_id=101` | Metformina 2 + 660 − 600 = 62, `bajas_por_motivo: { CORRECCION: 600 }`, `incluye_correcciones: true` y `correcciones_posteriores: false`; Atorvastatina, los 2 en `false` |
 | 14 | `GET /reportes/mensual?anio=2026&mes=13` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO` |
 | 15 | `GET /reportes/mensual?anio=2026&mes=9&entidad_id=999` | `404 NO_ENCONTRADO` |
 | 16 | `POST /existencias` | `405 METODO_NO_PERMITIDO` |
+| 17 | `GET /reportes/mensual?anio=2100&mes=1` | `400 VALIDACION`, `VALOR_FUERA_DE_RANGO`: el mes aún no comienza |
 
 Las reglas de escritura (saldo insuficiente, duplicados, conteo cerrado, corrección, permisos de solo lectura) se prueban en el MVP desde los tests de `services.py` y de las pantallas web (sección 2.6). Los casos de la API `V2` están en los ejemplos de `openapi.yaml`.
 
 #### 4.7. Implementación
 
-- **MVP:** 3 vistas de Django REST Framework de solo lectura (`ListAPIView`), con `SessionAuthentication` y el permiso `IsAuthenticated`. Las consultas son las de la sección 3.3 y reusan los mismos índices.
+- **MVP:** 3 vistas de Django REST Framework de solo lectura, con `SessionAuthentication` y el permiso `IsAuthenticated`. Las 2 primeras son `ListAPIView`; `/reportes/mensual` es `APIView`, porque no se pagina. Las consultas son las de la sección 3.3 y reusan los mismos índices.
 - **Un `EXCEPTION_HANDLER` propio** traduce las excepciones a Problem Details: `ValidationError` → `400 VALIDACION`, `NotAuthenticated` → `401`, `NotFound` → `404`, `MethodNotAllowed` → `405`.
-- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 16 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
+- **Tests de contrato:** las pruebas de `pytest` validan cada respuesta de los 3 endpoints contra los esquemas de `openapi.yaml` con un validador de JSON Schema 2020-12 (`jsonschema`). Los 17 casos de la tabla anterior son la base de esos tests. TK-05 agrega `jsonschema` a `requirements-dev.txt` y un *helper* compartido en `pruebas.py` que carga `openapi.yaml`, resuelve sus `$ref` y valida la respuesta contra el esquema de la operación y el código HTTP. El *job* `contrato` del CI ejecuta además el lint de Redocly en cada PR.
 - **V2:** las operaciones marcadas `V2` se implementan sobre la misma capa `services.py`. Las vistas de la API serán delgadas y aplicarán las mismas reglas que las pantallas web.
-- **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags.
+- **Herramientas y OpenAPI 3.2:** drf-spectacular genera un esquema 3.0/3.1 para la documentación interactiva (Swagger UI en `/api/v1/docs/`). El archivo 3.2 es el contrato de diseño y la fuente de verdad. Si alguna herramienta todavía no soporta 3.2, el contrato se baja a 3.1 cambiando `dataValue` por `value` y quitando el campo `summary` de los tags. **Fuera del MVP:** la documentación interactiva es TK-13. Con la CSP del proyecto, Swagger UI tiene que servirse desde `static/` (`drf-spectacular-sidecar`) y sin JavaScript ni estilos en línea ([`pendientes.md`](docs/tickets/pendientes.md)). Mientras tanto, el contrato se lee en `openapi.yaml`.
 
 **Documentación proceso para esta seccion:** [04-api.md](04-api.md)
 
@@ -667,11 +676,11 @@ Metformina: 0 + 60 - 58 = 2
 
 ```bash
 $CURL -b "$JAR" "$API/reportes/mensual?anio=2026&mes=10&entidad_id=101" \
-  | jq -c '.entidades[].medicamentos[] | select(.medicamento.id == 1) | {saldo_inicial, entradas, bajas, bajas_por_motivo, saldo_final}'
+  | jq -c '.entidades[].medicamentos[] | select(.medicamento.id == 1) | {saldo_inicial, entradas, bajas, bajas_por_motivo, saldo_final, incluye_correcciones, correcciones_posteriores}'
 ```
 
 ```json
-{"saldo_inicial":2,"entradas":660,"bajas":600,"bajas_por_motivo":{"CORRECCION":600},"saldo_final":62}
+{"saldo_inicial":2,"entradas":660,"bajas":600,"bajas_por_motivo":{"CORRECCION":600},"saldo_final":62,"incluye_correcciones":true,"correcciones_posteriores":false}
 ```
 
 **Caso 14. Mes inválido → `400`**
@@ -696,7 +705,17 @@ $CURL -b "$JAR" -o /dev/null -w "HTTP %{http_code}\n" "$API/reportes/mensual?ani
 $CURL -b "$JAR" -o /dev/null -w "HTTP %{http_code}\n" -X POST "$API/existencias"     # HTTP 405
 ```
 
-### 4. Script de humo: los 16 casos de una vez
+**Caso 17. Mes que aún no comienza → `400`**
+
+```bash
+$CURL -b "$JAR" "$API/reportes/mensual?anio=2100&mes=1" | jq -c '{status, code, errores}'
+```
+
+```json
+{"status":400,"code":"VALIDACION","errores":[{"campo":"mes","codigo":"VALOR_FUERA_DE_RANGO","mensaje":"El mes aún no comienza."}]}
+```
+
+### 4. Script de humo: los 17 casos de una vez
 
 Compara solo el código HTTP de cada caso. El contenido de las respuestas se valida en los tests de contrato con `pytest` (sección 4.7).
 
@@ -743,6 +762,7 @@ caso 13 200 GET "/reportes/mensual?anio=2026&mes=10&entidad_id=101"
 caso 14 400 GET "/reportes/mensual?anio=2026&mes=13"
 caso 15 404 GET "/reportes/mensual?anio=2026&mes=9&entidad_id=999"
 caso 16 405 POST "/existencias"
+caso 17 400 GET "/reportes/mensual?anio=2100&mes=1"
 
 rm -f "$JAR"
 echo "---- $ok correctos, $fallos fallos"
@@ -756,7 +776,8 @@ OK    #1 GET /existencias -> 401
 OK    #2 GET /existencias -> 200
 ...
 OK    #16 POST /existencias -> 405
----- 16 correctos, 0 fallos
+OK    #17 GET /reportes/mensual?anio=2100&mes=1 -> 400
+---- 17 correctos, 0 fallos
 ```
 
 > Con la CA de mkcert en lugar de `-k`: `CURL_OPTS="--cacert $(mkcert -CAROOT)/rootCA.pem" ./smoke_api.sh`.

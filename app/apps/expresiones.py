@@ -1,4 +1,6 @@
-"""Expresiones SQL compartidas por los modelos (readme, sección 3.3)."""
+"""Expresiones SQL y normalización de texto compartidas (readme, sección 3.3)."""
+
+import unicodedata
 
 from django.db import models
 from django.db.models import Func
@@ -14,6 +16,17 @@ def sin_acentos(campo) -> Func:
                                 .filter(n__contains="losartan")
     """
     return Func(Lower(campo), function="f_unaccent", output_field=models.CharField())
+
+
+def normalizar(texto: str) -> str:
+    """Minúsculas y sin acentos, igual que f_unaccent(lower(...)) en PostgreSQL.
+
+    Ejemplo: normalizar("Losartán") -> "losartan". El término queda como un literal constante
+    en el LIKE, que el planificador empareja con los índices trigram (TK-03, design, decisión 2).
+    Vive aquí desde TK-10, junto a sin_acentos(): es su par en Python.
+    """
+    descompuesto = unicodedata.normalize("NFKD", texto.lower())
+    return "".join(c for c in descompuesto if not unicodedata.combining(c))
 
 
 def no_vacio(campo: str) -> GreaterThan:

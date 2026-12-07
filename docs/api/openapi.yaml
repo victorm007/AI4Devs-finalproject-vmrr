@@ -1390,6 +1390,8 @@ paths:
           $ref: '#/components/responses/NoAutenticado'
         '403':
           $ref: '#/components/responses/SinPermiso'
+        '409':
+          $ref: '#/components/responses/ConteoEnProceso'
         '422':
           $ref: '#/components/responses/ReglaNegocio'
 
@@ -1577,8 +1579,11 @@ paths:
       summary: Movimientos y saldos de un mes
       description: |
         Por entidad y medicamento: saldo al inicio del mes, entradas, transferencias recibidas y enviadas,
-        bajas (total y por motivo) y saldo al cierre. Se calcula al momento a partir de `movimiento`;
-        un mes en curso muestra el saldo a la fecha.
+        bajas (total y por motivo), saldo al cierre, si el renglón incluye correcciones
+        (`incluye_correcciones`) y si alguno de sus movimientos se corrigió en un mes posterior
+        (`correcciones_posteriores`). Se calcula al momento a partir de `movimiento`;
+        un mes en curso muestra el saldo a la fecha, y un mes que aún no comienza responde `400`
+        (`VALOR_FUERA_DE_RANGO` en `mes`).
       x-nivel-acceso: SOLO_LECTURA
       parameters:
         - name: anio
@@ -1629,6 +1634,8 @@ paths:
                             bajas: 29
                             bajas_por_motivo: { CONSUMO: 29 }
                             saldo_final: 1
+                            incluye_correcciones: false
+                            correcciones_posteriores: false
                           - medicamento: { id: 1, nombre_comercial: Metformina, presentacion: tableta, concentracion: 850 mg }
                             saldo_inicial: 0
                             entradas: 60
@@ -1637,6 +1644,80 @@ paths:
                             bajas: 58
                             bajas_por_motivo: { CONSUMO: 58 }
                             saldo_final: 2
+                            incluye_correcciones: false
+                            correcciones_posteriores: false
+                mariaOctubre:
+                  summary: GET /reportes/mensual?anio=2026&mes=10&entidad_id=101 (con la corrección)
+                  dataValue:
+                    anio: 2026
+                    mes: 10
+                    desde: '2026-10-01'
+                    hasta: '2026-10-31'
+                    generado_en: '2026-10-19T09:00:00-06:00'
+                    entidades:
+                      - entidad: { id: 101, tipo: RESIDENTE, nombre: María Guadalupe Hernández López, activa: true }
+                        medicamentos:
+                          - medicamento: { id: 9, nombre_comercial: Atorvastatina, presentacion: tableta, concentracion: 20 mg }
+                            saldo_inicial: 1
+                            entradas: 0
+                            transferencias_recibidas: 0
+                            transferencias_enviadas: 0
+                            bajas: 0
+                            bajas_por_motivo: {}
+                            saldo_final: 1
+                            incluye_correcciones: false
+                            correcciones_posteriores: false
+                          - medicamento: { id: 1, nombre_comercial: Metformina, presentacion: tableta, concentracion: 850 mg }
+                            saldo_inicial: 2
+                            entradas: 660
+                            transferencias_recibidas: 0
+                            transferencias_enviadas: 0
+                            bajas: 600
+                            bajas_por_motivo: { CORRECCION: 600 }
+                            saldo_final: 62
+                            incluye_correcciones: true
+                            correcciones_posteriores: false
+                carmenSeptiembreCorregidoDespues:
+                  summary: GET /reportes/mensual?anio=2026&mes=9&entidad_id=103, generado el 10 de noviembre, después de corregir a las 08:00 la baja 19 (consumo de 27 Eutirox del 30 de septiembre)
+                  dataValue:
+                    anio: 2026
+                    mes: 9
+                    desde: '2026-09-01'
+                    hasta: '2026-09-30'
+                    generado_en: '2026-11-10T09:00:00-06:00'
+                    entidades:
+                      - entidad: { id: 103, tipo: RESIDENTE, nombre: Carmen Torres Vega, activa: true }
+                        medicamentos:
+                          - medicamento: { id: 8, nombre_comercial: Eutirox, presentacion: tableta, concentracion: 100 mcg }
+                            saldo_inicial: 0
+                            entradas: 30
+                            transferencias_recibidas: 0
+                            transferencias_enviadas: 0
+                            bajas: 27
+                            bajas_por_motivo: { CONSUMO: 27 }
+                            saldo_final: 3
+                            incluye_correcciones: false
+                            correcciones_posteriores: true
+                          - medicamento: { id: 14, nombre_comercial: Exelon, presentacion: parche, concentracion: 4.6 mg / 24 h }
+                            saldo_inicial: 0
+                            entradas: 30
+                            transferencias_recibidas: 0
+                            transferencias_enviadas: 0
+                            bajas: 27
+                            bajas_por_motivo: { CONSUMO: 27 }
+                            saldo_final: 3
+                            incluye_correcciones: false
+                            correcciones_posteriores: false
+                          - medicamento: { id: 6, nombre_comercial: Paracetamol, presentacion: tableta, concentracion: 500 mg }
+                            saldo_inicial: 0
+                            entradas: 0
+                            transferencias_recibidas: 20
+                            transferencias_enviadas: 0
+                            bajas: 6
+                            bajas_por_motivo: { CONSUMO: 6 }
+                            saldo_final: 14
+                            incluye_correcciones: false
+                            correcciones_posteriores: false
         '400':
           $ref: '#/components/responses/Validacion'
         '401':
@@ -1893,6 +1974,22 @@ components:
                 code: CONTEO_CERRADO
                 detail: El conteo 1 se cerró el 2026-09-30 a las 21:30 y ya no se puede modificar.
                 instance: /api/v1/conteos/1/detalles/6
+    ConteoEnProceso:
+      description: La entidad ya tiene un conteo en proceso; hay que cerrarlo antes de iniciar otro.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          examples:
+            hogar:
+              summary: POST /conteos con entidad_id 1 (el conteo 2 del Hogar sigue en proceso)
+              dataValue:
+                type: https://hogar.example/errores/conteo-en-proceso
+                title: Conteo en proceso
+                status: 409
+                code: CONTEO_EN_PROCESO
+                detail: Ya hay un conteo en proceso del Hogar (conteo 2). Ciérralo antes de iniciar otro.
+                instance: /api/v1/conteos
     IdempotenciaConflicto:
       description: La clave de idempotencia ya se usó con un cuerpo distinto.
       content:
@@ -2070,6 +2167,12 @@ components:
       type: number
       minimum: 0
       maximum: 99999999.99
+    TotalDelMes:
+      description: |
+        Suma de las dosis de varios movimientos de un mes. No tiene máximo: cada movimiento admite hasta
+        99999999.99, y la suma puede pasar de ahí.
+      type: number
+      minimum: 0
     Diferencia:
       description: Cantidad física menos cantidad del sistema.
       type: number
@@ -2123,6 +2226,7 @@ components:
         - MOVIMIENTO_YA_CORREGIDO
         - MOVIMIENTO_ES_CORRECCION
         - CONTEO_CERRADO
+        - CONTEO_EN_PROCESO
         - IDEMPOTENCIA_CONFLICTO
         - EXISTENCIA_INSUFICIENTE
         - ENTIDAD_INACTIVA
@@ -2794,27 +2898,46 @@ components:
       description: 'Invariante: `saldo_final = saldo_inicial + entradas + transferencias_recibidas - transferencias_enviadas - bajas`.'
       type: object
       required: [medicamento, saldo_inicial, entradas, transferencias_recibidas, transferencias_enviadas, bajas,
-                 bajas_por_motivo, saldo_final]
+                 bajas_por_motivo, saldo_final, incluye_correcciones, correcciones_posteriores]
       properties:
         medicamento:
           $ref: '#/components/schemas/MedicamentoResumen'
         saldo_inicial:
           $ref: '#/components/schemas/Saldo'
         entradas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         transferencias_recibidas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         transferencias_enviadas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         bajas:
-          $ref: '#/components/schemas/Saldo'
+          $ref: '#/components/schemas/TotalDelMes'
         bajas_por_motivo:
           description: Dosis dadas de baja por clave de motivo.
           type: object
           additionalProperties:
-            $ref: '#/components/schemas/Saldo'
+            $ref: '#/components/schemas/TotalDelMes'
         saldo_final:
           $ref: '#/components/schemas/Saldo'
+        incluye_correcciones:
+          description: |
+            `true` si algún movimiento del renglón en el mes (la entidad como origen o destino, el medicamento
+            y la fecha en el período) es una corrección (`corrige_a_id`). Cubre las 3 formas de corregir: la
+            baja `CORRECCION` de una entrada, la entrada que corrige una baja y la transferencia inversa, que
+            marca el renglón de las 2 entidades. Sin este campo, las 2 últimas no se distinguirían de una
+            entrada o una transferencia normales.
+          type: boolean
+        correcciones_posteriores:
+          description: |
+            `true` si algún movimiento del renglón en el mes tiene una corrección registrada después del fin
+            del mes: desde las 00:00 del día siguiente a `hasta` en la hora del hogar (`America/Mexico_City`),
+            no en UTC. Cubre las 3 formas de corregir, y en una transferencia marca el renglón de las 2
+            entidades. Las cifras del renglón todavía incluyen ese movimiento sin corregir; la corrección
+            aparece en el reporte de su propio mes. Depende de cuándo se genera el reporte (`generado_en`):
+            el mismo mes puede dar `false` el día del corte y `true` al generarlo de nuevo después de la
+            corrección. En un mes en curso siempre es `false`: el reporte no busca correcciones posteriores,
+            porque el mes no ha terminado. Un renglón puede tener los 2 campos en `true`.
+          type: boolean
     ReporteMensual:
       type: object
       required: [anio, mes, desde, hasta, generado_en, entidades]

@@ -1,0 +1,157 @@
+/* Estilos propios (TK-03). La CSP (style-src 'self') no permite estilos en línea: van aquí. */
+
+/* Indicador de carga de HTMX. base.html apaga includeIndicatorStyles, porque HTMX 2 insertaría
+   un <style> en línea que la CSP bloquea; estas son las mismas reglas que HTMX inyectaría. */
+.htmx-indicator {
+  opacity: 0;
+}
+
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  opacity: 1;
+  transition: opacity 200ms ease-in;
+}
+
+/* Filtros de Existencias: controles de al menos 44 px de alto, para tocarlos con el dedo
+   en el celular (TK-03, criterio 9). */
+#filtros .form-control,
+#filtros .form-select {
+  min-height: 44px;
+}
+
+#filtros .form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-bottom: 0;
+  padding-left: 0;
+}
+
+#filtros .form-check .form-check-input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* La etiqueta de "Incluir sin saldo" marca la casilla al tocarla: es la zona táctil y también
+   mide 44 px de alto (revisión de TK-03, m1). */
+#filtros .form-check-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Formularios de Movimientos, filtros del historial y acciones: controles de al menos 44 px
+   de alto para el dedo en el celular (TK-04, criterio 12). */
+.formulario-movimiento .form-control,
+.formulario-movimiento .form-select,
+.formulario-movimiento .btn,
+#filtro-historial .form-select,
+#filtro-historial .btn,
+.acciones-existencia .btn,
+.acciones-movimiento .btn {
+  min-height: 44px;
+}
+
+/* Los botones pequeños de las acciones centran su texto en los 44 px. */
+.acciones-existencia .btn,
+.acciones-movimiento .btn {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* La paginación (historial y Existencias) y los botones de la corrección ("Confirmar
+   corrección", "Cancelar" y "Volver al historial"): también 44 px, con el texto centrado
+   (revisión adversarial de TK-04, M5). */
+.pagination .page-link,
+#correccion .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Conteo físico (TK-07): controles de al menos 44 px de alto para el dedo, frente al anaquel.
+   .acciones-conteo cubre los botones fuera de un formulario: "Cerrar conteo", "Volver a la
+   lista", "Iniciar conteo", "Volver al conteo", "Registrar baja/entrada", "Movimientos del
+   período" y "Ver el historial completo" (revisión de f064942, M5). */
+.captura .form-control,
+.captura .btn,
+.formulario-conteo .form-control,
+.formulario-conteo .form-select,
+.formulario-conteo .btn,
+#filtro-conteos .form-select,
+#filtro-conteos .btn,
+#cierre .btn,
+.acciones-conteo .btn {
+  min-height: 44px;
+}
+
+.acciones-conteo .btn,
+#cierre .btn {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* La cantidad contada no ocupa toda la columna: deja lugar a "Guardar". */
+.captura .form-control {
+  max-width: 8rem;
+}
+
+/* Las etiquetas de cada celda del renglón ("Registradas: ") se ven en el celular; desde 768 px
+   las reemplaza la fila de encabezados, y quedan solo para el lector de pantalla. */
+@media (min-width: 768px) {
+  .renglon-conteo .etiqueta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+/* El menú (TK-07, decisión 6; revisión de db36a5b, nits 3 y 4). Colapsado, por debajo de
+   1200 px (navbar-expand-xl), el botón del menú, cada entrada, el desplegable "Registrar", sus
+   3 opciones y "Cerrar sesión" miden al menos 44 px de alto para el dedo. Desde 1200 px la
+   barra sigue en una línea de 56 px: estas reglas no aplican. */
+@media (max-width: 1199.98px) {
+  .navbar .navbar-toggler,
+  .navbar .nav-link,
+  .navbar .dropdown-item,
+  .navbar .btn {
+    min-height: 44px;
+  }
+
+  .navbar .nav-link,
+  .navbar .dropdown-item {
+    display: flex;
+    align-items: center;
+  }
+
+  .navbar .btn {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Reporte mensual (TK-09): los filtros e "Imprimir", de al menos 44 px de alto para el dedo. */
+#filtro-reporte .form-control,
+#filtro-reporte .form-select,
+#filtro-reporte .btn,
+#imprimir {
+  min-height: 44px;
+}
+
+/* El nombre del usuario ocupa solo el espacio libre de la barra, en cualquier ancho y con
+   cualquier fuente; si no cabe, se recorta con puntos suspensivos (text-truncate en base.html).
+   Antes tenía un ancho fijo de 10rem, que con la entrada "Reporte" ya no cabía a 1200 px con
+   DejaVu Sans, la fuente del CI, y que recortaba también donde sobraba espacio (TK-09;
+   pendiente de TK-07). El nombre completo queda en el texto de la página y en su title. */
+.navbar .navbar-collapse,
+.navbar .navbar-collapse form,
+.navbar .nombre-usuario {
+  min-width: 0;
+}

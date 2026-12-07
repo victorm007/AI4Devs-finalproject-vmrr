@@ -28,7 +28,7 @@ El diseño no documenta alternativas.
 ## Consecuencias
 
 **Positivas:**
-- "losartan" encuentra Losartán y Cozaar por nombre y principio activo, y Hyzaar por su combinación (guion de la demo, §3.4).
+- "losartan" encuentra Losartán y Cozaar por nombre y principio activo, y Hyzaar por su combinación (catálogo, `/api/v1/medicamentos?q=losartan`; guion de la demo, §3.4, paso 1).
 
 **Negativas:**
 - Si el ORM genera una expresión distinta, PostgreSQL ignora el índice en silencio. Por eso hay tests que revisan el plan de ejecución (`EXPLAIN`); están marcados `lento` y corren en el CI nocturno ([ADR-0023](0023-pruebas-contra-postgresql-real.md)).

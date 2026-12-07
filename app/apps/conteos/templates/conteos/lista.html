@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Conteos físicos{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">Conteos físicos</h1>
+  {# Al cambiar un filtro, HTMX pide solo los resultados y pone los filtros en la URL, como en #}
+  {# el historial (TK-04); sin JavaScript, el botón de noscript envía el formulario y llega la #}
+  {# página completa #}
+  <form id="filtro-conteos"
+        method="get"
+        action="{% url 'conteos:lista' %}"
+        class="row g-2 align-items-end mb-3"
+        hx-get="{% url 'conteos:lista' %}"
+        hx-target="#resultados-conteos"
+        hx-push-url="true"
+        hx-sync="this:replace"
+        hx-trigger="change, submit">
+    <div class="col-12 col-md-5">
+      <label for="{{ form.entidad.id_for_label }}" class="form-label">{{ form.entidad.label }}</label>
+      {{ form.entidad }}
+    </div>
+    <div class="col-12 col-md-5">
+      <label for="{{ form.estado.id_for_label }}" class="form-label">{{ form.estado.label }}</label>
+      {{ form.estado }}
+    </div>
+    <noscript>
+      <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-primary w-100">Ver</button>
+      </div>
+    </noscript>
+  </form>
+  <div id="resultados-conteos" aria-live="polite">{% include "conteos/_lista_resultados.html" %}</div>
+{% endblock %}

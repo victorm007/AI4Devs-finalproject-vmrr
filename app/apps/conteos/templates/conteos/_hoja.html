@@ -1,0 +1,65 @@
+{% load conteos_extras inventario_extras %}
+{# La hoja impresa del conteo cerrado (TK-11, HU-05; punto de integración 14). La pantalla es #}
+{# una cuadrícula (ADR-0028): esta tabla solo se ve al imprimir. Una sola tabla, porque los #}
+{# navegadores repiten su thead y su tfoot en cada hoja: el encabezado va en thead, el aviso en #}
+{# tfoot y las firmas en el último renglón. Sin .badge ni color: la diferencia va con palabra #}
+<table class="table table-sm align-middle tabla-impresa d-none d-print-table"
+       data-test="hoja">
+  <thead>
+    <tr>
+      <td colspan="4" data-test="encabezado-impreso">
+        {% with numero=conteo.pk|stringformat:"d" %}
+          {% include "impresion/_encabezado.html" with titulo="Conteo físico #"|add:numero subtitulo=conteo.entidad %}
+        {% endwith %}
+        <div>Período: {{ conteo|periodo }}</div>
+        <div>Cerrado el {{ conteo.cerrado_en|fecha_hora_larga }}</div>
+        <div data-test="conto">Contó: {{ conteo.usuario.get_full_name|default:conteo.usuario.username }}</div>
+      </td>
+    </tr>
+    <tr>
+      <th scope="col">Medicamento</th>
+      <th scope="col" class="text-end">Registradas</th>
+      <th scope="col" class="text-end">Contadas</th>
+      <th scope="col" class="text-end">Diferencia</th>
+    </tr>
+  </thead>
+  <tbody>
+    {# La nota, una vez: puede ser larga y no se repite en cada hoja (decisión 7) #}
+    {% if conteo.nota %}
+      <tr>
+        <td colspan="4" class="text-break" data-test="nota-impresa">Nota: {{ conteo.nota }}</td>
+      </tr>
+    {% endif %}
+    {% for fila in filas %}
+      {% with r=fila.renglon %}
+        <tr data-test="renglon-impreso" data-medicamento="{{ r.medicamento.pk }}">
+          <td class="text-break">{{ r.medicamento }} {{ r.medicamento.presentacion }}</td>
+          <td class="text-end" data-test="registradas">{{ r.cantidad_sistema|dosis }}</td>
+          {% if r.no_contado %}
+            <td colspan="2" class="text-end" data-test="no-contado">No se realizó el conteo</td>
+          {% else %}
+            <td class="text-end" data-test="contadas">{{ r.cantidad_fisica|dosis }}</td>
+            <td class="text-end" data-test="diferencia">{{ r.diferencia|con_signo }} · {{ r.diferencia|resultado }}</td>
+          {% endif %}
+        </tr>
+      {% endwith %}
+    {% endfor %}
+    <tr>
+      <td colspan="4">{% include "impresion/_firmas.html" with primera_firma="Contó (nombre y firma)" %}</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    {# Lo contado trae la foto de cuando se contó; lo no contado, lo registrado al cerrar. En el #}
+    {# pie, para que la aclaración salga en cada hoja, junto a lo que aclara #}
+    {% if con_no_contados %}
+      <tr>
+        <td colspan="4" data-test="aclaracion-no-contado">
+          En lo que no se contó, "Registradas" es lo registrado al cerrar el conteo.
+        </td>
+      </tr>
+    {% endif %}
+    <tr>
+      <td colspan="4">{% include "impresion/_confidencial.html" %}</td>
+    </tr>
+  </tfoot>
+</table>
