@@ -10,7 +10,9 @@
 7. [Pull requests](#7-pull-requests)
 
 ---
-> **NOTA:** la sección [0.6](#06-cómo-instalar-la-demo-en-tu-máquina-local) explica cómo instalar y probar la demo, y la [0.7](#07-cómo-revisar), cómo correr las pruebas automatizadas.
+> **NOTA:** la sección [0.4](#04-url-del-proyecto) explica cómo evaluar - instalar, probar la demo, los test automatizados. El video del demo $\Rightarrow$[![Demo](/images/yt_icon_red_digital_icon_resized_32_yt_format.png)](https://youtu.be/cii4HtRCWlU)
+
+ 
 
 ## 0. Ficha del proyecto
 
@@ -21,9 +23,26 @@ Gestion Medicamentos Hogar Gerontologico
 ### **0.3. Descripción breve del proyecto:**
 **Gestión de Medicamentos – Hogar Gerontológico** es una aplicación web responsive (computadora y celular) para controlar el inventario de medicamentos de un hogar de adultos mayores. Gestiona las existencias **por entidad** (cada residente tiene su propio inventario y el hogar es una entidad más), registra entradas indicando quién entregó el medicamento, transferencias entre entidades y bajas por motivo. Permite filtrar por residente, nombre comercial o principio activo, y realizar conteos físicos comparados contra lo registrado. Se despliega inicialmente en un servidor local (con posibilidad de migrar a un servicio de hosting), con acceso por usuario en dos niveles (solo lectura / lectura y escritura) y protección de los datos personales y de salud de los residentes conforme a la LFPDPPP (México).
 
-### **0.4. URL del proyecto:**
+### **0.4. URL del proyecto**
 
->https://github.com/victorm007/AI4Devs-finalproject-vmrr
+**Cómo evaluar**
+
+1. **Aplicación**: la aplicación se despliega dentro de las instalaciones del hogar, en una PC dedicada; se canceló el despliegue en un VPS (ADR-0026). No hay una URL pública: la demo se instala en local siguiendo [0.6](#06-cómo-instalar-la-demo-en-tu-máquina-local), y el despliegue está descrito en [2.4](#24-infraestructura-y-despliegue).
+2. **Vídeo:** El Demo aqui $\Rightarrow$[![Demo](/images/yt_icon_red_digital_icon_resized_32_yt_format.png)](https://youtu.be/cii4HtRCWlU)
+3. **CI:** En cada pull request corren el lint (ruff y djLint), los tests con PostgreSQL 17 (servicios, vistas, integración y contratos de la API, con cobertura ≥ 80 %), los E2E con Playwright (si el PR toca el frontend), el build de la imagen, el lint del contrato OpenAPI, las herramientas del repositorio y los tests de los respaldos.
+4. **Tests:** qué se prueba en cada nivel y las cifras actuales, en [2.6](#26-tests). Correr las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. No corras `make tests` y `make e2e` al mismo tiempo porque crean y borran la misma BD y chocan. 
+5. **Resetear mock:** Para dejar el mock como nuevo, corre `make reset && make mock`. No tiene que ver con las de prueba.
+6. **Uso de la IA:** [`prompts.md`](prompts.md) (los prompts principales de cada fase y los mas relevantes), los changes de OpenSpec en [`openspec/changes/archive/`](openspec/changes/archive/) y las instrucciones del agente en [`CLAUDE.md`](CLAUDE.md).
+
+**Acceso de prueba** (en https://localhost y con el mock cargado, datos 100 % ficticios; [sección 3.4](#34-datos-de-prueba-mock-para-demo-y-desarrollo)):
+
+| Usuario | Grupo | Contraseña demo |
+|---|---|---|
+| `consulta.demo` | Solo lectura | `DemoLectura2026!` |
+| `operador.demo` | Lectura y escritura | `DemoEscritura2026!` |
+
+> El Administrador se crea aparte con `createsuperuser`. En producción las credenciales son otras.
+
 
 ### 0.5. URL o archivo comprimido del repositorio
 
@@ -39,14 +58,6 @@ La demo es la instalación de desarrollo de la [sección 1.4](#14-instrucciones-
 4. **Seguir el guion de 10 pasos** en <https://localhost> (paso 15.5 y [sección 3.4](#34-datos-de-prueba-mock-para-demo-y-desarrollo)), con `consulta.demo` y `operador.demo`. Sus contraseñas están en la sección 3.4.
 5. **Antes de presentar una demo que ya se usó**, dejarla como nueva con `make reset && make mock` (paso 15.4).
 6. **Los comandos con su resultado esperado** están en la sección 5, punto 8, de la guía. Si algo falla, la tabla de la sección 7 ("Si te bloqueas") tiene los síntomas conocidos.
-
-### 0.7. Cómo revisar
-
-Una sola instalación sirve para todo: la demo es la instalación de desarrollo, con el mock (ADR-0030). En ella se sigue el guion de la demo con los datos del mock y se corren las pruebas: `make test`, `make test-ci`, `make e2e` y por marcador. Para dejar el mock como nuevo, corre `make reset && make mock`.
-
-Las pruebas crean su propia base de tests, aparte de la de la aplicación. No corras `make test` y `make e2e` a la vez: las 2 crean y borran la misma base de tests y chocarían. Córrelas una después de la otra.
-
-La [sección 2.6](#26-tests) dice qué prueba cada tipo y cuántos tests tiene.
 
 ---
 
